@@ -1,0 +1,577 @@
+[
+  {
+    "id": "1",
+    "userId": "1",
+    "employeeId": "NX0001",
+    "name": "Arjun Rao",
+    "email": "arjun.rao@nexoratech.in",
+    "department": "Executive Management",
+    "position": "Chief Executive Officer",
+    "phone": "+91 98450 10101",
+    "joinDate": "2022-03-14",
+    "managerId": null,
+    "employmentType": "Permanent",
+    "workLocation": "Bellandur HQ, Bengaluru",
+    "salary": 5200000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "Corporate Strategy",
+      "Enterprise Governance",
+      "Board Reporting"
+    ],
+    "assignedProjects": [
+      "Nexora Flow",
+      "CloudBridge"
+    ],
+    "avatarInitials": "AR",
+    "performance": {
+      "rating": 5,
+      "completedTasks": 1,
+      "pendingTasks": 1,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2022-03-14T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "2",
+    "userId": "2",
+    "employeeId": "NX0002",
+    "name": "Rohan Iyer",
+    "email": "rohan.iyer@nexoratech.in",
+    "department": "Engineering",
+    "position": "Engineering Manager",
+    "phone": "+91 98450 10102",
+    "joinDate": "2022-05-02",
+    "managerId": "1",
+    "employmentType": "Permanent",
+    "workLocation": "Bellandur HQ, Bengaluru",
+    "salary": 3200000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "Node.js",
+      "System Architecture",
+      "Engineering Leadership"
+    ],
+    "assignedProjects": [
+      "Nexora Flow",
+      "CloudBridge"
+    ],
+    "avatarInitials": "RI",
+    "performance": {
+      "rating": 5,
+      "completedTasks": 1,
+      "pendingTasks": 1,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2022-05-02T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "3",
+    "userId": "3",
+    "employeeId": "NX0003",
+    "name": "Ananya Menon",
+    "email": "ananya.menon@nexoratech.in",
+    "department": "Engineering",
+    "position": "Senior Software Engineer",
+    "phone": "+91 98450 10103",
+    "joinDate": "2022-09-12",
+    "managerId": "2",
+    "employmentType": "Permanent",
+    "workLocation": "Bellandur HQ, Bengaluru",
+    "salary": 2450000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "React",
+      "TypeScript",
+      "OAuth 2.0",
+      "Node.js"
+    ],
+    "assignedProjects": [
+      "Nexora Flow",
+      "FinTrack"
+    ],
+    "avatarInitials": "AM",
+    "performance": {
+      "rating": 5,
+      "completedTasks": 0,
+      "pendingTasks": 8,
+      "overdueTasks": 1
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2022-09-12T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "4",
+    "userId": "4",
+    "employeeId": "NX0004",
+    "name": "Kabir Sethi",
+    "email": "kabir.sethi@nexoratech.in",
+    "department": "Engineering",
+    "position": "Senior Backend Engineer",
+    "phone": "+91 98450 10104",
+    "joinDate": "2023-01-23",
+    "managerId": "2",
+    "employmentType": "Permanent",
+    "workLocation": "Bellandur HQ, Bengaluru",
+    "salary": 2350000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "PostgreSQL",
+      "Redis",
+      "Microservices",
+      "API Security"
+    ],
+    "assignedProjects": [
+      "Nexora Flow",
+      "FinTrack"
+    ],
+    "avatarInitials": "KS",
+    "performance": {
+      "rating": 4,
+      "completedTasks": 1,
+      "pendingTasks": 1,
+      "overdueTasks": 1
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2023-01-23T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "5",
+    "userId": "5",
+    "employeeId": "NX0005",
+    "name": "Aditya Pillai",
+    "email": "aditya.pillai@nexoratech.in",
+    "department": "Engineering",
+    "position": "Software Engineer",
+    "phone": "+91 98450 10105",
+    "joinDate": "2023-07-10",
+    "managerId": "2",
+    "employmentType": "Permanent",
+    "workLocation": "Hybrid - Bengaluru",
+    "salary": 1650000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "JavaScript",
+      "React",
+      "REST APIs"
+    ],
+    "assignedProjects": [
+      "CloudBridge",
+      "Nexora Analytics"
+    ],
+    "avatarInitials": "AP",
+    "performance": {
+      "rating": 4,
+      "completedTasks": 0,
+      "pendingTasks": 5,
+      "overdueTasks": 1
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2023-07-10T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "6",
+    "userId": "6",
+    "employeeId": "NX0006",
+    "name": "Karthik Jain",
+    "email": "karthik.jain@nexoratech.in",
+    "department": "Engineering",
+    "position": "DevOps & Cloud Engineer",
+    "phone": "+91 98450 10106",
+    "joinDate": "2023-04-03",
+    "managerId": "2",
+    "employmentType": "Permanent",
+    "workLocation": "Remote - Bengaluru",
+    "salary": 1950000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "AWS",
+      "Kubernetes",
+      "Terraform",
+      "CI/CD"
+    ],
+    "assignedProjects": [
+      "CloudBridge"
+    ],
+    "avatarInitials": "KJ",
+    "performance": {
+      "rating": 5,
+      "completedTasks": 1,
+      "pendingTasks": 1,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2023-04-03T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "7",
+    "userId": "7",
+    "employeeId": "NX0007",
+    "name": "Diya Nair",
+    "email": "diya.nair@nexoratech.in",
+    "department": "Engineering",
+    "position": "Data Platform Engineer",
+    "phone": "+91 98450 10107",
+    "joinDate": "2023-06-19",
+    "managerId": "2",
+    "employmentType": "Permanent",
+    "workLocation": "Hybrid - Bengaluru",
+    "salary": 2150000,
+    "salaryCurrency": "INR",
+    "status": "leave",
+    "skills": [
+      "Python",
+      "SQL",
+      "ETL Pipelines"
+    ],
+    "assignedProjects": [
+      "Nexora Analytics"
+    ],
+    "avatarInitials": "DN",
+    "performance": {
+      "rating": 4,
+      "completedTasks": 0,
+      "pendingTasks": 0,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2023-06-19T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "8",
+    "userId": "8",
+    "employeeId": "NX0008",
+    "name": "Ishita Kapoor",
+    "email": "ishita.kapoor@nexoratech.in",
+    "department": "Product & Design",
+    "position": "Product Manager",
+    "phone": "+91 98450 10108",
+    "joinDate": "2022-07-18",
+    "managerId": "1",
+    "employmentType": "Permanent",
+    "workLocation": "Bellandur HQ, Bengaluru",
+    "salary": 2700000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "Product Strategy",
+      "B2B SaaS",
+      "Roadmapping"
+    ],
+    "assignedProjects": [
+      "Nexora Analytics",
+      "Nexora Flow"
+    ],
+    "avatarInitials": "IK",
+    "performance": {
+      "rating": 5,
+      "completedTasks": 0,
+      "pendingTasks": 0,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2022-07-18T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "9",
+    "userId": "9",
+    "employeeId": "NX0009",
+    "name": "Rahul Verma",
+    "email": "rahul.verma@nexoratech.in",
+    "department": "Product & Design",
+    "position": "Senior Product Designer",
+    "phone": "+91 98450 10109",
+    "joinDate": "2023-02-13",
+    "managerId": "8",
+    "employmentType": "Permanent",
+    "workLocation": "Hybrid - Bengaluru",
+    "salary": 1850000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "Figma",
+      "Design Systems",
+      "Accessibility"
+    ],
+    "assignedProjects": [
+      "Nexora Analytics",
+      "Nexora Flow"
+    ],
+    "avatarInitials": "RV",
+    "performance": {
+      "rating": 4,
+      "completedTasks": 0,
+      "pendingTasks": 1,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2023-02-13T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "10",
+    "userId": "10",
+    "employeeId": "NX0010",
+    "name": "Aditi Sen",
+    "email": "aditi.sen@nexoratech.in",
+    "department": "Product & Design",
+    "position": "Business Analyst",
+    "phone": "+91 98450 10110",
+    "joinDate": "2024-01-08",
+    "managerId": "8",
+    "employmentType": "Permanent",
+    "workLocation": "Bellandur HQ, Bengaluru",
+    "salary": 1450000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "Requirements",
+      "SQL",
+      "KPI Modeling"
+    ],
+    "assignedProjects": [
+      "FinTrack",
+      "Nexora Analytics"
+    ],
+    "avatarInitials": "AS",
+    "performance": {
+      "rating": 4,
+      "completedTasks": 1,
+      "pendingTasks": 0,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2024-01-08T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "11",
+    "userId": "11",
+    "employeeId": "NX0011",
+    "name": "Neha Reddy",
+    "email": "neha.reddy@nexoratech.in",
+    "department": "Quality Assurance",
+    "position": "QA Lead",
+    "phone": "+91 98450 10111",
+    "joinDate": "2022-11-07",
+    "managerId": "1",
+    "employmentType": "Permanent",
+    "workLocation": "Bellandur HQ, Bengaluru",
+    "salary": 2250000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "Release Assurance",
+      "API Testing",
+      "Test Strategy"
+    ],
+    "assignedProjects": [
+      "FinTrack",
+      "Nexora Flow"
+    ],
+    "avatarInitials": "NR",
+    "performance": {
+      "rating": 5,
+      "completedTasks": 0,
+      "pendingTasks": 0,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2022-11-07T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "12",
+    "userId": "12",
+    "employeeId": "NX0012",
+    "name": "Aman Choudhury",
+    "email": "aman.choudhury@nexoratech.in",
+    "department": "Quality Assurance",
+    "position": "QA Automation Engineer",
+    "phone": "+91 98450 10112",
+    "joinDate": "2023-08-21",
+    "managerId": "11",
+    "employmentType": "Permanent",
+    "workLocation": "Hybrid - Bengaluru",
+    "salary": 1600000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "Playwright",
+      "Cypress",
+      "Regression Suites"
+    ],
+    "assignedProjects": [
+      "FinTrack",
+      "Nexora Flow"
+    ],
+    "avatarInitials": "AC",
+    "performance": {
+      "rating": 4,
+      "completedTasks": 0,
+      "pendingTasks": 1,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2023-08-21T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "13",
+    "userId": "13",
+    "employeeId": "NX0013",
+    "name": "Swathi Prakash",
+    "email": "swathi.prakash@nexoratech.in",
+    "department": "Operations & Customer Success",
+    "position": "Operations Manager",
+    "phone": "+91 98450 10113",
+    "joinDate": "2022-12-05",
+    "managerId": "1",
+    "employmentType": "Permanent",
+    "workLocation": "Bellandur HQ, Bengaluru",
+    "salary": 2100000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "SLA Governance",
+      "Client Onboarding",
+      "Capacity Planning"
+    ],
+    "assignedProjects": [
+      "Customer Onboarding Automation",
+      "CloudBridge"
+    ],
+    "avatarInitials": "SP",
+    "performance": {
+      "rating": 5,
+      "completedTasks": 0,
+      "pendingTasks": 0,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2022-12-05T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "14",
+    "userId": "14",
+    "employeeId": "NX0014",
+    "name": "Nisha Fernandes",
+    "email": "nisha.fernandes@nexoratech.in",
+    "department": "Operations & Customer Success",
+    "position": "Support Engineer",
+    "phone": "+91 98450 10114",
+    "joinDate": "2023-09-11",
+    "managerId": "13",
+    "employmentType": "Permanent",
+    "workLocation": "Hybrid - Bengaluru",
+    "salary": 1300000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "Incident Triage",
+      "SQL",
+      "Customer Escalations"
+    ],
+    "assignedProjects": [
+      "Customer Onboarding Automation",
+      "CloudBridge"
+    ],
+    "avatarInitials": "NF",
+    "performance": {
+      "rating": 4,
+      "completedTasks": 1,
+      "pendingTasks": 0,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2023-09-11T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "15",
+    "userId": "15",
+    "employeeId": "NX0015",
+    "name": "Ira Bhatt",
+    "email": "ira.bhatt@nexoratech.in",
+    "department": "Operations & Customer Success",
+    "position": "Customer Success Executive",
+    "phone": "+91 98450 10115",
+    "joinDate": "2024-02-05",
+    "managerId": "13",
+    "employmentType": "Permanent",
+    "workLocation": "Bellandur HQ, Bengaluru",
+    "salary": 1050000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "Enterprise Renewals",
+      "QBRs",
+      "Client Training"
+    ],
+    "assignedProjects": [
+      "Customer Onboarding Automation"
+    ],
+    "avatarInitials": "IB",
+    "performance": {
+      "rating": 4,
+      "completedTasks": 1,
+      "pendingTasks": 0,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2024-02-05T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "16",
+    "userId": "16",
+    "employeeId": "NX0016",
+    "name": "Zoya Khan",
+    "email": "zoya.khan@nexoratech.in",
+    "department": "Operations & Customer Success",
+    "position": "People & Compliance Partner",
+    "phone": "+91 98450 10116",
+    "joinDate": "2024-03-18",
+    "managerId": "13",
+    "employmentType": "Permanent",
+    "workLocation": "Bellandur HQ, Bengaluru",
+    "salary": 1150000,
+    "salaryCurrency": "INR",
+    "status": "active",
+    "skills": [
+      "Policy Governance",
+      "Onboarding",
+      "Compliance Audits"
+    ],
+    "assignedProjects": [
+      "Customer Onboarding Automation"
+    ],
+    "avatarInitials": "ZK",
+    "performance": {
+      "rating": 4,
+      "completedTasks": 0,
+      "pendingTasks": 1,
+      "overdueTasks": 0
+    },
+    "seedSource": "nexora-v2",
+    "createdAt": "2024-03-18T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  }
+]

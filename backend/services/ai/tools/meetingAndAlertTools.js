@@ -1,0 +1,877 @@
+const meetingService = require('../../meetingService');
+const googleCalendarService = require('../../googleCalendarService');
+const alertService = require('../../alertService');
+const meetingIntelligenceService = require('../meetingIntelligenceService');
+const predictiveAlertService = require('../predictiveAlertService');
+const {
+  resolveDateISO,
+  resolveTimeWindow,
+  resolveDepartment,
+  resolveMultipleEmployees,
+  resolveMeeting,
+  resolveAlert
+} = require('../nlEntityResolver');
+
+function extractAlertTitleAndMessage(promptText, args, nounRegex) {
+  if (args?.title && args?.message) {
+    return { title: String(args.title).trim(), message: String(args.message).trim() };
+  }
+  const cleaned = String(args?.message || args?.title || promptText || '')
+    .replace(nounRegex, '')
+    .trim();
+  if (!cleaned) return { title: '', message: '' };
+  const parts = cleaned.split(/\s*[:—-]\s*/);
+  const title = (args?.title || parts[0] || cleaned).trim().slice(0, 100);
+  const message = (args?.message || cleaned).trim();
+  return { title, message };
+}
+
+function registerMeetingAndAlertTools(registry) {
+  // ==================== MEETING & GOOGLE CALENDAR TOOLS ====================
+  registry.registerTool({
+    name: 'schedule_meeting',
+    module: 'meetings',
+    label: 'Schedule Meeting',
+    description: 'Schedule a meeting with automatic Google Calendar event sync and unique Google Meet link generation.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        description: { type: 'string' },
+        date: { type: 'string', description: 'YYYY-MM-DD' },
+        startTime: { type: 'string', description: 'HH:MM' },
+        endTime: { type: 'string', description: 'HH:MM' },
+        location: { type: 'string' },
+        participants: { type: 'array', items: { type: 'string' } },
+        syncWithGoogle: { type: 'boolean' },
+        generateMeet: { type: 'boolean' }
+      },
+      required: ['title', 'date', 'startTime', 'endTime']
+    },
+    async prepare({ promptText, args, user, data, memoryContext }) {
+      const invitees = await meetingService.getEligibleInvitees(user);
+      let selected = [];
+
+      if (Array.isArray(args.participants) && args.participants.length > 0) {
+        const idSet = new Set(args.participants.map(String));
+        selected = invitees.filter((e) => idSet.has(String(e.userId)) || idSet.has(String(e.id)));
+      }
+      if (selected.length === 0) {
+        const byNames = resolveMultipleEmployees(promptText, invitees, memoryContext);
+        if (byNames.length > 0) {
+          selected = byNames;
+        } else {
+          const dept = resolveDepartment(promptText, data);
+          if (dept) {
+            selected = invitees.filter((e) => e.department === dept).slice(0, 6);
+          } else {
+            selected = invitees.slice(0, Math.min(3, invitees.length));
+          }
+        }
+      }
+
+      const date = args.date || resolveDateISO(promptText, { defaultOffsetDays: 3 }).date;
+      const timeWindow =
+        args.startTime && args.endTime
+          ? { startTime: args.startTime, endTime: args.endTime }
+          : resolveTimeWindow(promptText);
+      const { startTime, endTime } = timeWindow;
+
+      const existingSameDay = data.meetings.filter(
+        (m) => String(m.date).startsWith(date) && m.status !== 'cancelled'
+      );
+      const conflicts = existingSameDay.filter((m) => m.startTime < endTime && m.endTime > startTime);
+
+      const cleanedTitle = String(args.title || promptText || '')
+        .replace(/^(please\s+)?(schedule|book|set\s+up|create|arrange)\s+(a\s+)?(new\s+)?(google\s+meet\s+)?(meeting|sync|call|review|standup)\s*(with\s+my\s+[\w\s]*team|with\s+[\w\s,&]+?)?(?:\s+(?:to|about|for|on)\s+)?/i, '')
+        .replace(/\b(next\s+week|tomorrow|today|on\s+\w+|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|from\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s+to\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|\d{4}-\d{2}-\d{2})\b/gi, '')
+        .trim();
+      const title = cleanedTitle
+        ? `${cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1)}`.slice(0, 100)
+        : 'Team Alignment Review';
+
+      const warnings = [];
+      if (conflicts.length > 0) {
+        warnings.push(
+          `Overlap warning: "${conflicts[0].title}" runs ${conflicts[0].startTime}-${conflicts[0].endTime} on ${date}.`
+        );
+      }
+      if (!args.participants?.length && resolveMultipleEmployees(promptText, invitees, memoryContext).length === 0 && !resolveDepartment(promptText, data) && selected.length > 0) {
+        warnings.push('No specific attendees were named; selected initial eligible team members.');
+      }
+
+      return {
+        actionLabel: 'Schedule Meeting',
+        summary: `Schedule "${title}" on ${date} (${startTime}–${endTime}) with ${selected.map((s) => s.name).join(', ') || 'team'} (Google Calendar + Google Meet auto-sync).`,
+        reasoning: `Selected ${selected.length} authorized team member(s) from your scheduling scope.`,
+        warnings,
+        args: {
+          title,
+          description:
+            args.description ||
+            `Scheduled via CentralOps AI Assistant from prompt: "${String(promptText || title).trim()}"`,
+          date,
+          startTime,
+          endTime,
+          location: args.location || 'Virtual',
+          participants: selected.map((s) => String(s.userId)),
+          participantNames: selected.map((s) => s.name),
+          syncWithGoogle: args.syncWithGoogle !== false,
+          generateMeet: args.generateMeet !== false
+        }
+      };
+    },
+    async execute({ args, user }) {
+      const { meeting, warnings } = await meetingService.createMeeting(
+        {
+          title: args.title,
+          description: args.description || '',
+          date: args.date,
+          startTime: args.startTime,
+          endTime: args.endTime,
+          location: args.location || 'Virtual',
+          participants: Array.isArray(args.participants) ? args.participants : [],
+          syncWithGoogle: args.syncWithGoogle !== false,
+          generateMeet: args.generateMeet !== false
+        },
+        user
+      );
+      if (!meeting || !meeting.id) {
+        throw new Error('Meeting service did not return a created meeting record.');
+      }
+
+      const meetNote = meeting.meetingLink ? ` Google Meet: ${meeting.meetingLink}` : '';
+      return {
+        recordType: 'meeting',
+        recordId: meeting.id,
+        route: '/meetings',
+        message: `Meeting #${meeting.id} ("${meeting.title}") scheduled for ${meeting.date} at ${meeting.startTime}–${meeting.endTime}. Sync status: ${meeting.syncStatus}.${meetNote}`,
+        warnings,
+        record: meeting
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'reschedule_meeting',
+    module: 'meetings',
+    label: 'Reschedule / Update Meeting',
+    description: 'Reschedule or update an existing meeting date, start/end time, title, or location and sync Google Calendar.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string' },
+        date: { type: 'string' },
+        startTime: { type: 'string' },
+        endTime: { type: 'string' },
+        title: { type: 'string' },
+        location: { type: 'string' }
+      },
+      required: ['meetingId']
+    },
+    async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
+      const meeting =
+        (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
+        resolveMeeting(promptText, data.meetings, memoryContext);
+
+      if (!meeting) {
+        throw new ClarificationError(
+          'Which meeting should I reschedule? Mention the meeting ID or title (e.g., `Reschedule meeting #4 to tomorrow at 15:00`).',
+          { toolName: 'reschedule_meeting', missingFields: ['meetingId'], draftArgs: args }
+        );
+      }
+
+      const updates = {};
+      if (args.date) {
+        updates.date = args.date;
+      } else {
+        const d = resolveDateISO(promptText, { defaultOffsetDays: null });
+        if (d.explicit && d.date) updates.date = d.date;
+      }
+
+      if (args.startTime && args.endTime) {
+        updates.startTime = args.startTime;
+        updates.endTime = args.endTime;
+      } else {
+        const tw = resolveTimeWindow(promptText);
+        if (tw.explicit) {
+          updates.startTime = tw.startTime;
+          updates.endTime = tw.endTime;
+        }
+      }
+
+      if (args.title) updates.title = String(args.title).trim();
+      if (args.location) updates.location = String(args.location).trim();
+
+      if (Object.keys(updates).length === 0) {
+        throw new ClarificationError(
+          `What new date or time should meeting #${meeting.id} ("${meeting.title}") be moved to?`,
+          { toolName: 'reschedule_meeting', missingFields: ['dateOrTime'], draftArgs: { meetingId: String(meeting.id) } }
+        );
+      }
+
+      const nextDate = updates.date || meeting.date;
+      const nextStart = updates.startTime || meeting.startTime;
+      const nextEnd = updates.endTime || meeting.endTime;
+
+      return {
+        actionLabel: 'Reschedule Meeting',
+        summary: `Reschedule meeting #${meeting.id} ("${meeting.title}") to ${nextDate} (${nextStart}–${nextEnd}) and synchronize Google Calendar.`,
+        reasoning: `Matched meeting #${meeting.id} in authorized scope.`,
+        warnings: meeting.googleEventId ? ['Connected Google Calendar invitees will receive updated time notifications.'] : [],
+        args: { meetingId: String(meeting.id), updates }
+      };
+    },
+    async execute({ args, user }) {
+      const { meeting, warnings } = await meetingService.updateMeeting(
+        String(args.meetingId),
+        { ...args.updates },
+        user
+      );
+      return {
+        recordType: 'meeting',
+        recordId: meeting.id,
+        route: '/meetings',
+        message: `Meeting #${meeting.id} ("${meeting.title}") updated to ${meeting.date} ${meeting.startTime}–${meeting.endTime} (Sync: ${meeting.syncStatus}).`,
+        warnings,
+        record: meeting
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'cancel_meeting',
+    module: 'meetings',
+    label: 'Cancel Meeting',
+    description: 'Cancel a scheduled meeting and remove its linked Google Calendar event.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'destructive',
+    parameters: {
+      type: 'object',
+      properties: { meetingId: { type: 'string' } },
+      required: ['meetingId']
+    },
+    async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
+      const meeting =
+        (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
+        resolveMeeting(promptText, data.meetings, memoryContext);
+
+      if (!meeting) {
+        throw new ClarificationError(
+          'Which meeting would you like to cancel? Specify the meeting number or title.',
+          { toolName: 'cancel_meeting', missingFields: ['meetingId'] }
+        );
+      }
+
+      return {
+        actionLabel: 'Cancel Meeting',
+        riskLevel: 'destructive',
+        summary: `Cancel meeting #${meeting.id} ("${meeting.title}" on ${meeting.date} at ${meeting.startTime}).`,
+        reasoning: `Matched meeting #${meeting.id}.`,
+        warnings: ['Cancels the meeting and sends Google Calendar cancellation notices if synced.'],
+        args: { meetingId: String(meeting.id), meetingTitle: meeting.title }
+      };
+    },
+    async execute({ args, user }) {
+      const { meeting, warnings } = await meetingService.updateMeeting(
+        String(args.meetingId),
+        { status: 'cancelled' },
+        user
+      );
+      return {
+        recordType: 'meeting',
+        recordId: meeting.id,
+        route: '/meetings',
+        message: `Meeting #${meeting.id} ("${meeting.title}") has been cancelled.`,
+        warnings,
+        record: meeting
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'delete_meeting',
+    module: 'meetings',
+    label: 'Delete Meeting',
+    description: 'Permanently delete a meeting record and remove any linked Google Calendar event.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'destructive',
+    async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
+      const meeting =
+        (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
+        resolveMeeting(promptText, data.meetings, memoryContext);
+      if (!meeting) {
+        throw new ClarificationError('Which meeting should be deleted permanently? Specify the meeting ID or title.', {
+          toolName: 'delete_meeting',
+          missingFields: ['meetingId']
+        });
+      }
+      return {
+        actionLabel: 'Delete Meeting',
+        riskLevel: 'destructive',
+        summary: `Permanently delete meeting #${meeting.id} ("${meeting.title}").`,
+        reasoning: `Matched meeting #${meeting.id}.`,
+        warnings: ['Destructive action: permanently deletes the meeting and removes any synced Google Calendar event.'],
+        args: { meetingId: String(meeting.id), meetingTitle: meeting.title }
+      };
+    },
+    async execute({ args, user }) {
+      const { warnings } = await meetingService.deleteMeeting(String(args.meetingId), user);
+      return {
+        recordType: 'meeting',
+        recordId: String(args.meetingId),
+        route: '/meetings',
+        message: `Meeting #${args.meetingId}${args.meetingTitle ? ` ("${args.meetingTitle}")` : ''} deleted permanently.`,
+        warnings,
+        record: { id: String(args.meetingId), deleted: true }
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'retry_meeting_calendar_sync',
+    module: 'meetings',
+    label: 'Sync Meeting with Google Calendar & Meet',
+    description: 'Synchronize or retry Google Calendar & Google Meet generation for an existing meeting.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'standard',
+    async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
+      const meeting =
+        (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
+        resolveMeeting(promptText, data.meetings, memoryContext);
+      if (!meeting) {
+        throw new ClarificationError('Which meeting should be synchronized with Google Calendar? Specify its ID or title.', {
+          toolName: 'retry_meeting_calendar_sync',
+          missingFields: ['meetingId']
+        });
+      }
+      return {
+        actionLabel: 'Sync Meeting to Google Calendar',
+        summary: `Synchronize meeting #${meeting.id} ("${meeting.title}") with Google Calendar and generate/verify its Google Meet link.`,
+        reasoning: `Matched meeting #${meeting.id}.`,
+        warnings: [],
+        args: { meetingId: String(meeting.id) }
+      };
+    },
+    async execute({ args, user }) {
+      const { meeting, warnings } = await meetingService.retryCalendarSync(String(args.meetingId), user);
+      return {
+        recordType: 'meeting',
+        recordId: meeting.id,
+        route: '/meetings',
+        message: `Meeting #${meeting.id} ("${meeting.title}") synchronized with Google Calendar.${meeting.meetingLink ? ` Meet URL: ${meeting.meetingLink}` : ''}`,
+        warnings,
+        record: meeting
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'check_google_calendar_status',
+    module: 'meetings',
+    label: 'Check Google Calendar Integration Status',
+    description: 'Check whether Google Calendar OAuth and Google Meet generation are connected for your account.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'query',
+    requiresConfirmation: false,
+    riskLevel: 'low',
+    async execute({ user }) {
+      const status = await googleCalendarService.getConnectionStatus(user.id, { verify: false });
+      return {
+        recordType: 'google_calendar_status',
+        route: '/meetings',
+        message:
+          `### Google Calendar & Google Meet Integration\n` +
+          `- **OAuth Configured**: ${status.configured ? 'Yes' : 'No'}\n` +
+          `- **Your Account Connected**: ${status.connected ? 'Connected' : 'Disconnected'}\n` +
+          `- **Target Calendar**: \`${status.calendarId}\` (${status.defaultTimeZone})\n` +
+          `- **Auto Google Meet Conferencing**: ${status.connected ? 'Active for scheduled meetings' : 'Connect Google Calendar in Meetings -> Calendar Settings to enable'}`,
+        record: status
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'get_meeting_prep',
+    module: 'meetings',
+    label: 'Generate Meeting Prep Brief',
+    description: 'Generate preparation brief, attendee workload context, and talking points for a meeting.',
+    allowedRoles: ['admin', 'manager', 'employee'],
+    kind: 'query',
+    requiresConfirmation: false,
+    riskLevel: 'low',
+    async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
+      const meeting =
+        (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
+        resolveMeeting(promptText, data.meetings, memoryContext) ||
+        data.meetings.find((m) => m.status === 'scheduled');
+      if (!meeting) {
+        throw new ClarificationError('Which meeting would you like a preparation brief for?', {
+          toolName: 'get_meeting_prep',
+          missingFields: ['meetingId']
+        });
+      }
+      return {
+        actionLabel: 'Meeting Prep Brief',
+        summary: `Prepare brief for meeting #${meeting.id}`,
+        args: { meetingId: String(meeting.id) }
+      };
+    },
+    async execute({ args, user }) {
+      const prep = await meetingIntelligenceService.getMeetingPrep(String(args.meetingId), user);
+      const mtg = prep.meeting || {};
+      const talkingPoints = (prep.suggestedTalkingPoints || prep.talkingPoints || [])
+        .map((pt) => `- ${pt}`)
+        .join('\n');
+      return {
+        recordType: 'meeting_prep',
+        recordId: String(args.meetingId),
+        route: '/meetings',
+        message:
+          `### Meeting Prep: **${mtg.title || `Meeting #${args.meetingId}`}**\n` +
+          `- **When**: ${mtg.date || '—'} · ${mtg.startTime || ''}–${mtg.endTime || ''}\n` +
+          (mtg.meetingLink ? `- **Google Meet**: [${mtg.meetingLink}](${mtg.meetingLink})\n` : '') +
+          (talkingPoints ? `\n**Suggested Talking Points:**\n${talkingPoints}` : ''),
+        record: prep
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'suggest_meeting_slots',
+    module: 'meetings',
+    label: 'Suggest Available Meeting Slots',
+    description: 'Find conflict-free time slots for a meeting with selected participants.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'query',
+    requiresConfirmation: false,
+    riskLevel: 'low',
+    async prepare({ promptText, args, data, memoryContext }) {
+      const matched = resolveMultipleEmployees(promptText, data.employees, memoryContext);
+      const date = args.date || resolveDateISO(promptText, { defaultOffsetDays: 1 }).date;
+      return {
+        actionLabel: 'Suggest Meeting Slots',
+        summary: `Find open slots on ${date}`,
+        args: {
+          query: promptText,
+          date,
+          participantIds: args.participantIds || matched.map((e) => String(e.userId))
+        }
+      };
+    },
+    async execute({ args, user }) {
+      const res = await meetingIntelligenceService.suggestMeetingSlots(args, user);
+      const slots = (res.suggestedSlots || res.slots || [])
+        .slice(0, 5)
+        .map((s) => `- **${s.date || args.date} ${s.startTime}–${s.endTime}**${s.reason ? ` (${s.reason})` : ''}`)
+        .join('\n');
+      return {
+        recordType: 'meeting_slots',
+        route: '/meetings',
+        message: `### Suggested Conflict-Free Meeting Slots (${args.date})\n${slots || 'No open slots returned.'}`,
+        record: res
+      };
+    }
+  });
+
+  // ==================== INCIDENTS, ALERTS & ANNOUNCEMENTS ====================
+  registry.registerTool({
+    name: 'create_alert',
+    module: 'alerts',
+    label: 'Create Operational Alert',
+    description: 'Publish an operational alert (OPS_ALERT) and notify active workspace users.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'sensitive',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        message: { type: 'string' },
+        severity: { type: 'string', enum: ['low', 'medium', 'high'] },
+        department: { type: 'string' }
+      },
+      required: ['title', 'message']
+    },
+    async prepare({ promptText, args, data, ClarificationError }) {
+      const lower = String(promptText || '').toLowerCase();
+      const severity =
+        args.severity && ['low', 'medium', 'high'].includes(args.severity)
+          ? args.severity
+          : /\b(critical|urgent|high|outage|severe)\b/.test(lower)
+            ? 'high'
+            : /\blow\b/.test(lower)
+              ? 'low'
+              : 'medium';
+
+      const { title, message } = extractAlertTitleAndMessage(
+        promptText,
+        args,
+        /^(please\s+)?(create|post|publish|send|raise|broadcast)\s+(an?\s+)?(high[- ]severity\s+|low[- ]severity\s+|medium[- ]severity\s+|critical\s+|urgent\s+)?(operational\s+)?(alert|warning)\s*(about|for|that|:)?\s*/i
+      );
+
+      if (!message) {
+        throw new ClarificationError('Please specify the alert message or issue to publish.', {
+          toolName: 'create_alert',
+          missingFields: ['message']
+        });
+      }
+
+      const department = args.department || resolveDepartment(promptText, data) || 'all';
+
+      return {
+        actionLabel: 'Create Operational Alert',
+        summary: `Publish ${severity}-severity alert: "${title.slice(0, 100)}" (scope: ${department}).`,
+        reasoning: 'Prepared operational alert for workspace notification.',
+        warnings: ['Publishing an alert notifies active workspace users.'],
+        args: {
+          type: 'OPS_ALERT',
+          title: title.slice(0, 80),
+          message,
+          severity,
+          department
+        }
+      };
+    },
+    async execute({ args, user }) {
+      const alert = await alertService.createAlert({
+        type: args.type || 'OPS_ALERT',
+        title: args.title,
+        message: args.message,
+        severity: args.severity || 'medium',
+        priority: args.severity || 'medium',
+        department: args.department || 'all',
+        createdBy: user.id,
+        createdByName: user.name,
+        createdByRole: user.role,
+        metadata: { source: 'ai-operator' }
+      });
+      if (!alert || !alert.id) {
+        throw new Error('Alert service did not return a created alert record.');
+      }
+      return {
+        recordType: 'alert',
+        recordId: alert.id,
+        route: '/alerts',
+        message: `Operational alert #${alert.id} ("${alert.title}") published to workspace.`,
+        record: alert
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'create_incident',
+    module: 'alerts',
+    label: 'Report Operational Incident',
+    description: 'Create/escalate an Incident Report (INCIDENT_REPORT) and alert active staff.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'sensitive',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        message: { type: 'string' },
+        severity: { type: 'string', enum: ['low', 'medium', 'high'] },
+        department: { type: 'string' }
+      },
+      required: ['title', 'message']
+    },
+    async prepare({ promptText, args, data, ClarificationError }) {
+      const lower = String(promptText || '').toLowerCase();
+      const severity =
+        args.severity && ['low', 'medium', 'high'].includes(args.severity)
+          ? args.severity
+          : /\blow\b/.test(lower)
+            ? 'low'
+            : /\bmedium\b/.test(lower)
+              ? 'medium'
+              : 'high';
+
+      const { title, message } = extractAlertTitleAndMessage(
+        promptText,
+        args,
+        /^(please\s+)?(create|report|log|open|raise|escalate|file)\s+(an?\s+)?(high[- ]severity\s+|medium[- ]severity\s+|low[- ]severity\s+|critical\s+|urgent\s+)?(operational\s+)?incident(\s+report)?\s*(about|for|on|that|:)?\s*/i
+      );
+
+      if (!message) {
+        throw new ClarificationError(
+          'What is the incident summary and impact? (e.g., `Report a high severity incident: Staging API gateway 502 spike in Engineering`)',
+          { toolName: 'create_incident', missingFields: ['message'] }
+        );
+      }
+
+      const department = args.department || resolveDepartment(promptText, data) || 'Operations';
+
+      return {
+        actionLabel: 'Report Operational Incident',
+        summary: `Log ${severity}-severity incident **"${title.slice(0, 90)}"** (${department}) and notify active staff.`,
+        reasoning: 'Prepared INCIDENT_REPORT via alertService.',
+        warnings: ['Broadcasts an active incident notification across CentralOps.'],
+        args: {
+          type: 'INCIDENT_REPORT',
+          title: title.slice(0, 100),
+          message,
+          severity,
+          department
+        }
+      };
+    },
+    async execute({ args, user }) {
+      const incident = await alertService.createAlert({
+        type: 'INCIDENT_REPORT',
+        title: args.title,
+        message: args.message,
+        severity: args.severity || 'high',
+        priority: args.severity || 'high',
+        department: args.department || 'Operations',
+        createdBy: user.id,
+        createdByName: user.name,
+        createdByRole: user.role,
+        metadata: { source: 'ai-operator' }
+      });
+      return {
+        recordType: 'incident',
+        recordId: incident.id,
+        route: '/alerts',
+        message: `Incident #${incident.id} ("${incident.title}") logged at **${incident.severity}** severity.`,
+        record: incident
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'create_announcement',
+    module: 'alerts',
+    label: 'Publish Internal Announcement',
+    description: 'Broadcast a company or department announcement (INTERNAL_ANNOUNCEMENT).',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'sensitive',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        message: { type: 'string' },
+        department: { type: 'string' }
+      },
+      required: ['title', 'message']
+    },
+    async prepare({ promptText, args, data, ClarificationError }) {
+      const { title, message } = extractAlertTitleAndMessage(
+        promptText,
+        args,
+        /^(please\s+)?(create|post|publish|send|broadcast|make)\s+(an?\s+)?(internal\s+|company\s+|team\s+)?announcement\s*(about|for|that|:)?\s*/i
+      );
+
+      if (!message) {
+        throw new ClarificationError(
+          'What announcement message would you like to broadcast?',
+          { toolName: 'create_announcement', missingFields: ['message'] }
+        );
+      }
+
+      const department = args.department || resolveDepartment(promptText, data) || 'all';
+      return {
+        actionLabel: 'Publish Announcement',
+        summary: `Broadcast announcement **"${title.slice(0, 90)}"** to **${department === 'all' ? 'All Departments' : department}**.`,
+        reasoning: 'Prepared INTERNAL_ANNOUNCEMENT via alertService.',
+        warnings: ['Sends an announcement notification to all active workspace users.'],
+        args: {
+          type: 'INTERNAL_ANNOUNCEMENT',
+          title: title.slice(0, 100),
+          message,
+          severity: 'low',
+          department
+        }
+      };
+    },
+    async execute({ args, user }) {
+      const announcement = await alertService.createAlert({
+        type: 'INTERNAL_ANNOUNCEMENT',
+        title: args.title,
+        message: args.message,
+        severity: 'low',
+        priority: 'low',
+        department: args.department || 'all',
+        createdBy: user.id,
+        createdByName: user.name,
+        createdByRole: user.role,
+        metadata: { source: 'ai-operator' }
+      });
+      return {
+        recordType: 'announcement',
+        recordId: announcement.id,
+        route: '/alerts',
+        message: `Announcement #${announcement.id} ("${announcement.title}") published.`,
+        record: announcement
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'acknowledge_alert',
+    module: 'alerts',
+    label: 'Acknowledge Alert / Incident',
+    description: 'Acknowledge an active operational alert or incident.',
+    allowedRoles: ['admin', 'manager', 'employee'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'low',
+    async prepare({ promptText, args, data, ClarificationError }) {
+      const target =
+        (args.alertId && data.alerts.find((a) => String(a.id) === String(args.alertId))) ||
+        resolveAlert(promptText, data.alerts);
+      if (!target) {
+        throw new ClarificationError(
+          'Which alert or incident should I acknowledge? Specify its ID or title (e.g., `Acknowledge alert #1`).',
+          { toolName: 'acknowledge_alert', missingFields: ['alertId'] }
+        );
+      }
+      return {
+        actionLabel: 'Acknowledge Alert',
+        summary: `Acknowledge ${target.type || 'alert'} #${target.id} ("${target.title}").`,
+        reasoning: `Matched alert #${target.id}.`,
+        warnings: [],
+        args: { alertId: String(target.id), alertTitle: target.title }
+      };
+    },
+    async execute({ args, user }) {
+      const updated = await alertService.acknowledgeAlert(String(args.alertId), user.id);
+      return {
+        recordType: 'alert',
+        recordId: updated.id,
+        route: '/alerts',
+        message: `Alert #${updated.id} ("${updated.title}") acknowledged.`,
+        record: updated
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'resolve_alert',
+    module: 'alerts',
+    label: 'Resolve Alert / Incident',
+    description: 'Mark an active operational alert or incident as resolved.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'standard',
+    async prepare({ promptText, args, data, ClarificationError }) {
+      const target =
+        (args.alertId && data.alerts.find((a) => String(a.id) === String(args.alertId))) ||
+        resolveAlert(promptText, data.alerts);
+      if (!target) {
+        throw new ClarificationError(
+          'Which alert or incident should be marked as resolved? Specify its ID or title.',
+          { toolName: 'resolve_alert', missingFields: ['alertId'] }
+        );
+      }
+      return {
+        actionLabel: 'Resolve Alert / Incident',
+        summary: `Mark ${target.type || 'alert'} #${target.id} ("${target.title}") as **resolved**.`,
+        reasoning: `Matched active alert #${target.id}.`,
+        warnings: [],
+        args: { alertId: String(target.id), alertTitle: target.title }
+      };
+    },
+    async execute({ args }) {
+      const updated = await alertService.resolveAlert(String(args.alertId));
+      return {
+        recordType: 'alert',
+        recordId: updated.id,
+        route: '/alerts',
+        message: `Alert #${updated.id} ("${updated.title}") marked as resolved.`,
+        record: updated
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'delete_alert',
+    module: 'alerts',
+    label: 'Delete Alert Record',
+    description: 'Permanently delete an alert, incident, or announcement record.',
+    allowedRoles: ['admin'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'destructive',
+    async prepare({ promptText, args, data, ClarificationError }) {
+      const target =
+        (args.alertId && data.alerts.find((a) => String(a.id) === String(args.alertId))) ||
+        resolveAlert(promptText, data.alerts);
+      if (!target) {
+        throw new ClarificationError('Which alert ID should be deleted permanently?', {
+          toolName: 'delete_alert',
+          missingFields: ['alertId']
+        });
+      }
+      return {
+        actionLabel: 'Delete Alert',
+        riskLevel: 'destructive',
+        summary: `Permanently delete alert #${target.id} ("${target.title}").`,
+        reasoning: 'Admin-only alert deletion.',
+        warnings: ['Destructive action: permanently removes this alert from history.'],
+        args: { alertId: String(target.id), alertTitle: target.title }
+      };
+    },
+    async execute({ args }) {
+      await alertService.deleteAlert(String(args.alertId));
+      return {
+        recordType: 'alert',
+        recordId: String(args.alertId),
+        route: '/alerts',
+        message: `Alert #${args.alertId} deleted permanently.`,
+        record: { id: String(args.alertId), deleted: true }
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'scan_predictive_alerts',
+    module: 'alerts',
+    label: 'Sync Predictive Risk Alerts',
+    description: 'Scan workspace anomalies and synchronize predictive alerts into the live alert feed.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'standard',
+    async prepare() {
+      return {
+        actionLabel: 'Sync Predictive Alerts',
+        summary: 'Run predictive risk radar scan and publish any newly detected anomaly alerts.',
+        reasoning: 'Executes predictiveAlertService.syncPredictiveAlerts.',
+        warnings: [],
+        args: {}
+      };
+    },
+    async execute({ user }) {
+      const res = await predictiveAlertService.syncPredictiveAlerts(user);
+      return {
+        recordType: 'predictive_alerts',
+        route: '/alerts',
+        message: `Predictive risk scan completed (${res.createdCount ?? res.syncedCount ?? 0} new alert(s) synchronized).`,
+        record: res
+      };
+    }
+  });
+}
+
+module.exports = { registerMeetingAndAlertTools };

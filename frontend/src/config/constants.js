@@ -1,0 +1,28 @@
+// Demo credentials for development/testing only
+// WARNING: Never use these in production
+export const DEMO_CREDENTIALS = {
+  admin: { 
+    email: process.env.REACT_APP_DEMO_ADMIN_EMAIL || 'arjun.rao@nexoratech.in', 
+    password: process.env.REACT_APP_DEMO_ADMIN_PASSWORD || 'Nexora@123' 
+  },
+  manager: { 
+    email: process.env.REACT_APP_DEMO_MANAGER_EMAIL || 'rohan.iyer@nexoratech.in', 
+    password: process.env.REACT_APP_DEMO_MANAGER_PASSWORD || 'Nexora@123' 
+  },
+  employee: { 
+    email: process.env.REACT_APP_DEMO_EMPLOYEE_EMAIL || 'ananya.menon@nexoratech.in', 
+    password: process.env.REACT_APP_DEMO_EMPLOYEE_PASSWORD || 'Nexora@123' 
+  }
+};
+
+// Role constants
+export const ROLES = {
+  ADMIN: 'admin',
+  MANAGER: 'manager',
+  EMPLOYEE: 'employee'
+};
+
+// Role arrays for route protection
+export const ADMIN_ONLY = [ROLES.ADMIN];
+export const ADMIN_MANAGER = [ROLES.ADMIN, ROLES.MANAGER];
+export const ALL_ROLES = [ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE];

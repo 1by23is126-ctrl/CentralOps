@@ -1,0 +1,774 @@
+function formatLocalDateISO(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+const MONTH_MAP = {
+  jan: 0, january: 0,
+  feb: 1, february: 1,
+  mar: 2, march: 2,
+  apr: 3, april: 3,
+  may: 4,
+  jun: 5, june: 5,
+  jul: 6, july: 6,
+  aug: 7, august: 7,
+  sep: 8, sept: 8, september: 8,
+  oct: 9, october: 9,
+  nov: 10, november: 10,
+  dec: 11, december: 11
+};
+
+const NAVIGATION_ROUTES = [
+  { path: '/dashboard', label: 'Operations Dashboard', roles: ['admin', 'manager', 'employee'], aliases: ['dashboard', 'home', 'overview page', 'main page', 'kpi dashboard'] },
+  { path: '/ai-assistant', label: 'CentralOps AI Operator', roles: ['admin', 'manager', 'employee'], aliases: ['ai assistant', 'ai hub', 'ai page', 'copilot', 'ai workspace', 'operator page'] },
+  { path: '/priority-queue', label: 'AI Priority Queue', roles: ['admin', 'manager', 'employee'], aliases: ['priority queue', 'priorities page', 'urgent queue', 'bottlenecks page'] },
+  { path: '/analytics', label: 'Analytics & BI', roles: ['admin', 'manager', 'employee'], aliases: ['analytics', 'business intelligence', 'bi dashboard', 'metrics page', 'reports page'] },
+  { path: '/employees', label: 'Employees Directory', roles: ['admin', 'manager'], aliases: ['employees', 'employee directory', 'staff directory', 'workforce', 'people directory'] },
+  { path: '/tasks', label: 'Tasks Management', roles: ['admin', 'manager', 'employee'], aliases: ['tasks', 'task board', 'task list', 'assignments page', 'my tasks'] },
+  { path: '/meetings', label: 'Meetings & Calendar', roles: ['admin', 'manager', 'employee'], aliases: ['meetings', 'calendar', 'schedule page', 'google meet', 'my meetings'] },
+  { path: '/teams', label: 'Teams & Capacity', roles: ['admin', 'manager', 'employee'], aliases: ['teams', 'team page', 'my team', 'squads'] },
+  { path: '/alerts', label: 'Alerts, Incidents & Announcements', roles: ['admin', 'manager', 'employee'], aliases: ['alerts', 'incidents', 'announcements', 'warnings', 'radar', 'predictive alerts'] },
+  { path: '/compliance', label: 'Compliance & Policies', roles: ['admin', 'manager', 'employee'], aliases: ['compliance', 'policies', 'policy page', 'governance'] },
+  { path: '/interviews', label: 'Interviews & Hiring', roles: ['admin', 'manager'], aliases: ['interviews', 'hiring', 'candidates', 'recruitment', 'interview pipeline'] },
+  { path: '/audit-logs', label: 'Security Audit Logs', roles: ['admin'], aliases: ['audit logs', 'audit trail', 'security logs', 'activity logs'] },
+  { path: '/profile', label: 'My Profile', roles: ['admin', 'manager', 'employee'], aliases: ['profile', 'my profile', 'account profile'] },
+  { path: '/settings', label: 'Workspace Settings', roles: ['admin', 'manager', 'employee'], aliases: ['settings', 'preferences', 'configuration'] }
+];
+
+function resolveDateISO(text, { defaultOffsetDays = 3 } = {}) {
+  const raw = String(text || '');
+  const lower = raw.toLowerCase();
+  const now = new Date();
+
+  const isoMatch = lower.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+  if (isoMatch) return { date: isoMatch[1], explicit: true };
+
+  if (/\btoday\b|\btonight\b/.test(lower)) {
+    return { date: formatLocalDateISO(now), explicit: true };
+  }
+  if (/\bday\s+after\s+tomorrow\b/.test(lower)) {
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+    return { date: formatLocalDateISO(target), explicit: true };
+  }
+  if (/\btomorrow\b/.test(lower)) {
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    return { date: formatLocalDateISO(target), explicit: true };
+  }
+
+  const inDays = lower.match(/\bin\s+(\d{1,2})\s+days?\b/);
+  if (inDays) {
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + Number(inDays[1]));
+    return { date: formatLocalDateISO(target), explicit: true };
+  }
+
+  const mdMatch = lower.match(
+    /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?\b/
+  );
+  if (mdMatch) {
+    const month = MONTH_MAP[mdMatch[1]];
+    const day = Number(mdMatch[2]);
+    const year = mdMatch[3] ? Number(mdMatch[3]) : now.getFullYear();
+    return { date: formatLocalDateISO(new Date(year, month, day)), explicit: true };
+  }
+
+  const dmMatch = lower.match(
+    /\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:,?\s*(\d{4}))?\b/
+  );
+  if (dmMatch) {
+    const day = Number(dmMatch[1]);
+    const month = MONTH_MAP[dmMatch[2]];
+    const year = dmMatch[3] ? Number(dmMatch[3]) : now.getFullYear();
+    return { date: formatLocalDateISO(new Date(year, month, day)), explicit: true };
+  }
+
+  const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  for (let i = 0; i < weekdays.length; i += 1) {
+    if (new RegExp(`\\b${weekdays[i]}\\b`, 'i').test(lower)) {
+      const currentDay = now.getDay();
+      let diff = (i - currentDay + 7) % 7;
+      if (diff === 0) diff = 7;
+      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
+      return { date: formatLocalDateISO(target), explicit: true };
+    }
+  }
+
+  if (lower.includes('next week')) {
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
+    return { date: formatLocalDateISO(target), explicit: true };
+  }
+
+  if (defaultOffsetDays === null) {
+    return { date: null, explicit: false };
+  }
+
+  const fallback = new Date(now.getFullYear(), now.getMonth(), now.getDate() + defaultOffsetDays);
+  return { date: formatLocalDateISO(fallback), explicit: false };
+}
+
+function parseSingleClock(str) {
+  const cleaned = String(str || '').trim().toLowerCase();
+  if (cleaned === 'noon') return '12:00';
+  if (cleaned === 'midnight') return '00:00';
+  const m12 = cleaned.match(/^(\d{1,2})(?::([0-5]\d))?\s*(am|pm)$/i);
+  if (m12) {
+    let h = Number(m12[1]);
+    const m = Number(m12[2] || '0');
+    const mer = m12[3].toLowerCase();
+    if (mer === 'pm' && h < 12) h += 12;
+    if (mer === 'am' && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+  const m24 = cleaned.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  if (m24) {
+    return `${String(Number(m24[1])).padStart(2, '0')}:${m24[2]}`;
+  }
+  return null;
+}
+
+function addMinutesToHHMM(hhmm, minutesToAdd = 60) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const total = Math.min(23 * 60 + 59, h * 60 + m + minutesToAdd);
+  const nh = Math.floor(total / 60);
+  const nm = total % 60;
+  return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`;
+}
+
+function resolveTimeWindow(text, { defaultStart = '10:00', defaultDurationMin = 60 } = {}) {
+  const raw = String(text || '');
+
+  const rangeMatch = raw.match(
+    /\b(?:from\s+)?(\d{1,2}(?::[0-5]\d)?\s*(?:am|pm)|(?:[01]?\d|2[0-3]):[0-5]\d)\s*(?:to|until|-|–)\s*(\d{1,2}(?::[0-5]\d)?\s*(?:am|pm)|(?:[01]?\d|2[0-3]):[0-5]\d)\b/i
+  );
+  if (rangeMatch) {
+    const startTime = parseSingleClock(rangeMatch[1]);
+    const endTime = parseSingleClock(rangeMatch[2]);
+    if (startTime && endTime && endTime > startTime) {
+      return { startTime, endTime, explicit: true };
+    }
+  }
+
+  const durMinMatch = raw.match(/\bfor\s+(\d{1,3})\s*(?:min|mins|minutes)\b/i);
+  const durHrMatch = raw.match(/\bfor\s+(\d(?:\.\d)?)\s*(?:hr|hrs|hour|hours)\b/i);
+  const durationMin = durMinMatch
+    ? Math.max(15, Math.min(480, Number(durMinMatch[1])))
+    : durHrMatch
+      ? Math.max(15, Math.min(480, Math.round(Number(durHrMatch[1]) * 60)))
+      : defaultDurationMin;
+
+  if (/\bat\s+noon\b/i.test(raw)) {
+    return { startTime: '12:00', endTime: addMinutesToHHMM('12:00', durationMin), explicit: true };
+  }
+
+  const match24 = raw.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  if (match24) {
+    const startTime = `${String(Number(match24[1])).padStart(2, '0')}:${match24[2]}`;
+    return {
+      startTime,
+      endTime: addMinutesToHHMM(startTime, durationMin),
+      explicit: true
+    };
+  }
+
+  const match12 = raw.match(/\b(1[0-2]|[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i);
+  if (match12) {
+    const startTime = parseSingleClock(match12[0]);
+    if (startTime) {
+      return {
+        startTime,
+        endTime: addMinutesToHHMM(startTime, durationMin),
+        explicit: true
+      };
+    }
+  }
+
+  return {
+    startTime: defaultStart,
+    endTime: addMinutesToHHMM(defaultStart, durationMin),
+    explicit: false
+  };
+}
+
+function resolveDepartment(text, data = {}) {
+  const lower = String(text || '').toLowerCase();
+  const names = new Set([
+    ...(data.allDepartmentNames || []),
+    ...(data.departments || []).map((d) => d.name),
+    ...(data.employees || []).map((e) => e.department).filter(Boolean)
+  ]);
+
+  for (const name of names) {
+    const nLower = String(name).toLowerCase();
+    if (lower.includes(nLower)) return name;
+    const short = nLower.split('&')[0].trim();
+    if (short.length >= 4 && new RegExp(`\\b${short.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lower)) {
+      return name;
+    }
+  }
+  if (/\bqa\b|\bquality\b/.test(lower)) {
+    const found = [...names].find((n) => /quality assurance/i.test(n));
+    if (found) return found;
+  }
+  if (/\bops\b|\bcustomer\s+success\b|\bsupport\b/.test(lower)) {
+    const found = [...names].find((n) => /operations/i.test(n));
+    if (found) return found;
+  }
+  if (/\bproduct\b|\bdesign\b/.test(lower)) {
+    const found = [...names].find((n) => /product/i.test(n));
+    if (found) return found;
+  }
+  if (/\bexec(?:utive)?\b|\bleadership\b/.test(lower)) {
+    const found = [...names].find((n) => /executive/i.test(n));
+    if (found) return found;
+  }
+  if (/\beng(?:ineering)?\b/.test(lower)) {
+    const found = [...names].find((n) => /engineering/i.test(n));
+    if (found) return found;
+  }
+  return null;
+}
+
+function resolveProject(text, data = {}) {
+  const lower = String(text || '').toLowerCase();
+  for (const p of data.projects || []) {
+    if (p.name && lower.includes(String(p.name).toLowerCase())) {
+      return p.name;
+    }
+  }
+  for (const t of data.tasks || []) {
+    if (t.projectName && lower.includes(String(t.projectName).toLowerCase())) {
+      return t.projectName;
+    }
+  }
+  return null;
+}
+
+function resolveEmployee(text, employees = [], memoryContext = {}) {
+  const raw = String(text || '').replace(/['’]s\b/g, '');
+  const lower = raw.toLowerCase();
+
+  const idMatch = raw.match(/\b(?:employee|user|staff)\s*#?\s*(\d+)\b/i);
+  if (idMatch) {
+    const byId = employees.find(
+      (e) => String(e.id) === idMatch[1] || String(e.userId) === idMatch[1]
+    );
+    if (byId) return { employee: byId, ambiguous: null, explicit: true };
+  }
+
+  const emailMatch = lower.match(/\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/);
+  if (emailMatch) {
+    const byEmail = employees.find((e) => String(e.email || '').toLowerCase() === emailMatch[0]);
+    if (byEmail) return { employee: byEmail, ambiguous: null, explicit: true };
+  }
+
+  const byFullName = employees.find(
+    (e) => e.name && lower.includes(String(e.name).toLowerCase())
+  );
+  if (byFullName) return { employee: byFullName, ambiguous: null, explicit: true };
+
+  const partialMatches = employees.filter((e) => {
+    const parts = String(e.name || '').toLowerCase().split(/\s+/).filter((p) => p.length >= 3);
+    return parts.some((part) => new RegExp(`\\b${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lower));
+  });
+  if (partialMatches.length === 1) {
+    return { employee: partialMatches[0], ambiguous: null, explicit: true };
+  }
+  if (partialMatches.length > 1) {
+    return { employee: null, ambiguous: partialMatches, explicit: true };
+  }
+
+  if (/\b(that employee|this employee|that person|them|him|her)\b/.test(lower) && memoryContext?.lastEmployeeIds?.length) {
+    const memEmp = employees.find((e) => String(e.userId) === String(memoryContext.lastEmployeeIds[0]));
+    if (memEmp) return { employee: memEmp, ambiguous: null, explicit: true };
+  }
+
+  return { employee: null, ambiguous: null, explicit: false };
+}
+
+function resolveMultipleEmployees(text, employees = [], memoryContext = {}) {
+  const cleaned = String(text || '').replace(/['’]s\b/g, '');
+  const lower = cleaned.toLowerCase();
+  const matched = [];
+  const seen = new Set();
+
+  for (const emp of employees) {
+    if (!emp?.name) continue;
+    const full = String(emp.name).toLowerCase();
+    const first = full.split(/\s+/)[0];
+    const hasFull = lower.includes(full);
+    const hasUniqueFirst =
+      !hasFull &&
+      first.length >= 3 &&
+      new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lower) &&
+      employees.filter((other) => String(other.name || '').toLowerCase().split(/\s+/)[0] === first).length === 1;
+
+    if ((hasFull || hasUniqueFirst) && !seen.has(String(emp.userId))) {
+      seen.add(String(emp.userId));
+      matched.push(emp);
+    }
+  }
+
+  if (matched.length === 0 && /\b(her|him|them|that employee|those employees)\b/.test(lower) && memoryContext?.lastEmployeeIds?.length) {
+    for (const id of memoryContext.lastEmployeeIds) {
+      const emp = employees.find((e) => String(e.userId) === String(id));
+      if (emp && !seen.has(String(emp.userId))) {
+        seen.add(String(emp.userId));
+        matched.push(emp);
+      }
+    }
+  }
+
+  return matched;
+}
+
+function resolveTask(text, tasks = [], memoryContext = {}) {
+  const raw = String(text || '');
+  const lower = raw.toLowerCase();
+
+  const idMatch = raw.match(/(?:#|task\s*#?\s*|TASK-0*)(\d+)\b/i);
+  if (idMatch) {
+    const byId = tasks.find((t) => String(t.id) === String(idMatch[1]));
+    if (byId) return byId;
+  }
+
+  const byExactTitle = tasks.find(
+    (t) => t.title && lower.includes(String(t.title).toLowerCase())
+  );
+  if (byExactTitle) return byExactTitle;
+
+  const quoted = raw.match(/"([^"]{4,})"/);
+  if (quoted) {
+    const qLower = quoted[1].toLowerCase();
+    const byQuoted = tasks.find((t) => String(t.title || '').toLowerCase().includes(qLower));
+    if (byQuoted) return byQuoted;
+  }
+
+  // Significant keyword overlap against task titles (>=2 keywords)
+  const stop = new Set(['assign', 'reassign', 'update', 'mark', 'complete', 'completed', 'delete', 'remove', 'task', 'status', 'priority', 'deadline', 'the', 'this', 'that', 'for', 'with', 'into']);
+  const qWords = lower.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 4 && !stop.has(w));
+  if (qWords.length >= 2) {
+    let best = null;
+    let bestHits = 0;
+    for (const t of tasks) {
+      const tLower = String(t.title || '').toLowerCase();
+      const hits = qWords.filter((w) => tLower.includes(w)).length;
+      if (hits >= 2 && hits > bestHits) {
+        best = t;
+        bestHits = hits;
+      }
+    }
+    if (best) return best;
+  }
+
+  if (/\b(this|that|the\s+task|it)\b/.test(lower) && memoryContext?.lastTaskIds?.length) {
+    const memTask = tasks.find((t) => String(t.id) === String(memoryContext.lastTaskIds[0]));
+    if (memTask) return memTask;
+  }
+
+  return null;
+}
+
+/**
+ * Resolves a meeting by ID, exact/fuzzy title, conversational reference ("that meeting", "the previous meeting"),
+ * or natural ordinal/contextual descriptors ("my next engineering meeting", "tomorrow's standup", "next meeting with Ananya").
+ */
+function resolveMeeting(text, meetings = [], memoryContext = {}, { user = null, data = {} } = {}) {
+  const raw = String(text || '');
+  const lower = raw.toLowerCase();
+
+  const idMatch = raw.match(/(?:meeting\s*#?\s*|#)(\d+)\b/i);
+  if (idMatch) {
+    const byId = meetings.find((m) => String(m.id) === String(idMatch[1]));
+    if (byId) return byId;
+  }
+
+  const byTitle = meetings.find(
+    (m) => m.title && lower.includes(String(m.title).toLowerCase())
+  );
+  if (byTitle) return byTitle;
+
+  // Ordinal / temporal / topic selector: e.g. "my next engineering meeting", "next meeting", "upcoming standup"
+  if (/\b(next|upcoming|earliest|first|previous|last|latest)\b/.test(lower)) {
+    const isPastLookup = /\b(previous|last|latest)\b/.test(lower);
+    if (isPastLookup && /\b(the\s+previous|that)\s+meeting\b/.test(lower) && memoryContext?.lastMeetingIds?.length) {
+      const mem = meetings.find((m) => String(m.id) === String(memoryContext.lastMeetingIds[0]));
+      if (mem) return mem;
+    }
+
+    const employees = data.employees || [];
+    const empByUserId = new Map(employees.map((e) => [String(e.userId), e]));
+    const deptFilter = resolveDepartment(raw, data);
+    const projFilter = resolveProject(raw, data);
+    const mentionedPeople = resolveMultipleEmployees(raw, employees, memoryContext);
+
+    let pool = meetings.filter((m) =>
+      isPastLookup ? m.status !== 'cancelled' : m.status === 'scheduled'
+    );
+
+    if (/\bmy\b/.test(lower) && user?.id) {
+      const mine = pool.filter(
+        (m) =>
+          String(m.organizer) === String(user.id) ||
+          (m.participants || []).map(String).includes(String(user.id))
+      );
+      if (mine.length > 0) pool = mine;
+    }
+
+    if (mentionedPeople.length > 0) {
+      const targetIds = new Set(mentionedPeople.map((p) => String(p.userId)));
+      const withPeople = pool.filter(
+        (m) =>
+          targetIds.has(String(m.organizer)) ||
+          (m.participants || []).some((pid) => targetIds.has(String(pid)))
+      );
+      if (withPeople.length > 0) pool = withPeople;
+    }
+
+    if (projFilter) {
+      const pLower = projFilter.toLowerCase();
+      const byProj = pool.filter((m) =>
+        `${m.title || ''} ${m.description || ''}`.toLowerCase().includes(pLower)
+      );
+      if (byProj.length > 0) pool = byProj;
+    }
+
+    if (deptFilter) {
+      const deptKey = deptFilter.toLowerCase().split('&')[0].trim();
+      const byDept = pool.filter((m) => {
+        const textBlob = `${m.title || ''} ${m.description || ''}`.toLowerCase();
+        if (textBlob.includes(deptKey)) return true;
+        const orgDept = empByUserId.get(String(m.organizer))?.department;
+        if (orgDept === deptFilter) return true;
+        const partDepts = (m.participants || [])
+          .map((pid) => empByUserId.get(String(pid))?.department)
+          .filter(Boolean);
+        return partDepts.filter((d) => d === deptFilter).length >= Math.ceil(Math.max(1, partDepts.length) / 2);
+      });
+      if (byDept.length > 0) pool = byDept;
+    }
+
+    const sorted = [...pool].sort((a, b) => {
+      const ta = new Date(`${String(a.date).slice(0, 10)}T${a.startTime || '00:00'}`).getTime();
+      const tb = new Date(`${String(b.date).slice(0, 10)}T${b.startTime || '00:00'}`).getTime();
+      return isPastLookup ? tb - ta : ta - tb;
+    });
+
+    if (!isPastLookup) {
+      const todayIso = formatLocalDateISO(new Date());
+      const upcoming = sorted.filter((m) => String(m.date).slice(0, 10) >= todayIso);
+      if (upcoming.length > 0) return upcoming[0];
+    }
+    if (sorted.length > 0) return sorted[0];
+  }
+
+  // Partial multi-word title match (>=2 significant words, or 1 unique distinctive word like "standup" / "fintrack")
+  const stop = new Set([
+    'reschedule', 'cancel', 'delete', 'update', 'move', 'push', 'postpone', 'complete',
+    'meeting', 'meetings', 'sync', 'call', 'the', 'my', 'next', 'for', 'to', 'at', 'on',
+    'tomorrow', 'today', 'friday', 'monday', 'tuesday', 'wednesday', 'thursday', 'saturday', 'sunday'
+  ]);
+  const queryWords = lower
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !stop.has(w));
+
+  if (queryWords.length >= 1) {
+    const scored = meetings
+      .map((m) => {
+        const mLower = `${m.title || ''} ${m.description || ''}`.toLowerCase();
+        const titleHits = queryWords.filter((w) => String(m.title || '').toLowerCase().includes(w)).length;
+        const bodyHits = queryWords.filter((w) => mLower.includes(w)).length;
+        return { m, score: titleHits * 2 + bodyHits, titleHits };
+      })
+      .filter((x) => x.titleHits >= 2 || (queryWords.length === 1 && x.titleHits === 1));
+    scored.sort((a, b) => b.score - a.score);
+    if (scored.length === 1 || (scored.length > 1 && scored[0].score > scored[1].score)) {
+      return scored[0].m;
+    }
+  }
+
+  if (/\b(this|that|the\s+meeting|the\s+previous\s+meeting|it)\b/.test(lower) && memoryContext?.lastMeetingIds?.length) {
+    const memMtg = meetings.find((m) => String(m.id) === String(memoryContext.lastMeetingIds[0]));
+    if (memMtg) return memMtg;
+  }
+
+  return null;
+}
+
+function resolveTeam(text, teams = [], memoryContext = {}) {
+  const raw = String(text || '');
+  const lower = raw.toLowerCase();
+
+  const idMatch = raw.match(/\b(TEAM-[A-Za-z0-9-]+)\b/i);
+  if (idMatch) {
+    const byId = teams.find((t) => String(t.id).toLowerCase() === idMatch[1].toLowerCase());
+    if (byId) return byId;
+  }
+
+  const byName = teams.find((t) => t.name && lower.includes(String(t.name).toLowerCase()));
+  if (byName) return byName;
+
+  // Partial distinctive team keyword match
+  for (const team of teams) {
+    const words = String(team.name || '')
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && w !== 'team');
+    if (words.length > 0 && words.filter((w) => lower.includes(w)).length >= Math.min(2, words.length)) {
+      return team;
+    }
+  }
+
+  if (/\b(this\s+team|that\s+team)\b/.test(lower) && memoryContext?.lastTeamIds?.length) {
+    const memTeam = teams.find((t) => String(t.id) === String(memoryContext.lastTeamIds[0]));
+    if (memTeam) return memTeam;
+  }
+
+  return null;
+}
+
+function resolveAlert(text, alerts = [], memoryContext = {}) {
+  const raw = String(text || '');
+  const lower = raw.toLowerCase();
+
+  const idMatch = raw.match(/(?:alert|incident|announcement)\s*#?\s*([A-Za-z0-9-]+)|#(\d+)\b/i);
+  const targetId = idMatch?.[1] || idMatch?.[2];
+  if (targetId && !/^(as|to|in|on|by|the|all|this|that|my|latest)$/i.test(targetId)) {
+    const byId = alerts.find((a) => String(a.id).toLowerCase() === String(targetId).toLowerCase());
+    if (byId) return byId;
+  }
+
+  const byTitle = alerts.find((a) => a.title && lower.includes(String(a.title).toLowerCase()));
+  if (byTitle) return byTitle;
+
+  if (/\b(this|that|the)\s+(alert|incident|announcement|issue)\b|\bit\b/.test(lower) && memoryContext?.lastAlertIds?.length) {
+    const memAlert = alerts.find((a) => String(a.id) === String(memoryContext.lastAlertIds[0]));
+    if (memAlert) return memAlert;
+  }
+
+  if (/\b(latest|most\s+recent|last|this|current)\s+(alert|incident|announcement)\b/.test(lower)) {
+    const wantIncident = /\bincident\b/.test(lower);
+    const wantAnnouncement = /\bannouncement\b/.test(lower);
+    const active = alerts.filter((a) => {
+      if (wantIncident && a.type !== 'INCIDENT_REPORT') return false;
+      if (wantAnnouncement && a.type !== 'INTERNAL_ANNOUNCEMENT') return false;
+      return a.status === 'active';
+    });
+    if (active.length > 0) return active[0];
+    if (alerts.length > 0) return alerts[0];
+  }
+
+  return null;
+}
+
+/**
+ * Resolves the employee responsible for / associated with an alert or incident:
+ * 1. Explicit alert.userId
+ * 2. Linked task assignee (alert.metadata.taskId)
+ * 3. Employee explicitly named in alert title or message
+ * 4. Creator of the incident/alert (alert.createdBy)
+ * 5. Department head / manager of alert.department
+ */
+function resolveResponsibleEmployeeForAlert(alert, data = {}) {
+  if (!alert) return null;
+  const employees = data.allEmployees || data.employees || [];
+  if (employees.length === 0) return null;
+
+  if (alert.userId) {
+    const byUser = employees.find((e) => String(e.userId) === String(alert.userId));
+    if (byUser) return { employee: byUser, basis: `Directly assigned alert user (${byUser.name})` };
+  }
+
+  const linkedTaskId = alert.taskId || alert.metadata?.taskId;
+  if (linkedTaskId) {
+    const linkedTask = (data.tasks || []).find((t) => String(t.id) === String(linkedTaskId));
+    if (linkedTask?.assignedTo) {
+      const byTask = employees.find((e) => String(e.userId) === String(linkedTask.assignedTo));
+      if (byTask) return { employee: byTask, basis: `Assignee of linked task #${linkedTask.id} (${byTask.name})` };
+    }
+  }
+
+  const blob = `${alert.title || ''} ${alert.message || ''}`.toLowerCase();
+  const namedInAlert = employees.find((e) => e.name && blob.includes(String(e.name).toLowerCase()));
+  if (namedInAlert) {
+    return { employee: namedInAlert, basis: `Referenced directly in "${alert.title}" (${namedInAlert.name})` };
+  }
+
+  if (alert.department && alert.department !== 'all') {
+    const dept = (data.departments || []).find(
+      (d) => String(d.name).toLowerCase() === String(alert.department).toLowerCase()
+    );
+    if (dept?.departmentHeadId) {
+      const head = employees.find((e) => String(e.userId) === String(dept.departmentHeadId) || String(e.id) === String(dept.departmentHeadId));
+      if (head) return { employee: head, basis: `Department Lead for ${dept.name} (${head.name})` };
+    }
+    const deptMgr = employees.find(
+      (e) =>
+        String(e.department).toLowerCase() === String(alert.department).toLowerCase() &&
+        /manager|lead|head|chief/i.test(e.position || '')
+    );
+    if (deptMgr) return { employee: deptMgr, basis: `Manager for ${alert.department} (${deptMgr.name})` };
+  }
+
+  if (alert.createdBy) {
+    const creator = employees.find((e) => String(e.userId) === String(alert.createdBy));
+    if (creator) return { employee: creator, basis: `Incident reporter / owner (${creator.name})` };
+  }
+
+  return null;
+}
+
+/**
+ * Resolves relevant managers / stakeholders for a notification command
+ * (e.g., "notify the relevant managers", "notify the Engineering manager").
+ */
+function resolveRelevantManagers(text, data = {}, { fallbackDepartment = null, fallbackProjectName = null } = {}) {
+  const employees = data.allEmployees || data.employees || [];
+  const deptName = resolveDepartment(text, data) || (fallbackDepartment !== 'all' ? fallbackDepartment : null);
+  const projName = resolveProject(text, data) || fallbackProjectName;
+  const recipients = [];
+  const seen = new Set();
+
+  const addEmp = (emp) => {
+    if (emp && emp.userId && !seen.has(String(emp.userId))) {
+      seen.add(String(emp.userId));
+      recipients.push(emp);
+    }
+  };
+
+  // Explicit named individuals first
+  for (const emp of resolveMultipleEmployees(text, employees)) {
+    addEmp(emp);
+  }
+  if (recipients.length > 0 && !/\bmanagers?\b|\bleads?\b/i.test(text)) {
+    return recipients;
+  }
+
+  if (projName) {
+    const proj = (data.projects || []).find((p) => String(p.name).toLowerCase() === String(projName).toLowerCase());
+    if (proj?.pmId || proj?.projectManagerId) {
+      const pmId = String(proj.pmId || proj.projectManagerId);
+      addEmp(employees.find((e) => String(e.userId) === pmId || String(e.id) === pmId));
+    }
+  }
+
+  if (deptName) {
+    const dept = (data.departments || []).find((d) => d.name === deptName);
+    if (dept?.departmentHeadId) {
+      addEmp(employees.find((e) => String(e.userId) === String(dept.departmentHeadId) || String(e.id) === String(dept.departmentHeadId)));
+    }
+    for (const emp of employees) {
+      if (emp.department === deptName && /manager|lead|head|director|chief/i.test(emp.position || '')) {
+        addEmp(emp);
+      }
+    }
+  }
+
+  // If "relevant managers" or "all managers" and still empty, include all managers/leads in scope
+  if (recipients.length === 0) {
+    for (const emp of employees) {
+      if (/manager|lead|head|chief|ceo/i.test(emp.position || '')) {
+        addEmp(emp);
+      }
+    }
+  }
+
+  return recipients;
+}
+
+function resolvePolicy(text, policies = [], memoryContext = {}) {
+  const raw = String(text || '');
+  const lower = raw.toLowerCase();
+
+  const idMatch = raw.match(/(?:policy|compliance)\s*#?\s*(\d+)|#(\d+)\b/i);
+  const targetId = idMatch?.[1] || idMatch?.[2];
+  if (targetId) {
+    const byId = policies.find((p) => String(p.id) === String(targetId));
+    if (byId) return byId;
+  }
+
+  const byTitle = policies.find((p) => p.title && lower.includes(String(p.title).toLowerCase()));
+  if (byTitle) return byTitle;
+
+  const byCategory = policies.find(
+    (p) => p.category && lower.includes(String(p.category).toLowerCase())
+  );
+  if (byCategory) return byCategory;
+
+  for (const p of policies) {
+    const words = String(p.title || '')
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && w !== 'policy');
+    if (words.length > 0 && words.filter((w) => lower.includes(w)).length >= Math.min(2, words.length)) {
+      return p;
+    }
+  }
+
+  if (/\b(this|that|the)\s+policy\b/.test(lower) && memoryContext?.lastPolicyIds?.length) {
+    const memPol = policies.find((p) => String(p.id) === String(memoryContext.lastPolicyIds[0]));
+    if (memPol) return memPol;
+  }
+
+  return null;
+}
+
+function resolveInterview(text, interviews = [], memoryContext = {}) {
+  const raw = String(text || '');
+  const lower = raw.toLowerCase();
+
+  const idMatch = raw.match(/(?:interview|candidate)\s*#?\s*(\d+)|#(\d+)\b/i);
+  const targetId = idMatch?.[1] || idMatch?.[2];
+  if (targetId) {
+    const byId = interviews.find((i) => String(i.id) === String(targetId));
+    if (byId) return byId;
+  }
+
+  const byCandidate = interviews.find(
+    (i) => i.candidateName && lower.includes(String(i.candidateName).toLowerCase())
+  );
+  if (byCandidate) return byCandidate;
+
+  if (/\b(this|that|the)\s+(interview|candidate)\b/.test(lower) && memoryContext?.lastInterviewIds?.length) {
+    const memInt = interviews.find((i) => String(i.id) === String(memoryContext.lastInterviewIds[0]));
+    if (memInt) return memInt;
+  }
+
+  return null;
+}
+
+function resolveNavigationTarget(text) {
+  const lower = String(text || '').toLowerCase();
+  let best = null;
+  let bestLen = 0;
+  for (const route of NAVIGATION_ROUTES) {
+    for (const alias of route.aliases) {
+      if (lower.includes(alias) && alias.length > bestLen) {
+        best = route;
+        bestLen = alias.length;
+      }
+    }
+  }
+  return best;
+}
+
+module.exports = {
+  formatLocalDateISO,
+  NAVIGATION_ROUTES,
+  resolveDateISO,
+  resolveTimeWindow,
+  resolveDepartment,
+  resolveProject,
+  resolveEmployee,
+  resolveMultipleEmployees,
+  resolveTask,
+  resolveMeeting,
+  resolveTeam,
+  resolveAlert,
+  resolveResponsibleEmployeeForAlert,
+  resolveRelevantManagers,
+  resolvePolicy,
+  resolveInterview,
+  resolveNavigationTarget
+};

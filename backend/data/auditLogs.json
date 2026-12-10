@@ -1,0 +1,1061 @@
+[
+  {
+    "id": "1",
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": "10.20.4.12",
+    "timestamp": "2026-12-08T03:45:00.000Z",
+    "createdAt": "2026-12-08T03:45:00.000Z"
+  },
+  {
+    "id": "2",
+    "action": "USER_LOGIN",
+    "performedBy": "2",
+    "performedByName": "Rohan Iyer",
+    "targetResource": "auth",
+    "targetId": "2",
+    "details": {
+      "email": "rohan.iyer@nexoratech.in"
+    },
+    "ipAddress": "10.20.4.18",
+    "timestamp": "2026-12-08T03:52:00.000Z",
+    "createdAt": "2026-12-08T03:52:00.000Z"
+  },
+  {
+    "id": "3",
+    "action": "TASK_CREATED",
+    "performedBy": "2",
+    "performedByName": "Rohan Iyer",
+    "targetResource": "tasks",
+    "targetId": "28",
+    "details": {
+      "title": "Resolve production payment webhook retry spike"
+    },
+    "ipAddress": "10.20.4.18",
+    "timestamp": "2026-12-07T11:30:00.000Z",
+    "createdAt": "2026-12-07T11:30:00.000Z"
+  },
+  {
+    "id": "4",
+    "action": "TASK_UPDATED",
+    "performedBy": "12",
+    "performedByName": "Aman Choudhury",
+    "targetResource": "tasks",
+    "targetId": "10",
+    "details": {
+      "status": "blocked",
+      "dependency": "9"
+    },
+    "ipAddress": "10.20.4.41",
+    "timestamp": "2026-12-07T09:40:00.000Z",
+    "createdAt": "2026-12-07T09:40:00.000Z"
+  },
+  {
+    "id": "5",
+    "action": "TASK_UPDATED",
+    "performedBy": "3",
+    "performedByName": "Ananya Menon",
+    "targetResource": "tasks",
+    "targetId": "8",
+    "details": {
+      "progress": 60
+    },
+    "ipAddress": "10.20.4.27",
+    "timestamp": "2026-12-06T12:45:00.000Z",
+    "createdAt": "2026-12-06T12:45:00.000Z"
+  },
+  {
+    "id": "6",
+    "action": "MEETING_CREATED",
+    "performedBy": "11",
+    "performedByName": "Neha Reddy",
+    "targetResource": "meetings",
+    "targetId": "3",
+    "details": {
+      "title": "FinTrack Release Go / No-Go Checkpoint"
+    },
+    "ipAddress": "10.20.4.35",
+    "timestamp": "2026-12-05T06:30:00.000Z",
+    "createdAt": "2026-12-05T06:30:00.000Z"
+  },
+  {
+    "id": "7",
+    "action": "MEETING_CREATED",
+    "performedBy": "2",
+    "performedByName": "Rohan Iyer",
+    "targetResource": "meetings",
+    "targetId": "4",
+    "details": {
+      "title": "Engineering Sprint Standup & Workload Rebalance"
+    },
+    "ipAddress": "10.20.4.18",
+    "timestamp": "2026-12-06T08:30:00.000Z",
+    "createdAt": "2026-12-06T08:30:00.000Z"
+  },
+  {
+    "id": "8",
+    "action": "POLICY_ACKNOWLEDGED",
+    "performedBy": "16",
+    "performedByName": "Zoya Khan",
+    "targetResource": "compliance",
+    "targetId": "5",
+    "details": {
+      "policyTitle": "AI Acceptable Use Policy"
+    },
+    "ipAddress": "10.20.4.55",
+    "timestamp": "2026-12-04T05:50:00.000Z",
+    "createdAt": "2026-12-04T05:50:00.000Z"
+  },
+  {
+    "id": "9",
+    "action": "POLICY_ACKNOWLEDGED",
+    "performedBy": "3",
+    "performedByName": "Ananya Menon",
+    "targetResource": "compliance",
+    "targetId": "1",
+    "details": {
+      "policyTitle": "Information Security Policy"
+    },
+    "ipAddress": "10.20.4.27",
+    "timestamp": "2026-11-24T04:35:00.000Z",
+    "createdAt": "2026-11-24T04:35:00.000Z"
+  },
+  {
+    "id": "10",
+    "action": "INTERVIEW_CREATED",
+    "performedBy": "2",
+    "performedByName": "Rohan Iyer",
+    "targetResource": "interviews",
+    "targetId": "3",
+    "details": {
+      "candidateName": "Vivek Subramanian",
+      "position": "DevOps Engineer"
+    },
+    "ipAddress": "10.20.4.18",
+    "timestamp": "2026-12-05T04:30:00.000Z",
+    "createdAt": "2026-12-05T04:30:00.000Z"
+  },
+  {
+    "id": "11",
+    "action": "TASK_UPDATED",
+    "performedBy": "4",
+    "performedByName": "Kabir Sethi",
+    "targetResource": "tasks",
+    "targetId": "6",
+    "details": {
+      "status": "completed",
+      "progress": 100
+    },
+    "ipAddress": "10.20.4.29",
+    "timestamp": "2026-11-26T12:00:00.000Z",
+    "createdAt": "2026-11-26T12:00:00.000Z"
+  },
+  {
+    "id": "12",
+    "action": "TASK_UPDATED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "tasks",
+    "targetId": "5",
+    "details": {
+      "status": "completed",
+      "progress": 100
+    },
+    "ipAddress": "10.20.4.12",
+    "timestamp": "2026-11-16T07:30:00.000Z",
+    "createdAt": "2026-11-16T07:30:00.000Z"
+  },
+  {
+    "id": "13",
+    "action": "TASK_UPDATED",
+    "performedBy": "10",
+    "performedByName": "Aditi Sen",
+    "targetResource": "tasks",
+    "targetId": "4",
+    "details": {
+      "status": "completed",
+      "progress": 100
+    },
+    "ipAddress": "10.20.4.31",
+    "timestamp": "2026-11-07T12:30:00.000Z",
+    "createdAt": "2026-11-07T12:30:00.000Z"
+  },
+  {
+    "id": "14",
+    "action": "TASK_UPDATED",
+    "performedBy": "6",
+    "performedByName": "Karthik Jain",
+    "targetResource": "tasks",
+    "targetId": "3",
+    "details": {
+      "status": "completed",
+      "progress": 100
+    },
+    "ipAddress": "10.20.4.22",
+    "timestamp": "2026-10-27T10:30:00.000Z",
+    "createdAt": "2026-10-27T10:30:00.000Z"
+  },
+  {
+    "id": "15",
+    "action": "TASK_UPDATED",
+    "performedBy": "15",
+    "performedByName": "Ira Bhatt",
+    "targetResource": "tasks",
+    "targetId": "2",
+    "details": {
+      "status": "completed",
+      "progress": 100
+    },
+    "ipAddress": "10.20.4.49",
+    "timestamp": "2026-10-17T09:30:00.000Z",
+    "createdAt": "2026-10-17T09:30:00.000Z"
+  },
+  {
+    "id": "16",
+    "action": "TASK_UPDATED",
+    "performedBy": "14",
+    "performedByName": "Nisha Fernandes",
+    "targetResource": "tasks",
+    "targetId": "1",
+    "details": {
+      "status": "completed",
+      "progress": 100
+    },
+    "ipAddress": "10.20.4.48",
+    "timestamp": "2026-09-24T11:30:00.000Z",
+    "createdAt": "2026-09-24T11:30:00.000Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-07T09:48:58.571Z",
+    "id": "61",
+    "createdAt": "2026-12-07T09:48:58.578Z",
+    "updatedAt": "2026-12-07T09:48:58.578Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-07T09:49:07.854Z",
+    "id": "62",
+    "createdAt": "2026-12-07T09:49:07.869Z",
+    "updatedAt": "2026-12-07T09:49:07.869Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-07T09:50:16.256Z",
+    "id": "63",
+    "createdAt": "2026-12-07T09:50:16.261Z",
+    "updatedAt": "2026-12-07T09:50:16.261Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-07T09:51:32.978Z",
+    "id": "64",
+    "createdAt": "2026-12-07T09:51:32.982Z",
+    "updatedAt": "2026-12-07T09:51:32.982Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-07T09:59:25.937Z",
+    "id": "65",
+    "createdAt": "2026-12-07T09:59:25.942Z",
+    "updatedAt": "2026-12-07T09:59:25.942Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T05:11:06.760Z",
+    "id": "66",
+    "createdAt": "2026-12-08T05:11:06.772Z",
+    "updatedAt": "2026-12-08T05:11:06.772Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T05:34:55.107Z",
+    "id": "67",
+    "createdAt": "2026-12-08T05:34:55.116Z",
+    "updatedAt": "2026-12-08T05:34:55.116Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "2",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "2",
+    "details": {
+      "email": "meera.krishnan@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T05:38:15.458Z",
+    "id": "68",
+    "createdAt": "2026-12-08T05:38:15.471Z",
+    "updatedAt": "2026-12-08T05:38:15.473Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "2",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "2",
+    "details": {
+      "email": "meera.krishnan@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T05:38:29.408Z",
+    "id": "69",
+    "createdAt": "2026-12-08T05:38:29.410Z",
+    "updatedAt": "2026-12-08T05:38:29.410Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "5",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "5",
+    "details": {
+      "email": "ananya.menon@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T05:38:54.667Z",
+    "id": "70",
+    "createdAt": "2026-12-08T05:38:54.673Z",
+    "updatedAt": "2026-12-08T05:38:54.673Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T05:40:42.188Z",
+    "id": "71",
+    "createdAt": "2026-12-08T05:40:42.191Z",
+    "updatedAt": "2026-12-08T05:40:42.191Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T06:16:50.545Z",
+    "id": "72",
+    "createdAt": "2026-12-08T06:16:50.547Z",
+    "updatedAt": "2026-12-08T06:16:50.547Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T06:17:15.474Z",
+    "id": "73",
+    "createdAt": "2026-12-08T06:17:15.478Z",
+    "updatedAt": "2026-12-08T06:17:15.478Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "2",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "2",
+    "details": {
+      "email": "rohan.iyer@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T07:06:59.404Z",
+    "id": "74",
+    "createdAt": "2026-12-08T07:06:59.416Z",
+    "updatedAt": "2026-12-08T07:06:59.416Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "3",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "3",
+    "details": {
+      "email": "ananya.menon@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T07:07:12.925Z",
+    "id": "75",
+    "createdAt": "2026-12-08T07:07:12.933Z",
+    "updatedAt": "2026-12-08T07:07:12.933Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T07:08:15.780Z",
+    "id": "76",
+    "createdAt": "2026-12-08T07:08:15.797Z",
+    "updatedAt": "2026-12-08T07:08:15.797Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T07:18:01.782Z",
+    "id": "77",
+    "createdAt": "2026-12-08T07:18:01.795Z",
+    "updatedAt": "2026-12-08T07:18:01.795Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "3",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "3",
+    "details": {
+      "email": "ananya.menon@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T07:22:00.083Z",
+    "id": "78",
+    "createdAt": "2026-12-08T07:22:00.115Z",
+    "updatedAt": "2026-12-08T07:22:00.115Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-08T07:23:40.894Z",
+    "id": "79",
+    "createdAt": "2026-12-08T07:23:40.896Z",
+    "updatedAt": "2026-12-08T07:23:40.896Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T11:30:13.937Z",
+    "id": "80",
+    "createdAt": "2026-12-09T11:30:13.942Z",
+    "updatedAt": "2026-12-09T11:30:13.942Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T12:30:30.538Z",
+    "id": "81",
+    "createdAt": "2026-12-09T12:30:30.539Z",
+    "updatedAt": "2026-12-09T12:30:30.539Z"
+  },
+  {
+    "action": "MEETING_UPDATED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "1",
+    "details": {
+      "updates": {
+        "title": "Weekly Executive & Management Review",
+        "description": "Cross-department review of FinTrack release readiness, Nexora Flow blockers, and Q4 hiring.",
+        "date": "2026-12-03",
+        "startTime": "10:00",
+        "endTime": "11:00",
+        "timeZone": "Asia/Kolkata",
+        "location": "Bellandur HQ - Boardroom A",
+        "meetingLink": "",
+        "syncWithGoogle": false,
+        "generateMeet": true,
+        "participants": [
+          "1",
+          "2",
+          "8",
+          "11",
+          "13"
+        ]
+      }
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:11:31.206Z",
+    "id": "82",
+    "createdAt": "2026-12-09T13:11:31.220Z",
+    "updatedAt": "2026-12-09T13:11:31.220Z"
+  },
+  {
+    "action": "MEETING_CREATED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "title": "dfhdgjfnj",
+      "date": "2026-12-22",
+      "syncStatus": "SYNCED",
+      "googleEventId": "6e36tcmjfji061ob78joih3b9c"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:18:43.033Z",
+    "id": "83",
+    "createdAt": "2026-12-09T13:18:43.034Z",
+    "updatedAt": "2026-12-09T13:18:43.034Z"
+  },
+  {
+    "action": "MEETING_DELETED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "title": "dfhdgjfnj",
+      "googleEventId": "6e36tcmjfji061ob78joih3b9c"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:19:03.489Z",
+    "id": "84",
+    "createdAt": "2026-12-09T13:19:03.490Z",
+    "updatedAt": "2026-12-09T13:19:03.490Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "3",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "3",
+    "details": {
+      "email": "ananya.menon@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:21:01.543Z",
+    "id": "85",
+    "createdAt": "2026-12-09T13:21:01.544Z",
+    "updatedAt": "2026-12-09T13:21:01.544Z"
+  },
+  {
+    "action": "POLICY_ACKNOWLEDGED",
+    "performedBy": "3",
+    "performedByName": null,
+    "targetResource": "compliance",
+    "targetId": "5",
+    "details": {
+      "policyTitle": "AI Acceptable Use Policy"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:21:50.593Z",
+    "id": "86",
+    "createdAt": "2026-12-09T13:21:50.594Z",
+    "updatedAt": "2026-12-09T13:21:50.594Z"
+  },
+  {
+    "action": "MEETING_MEET_BACKFILLED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "3",
+    "details": {
+      "title": "FinTrack Release Go / No-Go Checkpoint",
+      "googleEventId": "ej89hfl5u3fpeeqmrvs7hm7ucc",
+      "meetingLink": "https://meet.google.com/oyj-nkzr-bdk",
+      "usedFallbackOwner": true
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:25:09.670Z",
+    "id": "87",
+    "createdAt": "2026-12-09T13:25:09.671Z",
+    "updatedAt": "2026-12-09T13:25:09.671Z"
+  },
+  {
+    "action": "MEETING_MEET_BACKFILLED",
+    "performedBy": "2",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "4",
+    "details": {
+      "title": "Engineering Sprint Standup & Workload Rebalance",
+      "googleEventId": "n04gdcoipb1a218aumjfo6bvj4",
+      "meetingLink": "https://meet.google.com/sax-apny-pgs",
+      "usedFallbackOwner": false
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:25:10.779Z",
+    "id": "88",
+    "createdAt": "2026-12-09T13:25:10.780Z",
+    "updatedAt": "2026-12-09T13:25:10.780Z"
+  },
+  {
+    "action": "MEETING_MEET_BACKFILLED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "5",
+    "details": {
+      "title": "Nexora Analytics UX & Metric Alignment",
+      "googleEventId": "4sl8v0u1ib5g7hnihek74m78uk",
+      "meetingLink": "https://meet.google.com/apx-hhnm-gca",
+      "usedFallbackOwner": true
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:25:12.013Z",
+    "id": "89",
+    "createdAt": "2026-12-09T13:25:12.013Z",
+    "updatedAt": "2026-12-09T13:25:12.013Z"
+  },
+  {
+    "action": "MEETING_MEET_BACKFILLED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "6",
+    "details": {
+      "title": "Operations SLA & Policy Compliance Check-in",
+      "googleEventId": "t7nj94h07k9tv96bpjifpomer4",
+      "meetingLink": "https://meet.google.com/yro-oymk-igs",
+      "usedFallbackOwner": true
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:25:13.279Z",
+    "id": "90",
+    "createdAt": "2026-12-09T13:25:13.280Z",
+    "updatedAt": "2026-12-09T13:25:13.280Z"
+  },
+  {
+    "action": "MEETING_MEET_BACKFILLED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "7",
+    "details": {
+      "title": "Q4 Leadership Operations Briefing",
+      "googleEventId": "1ulk54vf9dlv04a5fn4hl28p58",
+      "meetingLink": "https://meet.google.com/rbk-kois-ttk",
+      "usedFallbackOwner": false
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:25:14.503Z",
+    "id": "91",
+    "createdAt": "2026-12-09T13:25:14.503Z",
+    "updatedAt": "2026-12-09T13:25:14.503Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:26:03.816Z",
+    "id": "92",
+    "createdAt": "2026-12-09T13:26:03.817Z",
+    "updatedAt": "2026-12-09T13:26:03.817Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "3",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "3",
+    "details": {
+      "email": "ananya.menon@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:26:03.904Z",
+    "id": "93",
+    "createdAt": "2026-12-09T13:26:03.904Z",
+    "updatedAt": "2026-12-09T13:26:03.904Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T13:32:20.527Z",
+    "id": "94",
+    "createdAt": "2026-12-09T13:32:20.530Z",
+    "updatedAt": "2026-12-09T13:32:20.530Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T15:00:28.899Z",
+    "id": "95",
+    "createdAt": "2026-12-09T15:00:28.899Z",
+    "updatedAt": "2026-12-09T15:00:28.899Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T15:06:56.434Z",
+    "id": "96",
+    "createdAt": "2026-12-09T15:06:56.440Z",
+    "updatedAt": "2026-12-09T15:06:56.440Z"
+  },
+  {
+    "action": "AI_ACTION_PROPOSED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "ai_assistant",
+    "targetId": "8a76d17b-d87a-46c0-b8e6-3af3928410f6",
+    "details": {
+      "toolName": "schedule_meeting",
+      "isMultiStep": false,
+      "stepCount": 1
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T15:35:18.922Z",
+    "id": "97",
+    "createdAt": "2026-12-09T15:35:18.924Z",
+    "updatedAt": "2026-12-09T15:35:18.924Z"
+  },
+  {
+    "action": "MEETING_CREATED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "title": "For  10:00 a.m. To 11:00 a.m. For all Team all the company membersAvailable",
+      "date": "2026-12-10",
+      "syncStatus": "SYNCED",
+      "googleEventId": "1ibg6sgd4jp4d8ftespcvtrt14"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T15:35:26.630Z",
+    "id": "98",
+    "createdAt": "2026-12-09T15:35:26.632Z",
+    "updatedAt": "2026-12-09T15:35:26.632Z"
+  },
+  {
+    "action": "AI_OPERATOR_ACTION_EXECUTED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "meeting",
+    "targetId": "8",
+    "details": {
+      "toolName": "schedule_meeting",
+      "module": "meetings",
+      "summary": "Meeting #8 (\"For  10:00 a.m. To 11:00 a.m. For all Team all the company membersAvailable\") scheduled for 2026-12-10 at 10:00–11:00. Sync status: SYNCED. Google Meet: https://meet.google.com/wdf-qquy-khe"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T15:35:26.639Z",
+    "id": "99",
+    "createdAt": "2026-12-09T15:35:26.640Z",
+    "updatedAt": "2026-12-09T15:35:26.640Z"
+  },
+  {
+    "action": "MEETING_DELETED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "title": "For  10:00 a.m. To 11:00 a.m. For all Team all the company membersAvailable",
+      "googleEventId": "1ibg6sgd4jp4d8ftespcvtrt14"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T15:36:44.411Z",
+    "id": "100",
+    "createdAt": "2026-12-09T15:36:44.412Z",
+    "updatedAt": "2026-12-09T15:36:44.412Z"
+  },
+  {
+    "action": "AI_ACTION_PROPOSED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "ai_assistant",
+    "targetId": "92dfdc35-3a48-46ea-bf70-9a71e48a45f4",
+    "details": {
+      "toolName": "schedule_meeting",
+      "isMultiStep": false,
+      "stepCount": 1
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T15:37:07.386Z",
+    "id": "101",
+    "createdAt": "2026-12-09T15:37:07.388Z",
+    "updatedAt": "2026-12-09T15:37:07.388Z"
+  },
+  {
+    "action": "MEETING_CREATED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "title": "Including All the company members From 10:00 a.m. To 11:00 a.m.",
+      "date": "2026-12-12",
+      "syncStatus": "FAILED",
+      "googleEventId": null
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T15:37:11.872Z",
+    "id": "102",
+    "createdAt": "2026-12-09T15:37:11.874Z",
+    "updatedAt": "2026-12-09T15:37:11.874Z"
+  },
+  {
+    "action": "AI_OPERATOR_ACTION_EXECUTED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "meeting",
+    "targetId": "8",
+    "details": {
+      "toolName": "schedule_meeting",
+      "module": "meetings",
+      "summary": "Meeting #8 (\"Including All the company members From 10:00 a.m. To 11:00 a.m.\") scheduled for 2026-12-12 at 10:00–11:00. Sync status: FAILED."
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T15:37:11.878Z",
+    "id": "103",
+    "createdAt": "2026-12-09T15:37:11.879Z",
+    "updatedAt": "2026-12-09T15:37:11.879Z"
+  },
+  {
+    "action": "MEETING_DELETED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "title": "Including All the company members From 10:00 a.m. To 11:00 a.m.",
+      "googleEventId": null
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-09T15:40:03.419Z",
+    "id": "104",
+    "createdAt": "2026-12-09T15:40:03.421Z",
+    "updatedAt": "2026-12-09T15:40:03.421Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-10T04:01:21.588Z",
+    "id": "105",
+    "createdAt": "2026-12-10T04:01:21.596Z",
+    "updatedAt": "2026-12-10T04:01:21.596Z"
+  },
+  {
+    "action": "AI_ACTION_PROPOSED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "ai_assistant",
+    "targetId": "04b6f4f3-41bf-4341-88b6-1cd138bbfba3",
+    "details": {
+      "toolName": "schedule_meeting",
+      "isMultiStep": false,
+      "stepCount": 1
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-10T04:02:20.070Z",
+    "id": "106",
+    "createdAt": "2026-12-10T04:02:20.072Z",
+    "updatedAt": "2026-12-10T04:02:20.072Z"
+  },
+  {
+    "action": "MEETING_CREATED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "title": "Including all the employees in rhe company for tom",
+      "date": "2026-12-13",
+      "syncStatus": "FAILED",
+      "googleEventId": null
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-10T04:02:25.872Z",
+    "id": "107",
+    "createdAt": "2026-12-10T04:02:25.876Z",
+    "updatedAt": "2026-12-10T04:02:25.876Z"
+  },
+  {
+    "action": "AI_OPERATOR_ACTION_EXECUTED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "meeting",
+    "targetId": "8",
+    "details": {
+      "toolName": "schedule_meeting",
+      "module": "meetings",
+      "recovered": false,
+      "summary": "Meeting #8 (\"Including all the employees in rhe company for tom\") scheduled for 2026-12-13 at 12:00–13:00. Sync status: FAILED."
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-10T04:02:25.881Z",
+    "id": "108",
+    "createdAt": "2026-12-10T04:02:25.884Z",
+    "updatedAt": "2026-12-10T04:02:25.884Z"
+  },
+  {
+    "action": "MEETING_DELETED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "title": "Including all the employees in rhe company for tom",
+      "googleEventId": null
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-10T04:03:36.510Z",
+    "id": "109",
+    "createdAt": "2026-12-10T04:03:36.514Z",
+    "updatedAt": "2026-12-10T04:03:36.514Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-10T07:23:05.711Z",
+    "id": "110",
+    "createdAt": "2026-12-10T07:23:05.976Z",
+    "updatedAt": "2026-12-10T07:23:05.976Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-10T08:12:31.607Z",
+    "id": "111",
+    "createdAt": "2026-12-10T08:12:31.609Z",
+    "updatedAt": "2026-12-10T08:12:31.609Z"
+  }
+]

@@ -1,0 +1,83 @@
+[
+  {
+    "id": "DPT-EXEC",
+    "name": "Executive Management",
+    "departmentHead": "Arjun Rao",
+    "departmentHeadId": "1",
+    "employeeCount": 1,
+    "budget": 4800000,
+    "description": "Corporate strategy, board reporting, and executive governance",
+    "activeProjects": [
+      "Nexora Flow",
+      "CloudBridge"
+    ],
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-08-10T05:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "DPT-ENG",
+    "name": "Engineering",
+    "departmentHead": "Rohan Iyer",
+    "departmentHeadId": "2",
+    "employeeCount": 6,
+    "budget": 12500000,
+    "description": "Core platform delivery, cloud infrastructure, and API engineering",
+    "activeProjects": [
+      "Nexora Flow",
+      "CloudBridge",
+      "FinTrack"
+    ],
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-08-10T05:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "DPT-PROD",
+    "name": "Product & Design",
+    "departmentHead": "Ishita Kapoor",
+    "departmentHeadId": "8",
+    "employeeCount": 3,
+    "budget": 6400000,
+    "description": "Product strategy, UX design systems, and business intelligence requirements",
+    "activeProjects": [
+      "Nexora Analytics",
+      "Nexora Flow"
+    ],
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-08-10T05:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "DPT-QA",
+    "name": "Quality Assurance",
+    "departmentHead": "Neha Reddy",
+    "departmentHeadId": "11",
+    "employeeCount": 2,
+    "budget": 4200000,
+    "description": "Release assurance, automated regression suites, and SLA validation",
+    "activeProjects": [
+      "FinTrack",
+      "Nexora Flow"
+    ],
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-08-10T05:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "DPT-OPS",
+    "name": "Operations & Customer Success",
+    "departmentHead": "Swathi Prakash",
+    "departmentHeadId": "13",
+    "employeeCount": 4,
+    "budget": 5100000,
+    "description": "Customer onboarding, support escalations, and compliance operations",
+    "activeProjects": [
+      "Customer Onboarding Automation",
+      "CloudBridge"
+    ],
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-08-10T05:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  }
+]

@@ -1,0 +1,272 @@
+[
+  {
+    "id": "PRJ-001",
+    "name": "Nexora Flow",
+    "description": "Enterprise workflow automation engine and partner webhook platform.",
+    "projectManagerId": "2",
+    "projectManager": "Rohan Iyer",
+    "assignedEmployees": [
+      "Rohan Iyer",
+      "Ananya Menon",
+      "Kabir Sethi",
+      "Rahul Verma",
+      "Aman Choudhury"
+    ],
+    "assignedEmployeeIds": [
+      "2",
+      "3",
+      "4",
+      "9",
+      "12"
+    ],
+    "startDate": "2026-08-20",
+    "targetCompletionDate": "2027-01-22",
+    "actualCompletionDate": null,
+    "budget": 1800000,
+    "actualExpenditure": 1240000,
+    "status": "In Progress",
+    "priority": "High",
+    "completionPercentage": 68,
+    "milestones": [
+      {
+        "name": "Architecture & RBAC freeze",
+        "status": "Completed",
+        "dueDate": "2026-10-29"
+      },
+      {
+        "name": "Staging OAuth stabilization",
+        "status": "In Progress",
+        "dueDate": "2026-12-13"
+      },
+      {
+        "name": "Partner webhook GA",
+        "status": "In Progress",
+        "dueDate": "2027-01-22"
+      }
+    ],
+    "dependencies": [
+      "OAuth token rotation fix (#8)"
+    ],
+    "risks": [
+      "Staging OAuth refresh failures",
+      "Webhook burst queue saturation"
+    ],
+    "clientOrStakeholder": "Internal - Platform Division",
+    "recentActivity": "OAuth refresh race isolated; webhook queue optimization queued",
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-08-20T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "PRJ-002",
+    "name": "FinTrack",
+    "description": "Internal finance ledger, GST validation, and TDS reconciliation platform.",
+    "projectManagerId": "11",
+    "projectManager": "Neha Reddy",
+    "assignedEmployees": [
+      "Kabir Sethi",
+      "Aditi Sen",
+      "Neha Reddy",
+      "Aman Choudhury",
+      "Ananya Menon"
+    ],
+    "assignedEmployeeIds": [
+      "4",
+      "10",
+      "11",
+      "12",
+      "3"
+    ],
+    "startDate": "2026-09-04",
+    "targetCompletionDate": "2026-12-18",
+    "actualCompletionDate": null,
+    "status": "Testing",
+    "priority": "Critical",
+    "completionPercentage": 84,
+    "milestones": [
+      {
+        "name": "GST invoice validation",
+        "status": "Completed",
+        "dueDate": "2026-11-26"
+      },
+      {
+        "name": "TDS credit-note edge cases",
+        "status": "In Progress",
+        "dueDate": "2026-12-10"
+      },
+      {
+        "name": "Release candidate sign-off",
+        "status": "In Progress",
+        "dueDate": "2026-12-18"
+      }
+    ],
+    "dependencies": [
+      "TDS rounding fix (#9)",
+      "Playwright regression (#10)"
+    ],
+    "risks": [
+      "Approaching 10-day release deadline",
+      "QA regression blocked on TDS rounding bug"
+    ],
+    "clientOrStakeholder": "Internal - Finance & Audit",
+    "recentActivity": "GST tests passed; regression suite awaiting TDS patch",
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-09-04T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "PRJ-003",
+    "name": "CloudBridge",
+    "description": "Multi-region AWS cloud migration and Kubernetes modernization program.",
+    "projectManagerId": "2",
+    "projectManager": "Rohan Iyer",
+    "assignedEmployees": [
+      "Rohan Iyer",
+      "Aditya Pillai",
+      "Karthik Jain",
+      "Nisha Fernandes"
+    ],
+    "assignedEmployeeIds": [
+      "2",
+      "5",
+      "6",
+      "14"
+    ],
+    "startDate": "2026-09-14",
+    "targetCompletionDate": "2027-02-01",
+    "actualCompletionDate": null,
+    "status": "In Progress",
+    "priority": "High",
+    "completionPercentage": 60,
+    "milestones": [
+      {
+        "name": "Landing zone VPC provisioning",
+        "status": "Completed",
+        "dueDate": "2026-10-27"
+      },
+      {
+        "name": "Redis session cutover",
+        "status": "In Progress",
+        "dueDate": "2026-12-11"
+      },
+      {
+        "name": "EKS production wave 4",
+        "status": "In Progress",
+        "dueDate": "2027-02-01"
+      }
+    ],
+    "dependencies": [
+      "Client maintenance window approval"
+    ],
+    "risks": [
+      "Redis session cutover running slightly behind target"
+    ],
+    "clientOrStakeholder": "NammaFin Services Pvt Ltd",
+    "recentActivity": "Landing zone verified; EKS autoscaler tuning underway",
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-09-14T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "PRJ-004",
+    "name": "Nexora Analytics",
+    "description": "Executive business intelligence, department KPIs, and operational reporting cockpit.",
+    "projectManagerId": "8",
+    "projectManager": "Ishita Kapoor",
+    "assignedEmployees": [
+      "Ishita Kapoor",
+      "Rahul Verma",
+      "Aditi Sen",
+      "Aditya Pillai"
+    ],
+    "assignedEmployeeIds": [
+      "8",
+      "9",
+      "10",
+      "5"
+    ],
+    "startDate": "2026-10-19",
+    "targetCompletionDate": "2027-03-08",
+    "actualCompletionDate": null,
+    "status": "In Progress",
+    "priority": "Medium",
+    "completionPercentage": 42,
+    "milestones": [
+      {
+        "name": "Semantic KPI dictionary",
+        "status": "Completed",
+        "dueDate": "2026-11-07"
+      },
+      {
+        "name": "Department velocity API",
+        "status": "In Progress",
+        "dueDate": "2026-12-23"
+      },
+      {
+        "name": "Executive cockpit launch",
+        "status": "In Progress",
+        "dueDate": "2027-03-08"
+      }
+    ],
+    "dependencies": [
+      "Department velocity API (#20)"
+    ],
+    "risks": [
+      "Mobile chart responsiveness polish"
+    ],
+    "clientOrStakeholder": "Internal - Executive Leadership",
+    "recentActivity": "KPI dictionary signed off; Figma dashboard screens in review",
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-10-19T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "PRJ-005",
+    "name": "Customer Onboarding Automation",
+    "description": "Automated enterprise client kickoff workflows, SLA checklists, and QBR playbooks.",
+    "projectManagerId": "13",
+    "projectManager": "Swathi Prakash",
+    "assignedEmployees": [
+      "Swathi Prakash",
+      "Nisha Fernandes",
+      "Ira Bhatt",
+      "Zoya Khan"
+    ],
+    "assignedEmployeeIds": [
+      "13",
+      "14",
+      "15",
+      "16"
+    ],
+    "startDate": "2026-08-30",
+    "targetCompletionDate": "2026-11-20",
+    "actualCompletionDate": "2026-11-18",
+    "status": "Completed",
+    "priority": "Medium",
+    "completionPercentage": 100,
+    "milestones": [
+      {
+        "name": "Checklist webhook rollout",
+        "status": "Completed",
+        "dueDate": "2026-09-24"
+      },
+      {
+        "name": "QBR playbook sign-off",
+        "status": "Completed",
+        "dueDate": "2026-10-17"
+      },
+      {
+        "name": "General rollout",
+        "status": "Completed",
+        "dueDate": "2026-11-18"
+      }
+    ],
+    "dependencies": [],
+    "risks": [],
+    "clientOrStakeholder": "Internal - Operations & CS",
+    "recentActivity": "Completed ahead of target date across all onboarding pods",
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-08-30T00:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  }
+]

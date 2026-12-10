@@ -1,0 +1,130 @@
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const dotenv = require('dotenv');
+const path = require('path');
+
+// Load environment variables
+dotenv.config({ path: path.join(__dirname, '.env') });
+
+// Import routes
+const authRoutes = require('./routes/authRoutes');
+const employeeRoutes = require('./routes/employeeRoutes');
+const taskRoutes = require('./routes/taskRoutes');
+const meetingRoutes = require('./routes/meetingRoutes');
+const interviewRoutes = require('./routes/interviewRoutes');
+const complianceRoutes = require('./routes/complianceRoutes');
+const auditRoutes = require('./routes/auditRoutes');
+const alertRoutes = require('./routes/alertRoutes');
+const analyticsRoutes = require('./routes/analyticsRoutes');
+
+// Import middlewares
+const errorHandler = require('./middlewares/errorHandler');
+const rateLimiter = require('./middlewares/rateLimiter');
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+
+// Security middleware
+app.use(helmet());
+const corsOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow non-browser clients (no Origin header)
+    if (!origin) {
+      return callback(null, true);
+    }
+    if (corsOrigins.includes('*') || corsOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`CORS blocked for origin: ${origin}`));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
+
+// Body parser middleware
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Rate limiting
+app.use('/api/auth', rateLimiter.authLimiter);
+app.use('/api', rateLimiter.apiLimiter);
+
+// API Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/employees', employeeRoutes);
+app.use('/api/tasks', taskRoutes);
+app.use('/api/meetings', meetingRoutes);
+app.use('/api/interviews', interviewRoutes);
+app.use('/api/compliance', complianceRoutes);
+app.use('/api/audits', auditRoutes);
+app.use('/api/alerts', alertRoutes);
+app.use('/api/analytics', analyticsRoutes);
+app.use('/api/teams', require('./routes/teamRoutes'));
+app.use('/api/profile', require('./routes/profileRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/ai', require('./routes/aiRoutes'));
+
+// Root API route to avoid noisy 404s when /api is opened directly
+app.get('/api', (req, res) => {
+  res.status(200).json({
+    status: 'success',
+    message: 'CentralOps API root',
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Health check
+app.get('/api/health', (req, res) => {
+  res.status(200).json({ 
+    status: 'success', 
+    message: 'CentralOps API is running',
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Chrome DevTools probes this path; return 204 to avoid expected 404 noise.
+app.get('/.well-known/appspecific/com.chrome.devtools.json', (req, res) => {
+  res.status(204).end();
+});
+
+// Structured JSON 404 for unknown API routes
+app.use('/api/*', (req, res) => {
+  res.status(404).json({
+    status: 'error',
+    statusCode: 404,
+    message: `API endpoint not found: ${req.method} ${req.originalUrl}`
+  });
+});
+
+// Error handling middleware (must be last)
+app.use(errorHandler);
+
+// Start server when run directly
+if (require.main === module) {
+  const server = app.listen(PORT, () => {
+    console.log(`🚀 CentralOps Backend running on port ${PORT}`);
+    console.log(`📅 Started at: ${new Date().toISOString()}`);
+    console.log(`🌍 Environment: ${process.env.NODE_ENV}`);
+  });
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`❌ Port ${PORT} is already in use by another process.`);
+      console.error(`   Stop the existing process listening on port ${PORT} or set a different PORT in backend/.env.`);
+      process.exit(1);
+    }
+    throw err;
+  });
+}
+
+module.exports = app;

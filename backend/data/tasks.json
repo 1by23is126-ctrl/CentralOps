@@ -1,0 +1,811 @@
+[
+  {
+    "id": "1",
+    "title": "Deploy automated onboarding checklist workflow",
+    "description": "Roll out the automated client kickoff checklist and Slack/email webhook triggers for Operations.",
+    "projectName": "Customer Onboarding Automation",
+    "assignedTo": "14",
+    "assignedBy": "13",
+    "department": "Operations & Customer Success",
+    "priority": "high",
+    "status": "completed",
+    "startDate": "2026-09-07",
+    "deadline": "2026-09-24",
+    "estimatedHours": 16,
+    "actualHours": 15,
+    "tags": [
+      "onboarding",
+      "automation"
+    ],
+    "dependencies": [],
+    "progress": 100,
+    "delayRisk": "none",
+    "comments": [
+      {
+        "id": "CMT-1",
+        "authorId": "13",
+        "text": "Verified across 3 pilot customer accounts with zero errors.",
+        "timestamp": "2026-09-23T10:50:00.000Z"
+      }
+    ],
+    "createdAt": "2026-09-07T04:30:00.000Z",
+    "updatedAt": "2026-09-24T11:30:00.000Z"
+  },
+  {
+    "id": "2",
+    "title": "Publish Customer Onboarding QBR playbook",
+    "description": "Document standardized 30/60/90-day client onboarding review templates and SLA escalation paths.",
+    "projectName": "Customer Onboarding Automation",
+    "assignedTo": "15",
+    "assignedBy": "13",
+    "department": "Operations & Customer Success",
+    "priority": "medium",
+    "status": "completed",
+    "startDate": "2026-10-01",
+    "deadline": "2026-10-17",
+    "estimatedHours": 10,
+    "actualHours": 9,
+    "tags": [
+      "customer-success",
+      "sla"
+    ],
+    "dependencies": [
+      "1"
+    ],
+    "progress": 100,
+    "delayRisk": "none",
+    "comments": [
+      {
+        "id": "CMT-2",
+        "authorId": "15",
+        "text": "Approved by Operations leadership and published internally.",
+        "timestamp": "2026-10-16T08:40:00.000Z"
+      }
+    ],
+    "createdAt": "2026-10-01T04:00:00.000Z",
+    "updatedAt": "2026-10-17T09:30:00.000Z"
+  },
+  {
+    "id": "3",
+    "title": "Provision CloudBridge AWS landing zone VPCs",
+    "description": "Create isolated staging and production VPC subnets, IAM roles, and Terraform state locking.",
+    "projectName": "CloudBridge",
+    "assignedTo": "6",
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "high",
+    "status": "completed",
+    "startDate": "2026-10-09",
+    "deadline": "2026-10-27",
+    "estimatedHours": 20,
+    "actualHours": 18,
+    "tags": [
+      "cloudbridge",
+      "terraform"
+    ],
+    "dependencies": [],
+    "progress": 100,
+    "delayRisk": "none",
+    "comments": [
+      {
+        "id": "CMT-3",
+        "authorId": "6",
+        "text": "Terraform plan applied cleanly; security group audit passed.",
+        "timestamp": "2026-10-26T06:15:00.000Z"
+      }
+    ],
+    "createdAt": "2026-10-09T04:45:00.000Z",
+    "updatedAt": "2026-10-27T10:30:00.000Z"
+  },
+  {
+    "id": "4",
+    "title": "Design Nexora Analytics semantic KPI schema",
+    "description": "Define canonical metric definitions for task completion, cycle time, and department utilization.",
+    "projectName": "Nexora Analytics",
+    "assignedTo": "10",
+    "assignedBy": "8",
+    "department": "Product & Design",
+    "priority": "medium",
+    "status": "completed",
+    "startDate": "2026-10-21",
+    "deadline": "2026-11-07",
+    "estimatedHours": 12,
+    "actualHours": 12,
+    "tags": [
+      "analytics",
+      "metrics"
+    ],
+    "dependencies": [],
+    "progress": 100,
+    "delayRisk": "none",
+    "comments": [
+      {
+        "id": "CMT-4",
+        "authorId": "8",
+        "text": "Metric dictionary signed off by Product and Finance.",
+        "timestamp": "2026-11-06T10:00:00.000Z"
+      }
+    ],
+    "createdAt": "2026-10-21T03:30:00.000Z",
+    "updatedAt": "2026-11-07T12:30:00.000Z"
+  },
+  {
+    "id": "5",
+    "title": "Approve Q4 enterprise security & compliance budget",
+    "description": "Review annual infrastructure and security tooling spend across Engineering and QA.",
+    "projectName": "Nexora Flow",
+    "assignedTo": "1",
+    "assignedBy": "1",
+    "department": "Executive Management",
+    "priority": "high",
+    "status": "completed",
+    "startDate": "2026-11-03",
+    "deadline": "2026-11-16",
+    "estimatedHours": 6,
+    "actualHours": 5,
+    "tags": [
+      "executive",
+      "budget"
+    ],
+    "dependencies": [],
+    "progress": 100,
+    "delayRisk": "none",
+    "comments": [
+      {
+        "id": "CMT-5",
+        "authorId": "1",
+        "text": "Approved for Q4 execution.",
+        "timestamp": "2026-11-15T06:30:00.000Z"
+      }
+    ],
+    "createdAt": "2026-11-03T05:30:00.000Z",
+    "updatedAt": "2026-11-16T07:30:00.000Z"
+  },
+  {
+    "id": "6",
+    "title": "Automate FinTrack GST invoice validation rules",
+    "description": "Implement tax calculation assertions and HSN code validation in the FinTrack ledger pipeline.",
+    "projectName": "FinTrack",
+    "assignedTo": "4",
+    "assignedBy": "11",
+    "department": "Engineering",
+    "priority": "high",
+    "status": "completed",
+    "startDate": "2026-11-12",
+    "deadline": "2026-11-26",
+    "estimatedHours": 14,
+    "actualHours": 14,
+    "tags": [
+      "fintrack",
+      "gst"
+    ],
+    "dependencies": [],
+    "progress": 100,
+    "delayRisk": "none",
+    "comments": [
+      {
+        "id": "CMT-6",
+        "authorId": "11",
+        "text": "Passed all 42 tax boundary unit tests.",
+        "timestamp": "2026-11-26T11:45:00.000Z"
+      }
+    ],
+    "createdAt": "2026-11-12T04:15:00.000Z",
+    "updatedAt": "2026-11-26T12:00:00.000Z"
+  },
+  {
+    "id": "7",
+    "title": "Conduct Nexora Flow sprint 16 architecture review",
+    "description": "Finalize service boundary decisions and rate-limiting strategy for workflow workers.",
+    "projectName": "Nexora Flow",
+    "assignedTo": "2",
+    "assignedBy": "1",
+    "department": "Engineering",
+    "priority": "medium",
+    "status": "completed",
+    "startDate": "2026-11-20",
+    "deadline": "2026-11-30",
+    "estimatedHours": 8,
+    "actualHours": 7,
+    "tags": [
+      "architecture",
+      "sprint-16"
+    ],
+    "dependencies": [],
+    "progress": 100,
+    "delayRisk": "none",
+    "comments": [
+      {
+        "id": "CMT-7",
+        "authorId": "2",
+        "text": "Notes archived and action items distributed.",
+        "timestamp": "2026-11-30T10:30:00.000Z"
+      }
+    ],
+    "createdAt": "2026-11-20T04:30:00.000Z",
+    "updatedAt": "2026-11-30T11:00:00.000Z"
+  },
+  {
+    "id": "8",
+    "title": "Fix OAuth token refresh failure in staging",
+    "description": "Investigate intermittent 401 token expiry loop on long-lived Nexora Flow worker sessions.",
+    "projectName": "Nexora Flow",
+    "assignedTo": "3",
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "critical",
+    "status": "overdue",
+    "startDate": "2026-11-24",
+    "deadline": "2026-12-04",
+    "estimatedHours": 8,
+    "actualHours": 5,
+    "tags": [
+      "oauth",
+      "staging",
+      "security"
+    ],
+    "dependencies": [],
+    "progress": 60,
+    "delayRisk": "critical",
+    "comments": [
+      {
+        "id": "CMT-8",
+        "authorId": "3",
+        "text": "Isolated race condition in refresh token rotation; patch in testing.",
+        "timestamp": "2026-12-06T12:30:00.000Z"
+      }
+    ],
+    "createdAt": "2026-11-24T04:00:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.381Z"
+  },
+  {
+    "id": "9",
+    "title": "Verify FinTrack TDS reconciliation edge cases",
+    "description": "Resolve rounding discrepancy on partial vendor credit notes before FinTrack December release.",
+    "projectName": "FinTrack",
+    "assignedTo": "4",
+    "assignedBy": "11",
+    "department": "Engineering",
+    "priority": "critical",
+    "status": "overdue",
+    "startDate": "2026-11-26",
+    "deadline": "2026-12-05",
+    "estimatedHours": 10,
+    "actualHours": 6,
+    "tags": [
+      "fintrack",
+      "tds",
+      "regression"
+    ],
+    "dependencies": [
+      "6"
+    ],
+    "progress": 55,
+    "delayRisk": "critical",
+    "comments": [
+      {
+        "id": "CMT-9",
+        "authorId": "11",
+        "text": "Blocking final QA regression sign-off for FinTrack.",
+        "timestamp": "2026-12-07T05:50:00.000Z"
+      }
+    ],
+    "createdAt": "2026-11-26T04:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.396Z"
+  },
+  {
+    "id": "10",
+    "title": "Execute FinTrack end-to-end regression suite",
+    "description": "Run full Playwright checkout, ledger export, and TDS reconciliation checks after backend fix.",
+    "projectName": "FinTrack",
+    "assignedTo": "12",
+    "assignedBy": "11",
+    "department": "Quality Assurance",
+    "priority": "critical",
+    "status": "blocked",
+    "startDate": "2026-12-03",
+    "deadline": "2026-12-11",
+    "estimatedHours": 12,
+    "actualHours": 3,
+    "tags": [
+      "qa",
+      "fintrack",
+      "blocked"
+    ],
+    "dependencies": [
+      "9"
+    ],
+    "progress": 25,
+    "delayRisk": "critical",
+    "comments": [
+      {
+        "id": "CMT-10",
+        "authorId": "12",
+        "text": "Waiting on task #9 TDS rounding fix before re-running suite.",
+        "timestamp": "2026-12-07T09:30:00.000Z"
+      }
+    ],
+    "createdAt": "2026-12-03T03:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.400Z"
+  },
+  {
+    "id": "11",
+    "title": "Optimize Nexora Flow webhook queue throughput",
+    "description": "Prevent worker starvation under burst webhook traffic exceeding 500 events/minute.",
+    "projectName": "Nexora Flow",
+    "assignedTo": "3",
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "high",
+    "status": "blocked",
+    "startDate": "2026-12-01",
+    "deadline": "2026-12-10",
+    "estimatedHours": 10,
+    "actualHours": 2,
+    "tags": [
+      "nexora-flow",
+      "performance"
+    ],
+    "dependencies": [
+      "8"
+    ],
+    "progress": 20,
+    "delayRisk": "critical",
+    "comments": [
+      {
+        "id": "CMT-11",
+        "authorId": "3",
+        "text": "Dependent on OAuth session stability (#8).",
+        "timestamp": "2026-12-07T08:30:00.000Z"
+      }
+    ],
+    "createdAt": "2026-12-01T05:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.405Z"
+  },
+  {
+    "id": "12",
+    "title": "Audit production RBAC middleware across API endpoints",
+    "description": "Confirm manager and employee isolation guarantees on all task, meeting, and employee routes.",
+    "projectName": "Nexora Flow",
+    "assignedTo": "3",
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "high",
+    "status": "in-progress",
+    "startDate": "2026-12-02",
+    "deadline": "2026-12-09",
+    "estimatedHours": 8,
+    "actualHours": 3,
+    "tags": [
+      "security",
+      "rbac"
+    ],
+    "dependencies": [],
+    "progress": 40,
+    "delayRisk": "critical",
+    "comments": [
+      {
+        "id": "CMT-12",
+        "authorId": "2",
+        "text": "Prioritize completion ahead of Friday security review.",
+        "timestamp": "2026-12-07T04:30:00.000Z"
+      }
+    ],
+    "createdAt": "2026-12-02T05:00:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.415Z"
+  },
+  {
+    "id": "13",
+    "title": "Implement Nexora Flow retry dead-letter dashboard",
+    "description": "Expose failed background job inspection and safe manual replay controls.",
+    "projectName": "Nexora Flow",
+    "assignedTo": "3",
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "medium",
+    "status": "in-progress",
+    "startDate": "2026-12-04",
+    "deadline": "2026-12-14",
+    "estimatedHours": 8,
+    "actualHours": 4,
+    "tags": [
+      "frontend",
+      "nexora-flow"
+    ],
+    "dependencies": [],
+    "progress": 50,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-04T03:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.419Z"
+  },
+  {
+    "id": "14",
+    "title": "Refactor workflow step validation serializer",
+    "description": "Consolidate duplicate schema validation logic between API controller and worker queue.",
+    "projectName": "Nexora Flow",
+    "assignedTo": "3",
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "medium",
+    "status": "pending",
+    "startDate": "2026-12-06",
+    "deadline": "2026-12-16",
+    "estimatedHours": 6,
+    "actualHours": null,
+    "tags": [
+      "refactor",
+      "nexora-flow"
+    ],
+    "dependencies": [],
+    "progress": 0,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-06T05:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.422Z"
+  },
+  {
+    "id": "15",
+    "title": "Document Nexora Flow public webhook signature spec",
+    "description": "Write HMAC-SHA256 verification examples for enterprise integration partners.",
+    "projectName": "Nexora Flow",
+    "assignedTo": "3",
+    "assignedBy": "8",
+    "department": "Engineering",
+    "priority": "low",
+    "status": "pending",
+    "startDate": "2026-12-06",
+    "deadline": "2026-12-20",
+    "estimatedHours": 4,
+    "actualHours": null,
+    "tags": [
+      "docs",
+      "webhooks"
+    ],
+    "dependencies": [],
+    "progress": 0,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-06T08:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.427Z"
+  },
+  {
+    "id": "16",
+    "title": "Review FinTrack UI accessibility contrast updates",
+    "description": "Verify WCAG AA contrast compliance on FinTrack dark-mode ledger tables.",
+    "projectName": "FinTrack",
+    "assignedTo": "3",
+    "assignedBy": "8",
+    "department": "Engineering",
+    "priority": "medium",
+    "status": "in-review",
+    "startDate": "2026-12-03",
+    "deadline": "2026-12-12",
+    "estimatedHours": 4,
+    "actualHours": 4,
+    "tags": [
+      "accessibility",
+      "fintrack"
+    ],
+    "dependencies": [],
+    "progress": 90,
+    "delayRisk": "medium",
+    "comments": [
+      {
+        "id": "CMT-16",
+        "authorId": "9",
+        "text": "PR ready for final QA sign-off.",
+        "timestamp": "2026-12-07T11:30:00.000Z"
+      }
+    ],
+    "createdAt": "2026-12-03T04:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.430Z"
+  },
+  {
+    "id": "17",
+    "title": "Add FinTrack CSV export streaming support",
+    "description": "Stream large monthly expense ledgers without buffering entire payloads in Node memory.",
+    "projectName": "FinTrack",
+    "assignedTo": "3",
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "medium",
+    "status": "pending",
+    "startDate": "2026-12-07",
+    "deadline": "2026-12-15",
+    "estimatedHours": 6,
+    "actualHours": null,
+    "tags": [
+      "fintrack",
+      "export"
+    ],
+    "dependencies": [],
+    "progress": 0,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-07T04:00:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.434Z"
+  },
+  {
+    "id": "18",
+    "title": "Migrate CloudBridge client portal session store to Redis",
+    "description": "Eliminate sticky-session dependency across CloudBridge Kubernetes replicas.",
+    "projectName": "CloudBridge",
+    "assignedTo": "5",
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "high",
+    "status": "overdue",
+    "startDate": "2026-11-27",
+    "deadline": "2026-12-06",
+    "estimatedHours": 8,
+    "actualHours": 4,
+    "tags": [
+      "cloudbridge",
+      "redis"
+    ],
+    "dependencies": [
+      "3"
+    ],
+    "progress": 50,
+    "delayRisk": "critical",
+    "comments": [],
+    "createdAt": "2026-11-27T04:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.437Z"
+  },
+  {
+    "id": "19",
+    "title": "Build CloudBridge wave-4 status telemetry widget",
+    "description": "Display real-time migration wave progress and error counters on operations cockpit.",
+    "projectName": "CloudBridge",
+    "assignedTo": "5",
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "medium",
+    "status": "in-progress",
+    "startDate": "2026-12-04",
+    "deadline": "2026-12-17",
+    "estimatedHours": 8,
+    "actualHours": 3,
+    "tags": [
+      "cloudbridge",
+      "telemetry"
+    ],
+    "dependencies": [],
+    "progress": 40,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-04T05:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.443Z"
+  },
+  {
+    "id": "20",
+    "title": "Connect Nexora Analytics department velocity endpoint",
+    "description": "Expose aggregated weekly task throughput per department for BI charts.",
+    "projectName": "Nexora Analytics",
+    "assignedTo": "5",
+    "assignedBy": "8",
+    "department": "Engineering",
+    "priority": "medium",
+    "status": "in-progress",
+    "startDate": "2026-12-05",
+    "deadline": "2026-12-19",
+    "estimatedHours": 8,
+    "actualHours": 2,
+    "tags": [
+      "analytics",
+      "api"
+    ],
+    "dependencies": [
+      "4"
+    ],
+    "progress": 30,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-05T03:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.445Z"
+  },
+  {
+    "id": "21",
+    "title": "Resolve mobile chart legend clipping on Analytics page",
+    "description": "Adjust responsive container margins on viewports under 640px.",
+    "projectName": "Nexora Analytics",
+    "assignedTo": "5",
+    "assignedBy": "8",
+    "department": "Engineering",
+    "priority": "low",
+    "status": "pending",
+    "startDate": "2026-12-07",
+    "deadline": "2026-12-22",
+    "estimatedHours": 4,
+    "actualHours": null,
+    "tags": [
+      "ui",
+      "analytics"
+    ],
+    "dependencies": [],
+    "progress": 0,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-07T09:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.448Z"
+  },
+  {
+    "id": "22",
+    "title": "Add structured request tracing headers to gateway",
+    "description": "Propagate X-Request-Id across internal Express services for audit correlation.",
+    "projectName": "CloudBridge",
+    "assignedTo": "5",
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "medium",
+    "status": "pending",
+    "startDate": "2026-12-07",
+    "deadline": "2026-12-24",
+    "estimatedHours": 6,
+    "actualHours": null,
+    "tags": [
+      "observability",
+      "cloudbridge"
+    ],
+    "dependencies": [],
+    "progress": 0,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-07T10:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.450Z"
+  },
+  {
+    "id": "23",
+    "title": "Review Q4 board operational readiness pack",
+    "description": "Consolidate delivery health, compliance coverage, and FinTrack launch readiness for board briefing.",
+    "projectName": "Nexora Flow",
+    "assignedTo": "1",
+    "assignedBy": "1",
+    "department": "Executive Management",
+    "priority": "high",
+    "status": "in-progress",
+    "startDate": "2026-12-05",
+    "deadline": "2026-12-13",
+    "estimatedHours": 6,
+    "actualHours": 3,
+    "tags": [
+      "executive",
+      "board"
+    ],
+    "dependencies": [],
+    "progress": 55,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-05T03:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.453Z"
+  },
+  {
+    "id": "24",
+    "title": "Sign off Engineering Q1 hiring headcount plan",
+    "description": "Finalize role levels and interview panel assignments for Senior Backend and DevOps openings.",
+    "projectName": "CloudBridge",
+    "assignedTo": "2",
+    "assignedBy": "1",
+    "department": "Engineering",
+    "priority": "medium",
+    "status": "in-review",
+    "startDate": "2026-12-04",
+    "deadline": "2026-12-14",
+    "estimatedHours": 4,
+    "actualHours": 3,
+    "tags": [
+      "hiring",
+      "engineering"
+    ],
+    "dependencies": [],
+    "progress": 80,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-04T08:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.458Z"
+  },
+  {
+    "id": "25",
+    "title": "Configure CloudBridge EKS cluster autoscaler thresholds",
+    "description": "Tune horizontal pod autoscaling policies ahead of NammaFin wave-4 cutover.",
+    "projectName": "CloudBridge",
+    "assignedTo": "6",
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "medium",
+    "status": "in-progress",
+    "startDate": "2026-12-06",
+    "deadline": "2026-12-18",
+    "estimatedHours": 6,
+    "actualHours": 2,
+    "tags": [
+      "kubernetes",
+      "cloudbridge"
+    ],
+    "dependencies": [
+      "3"
+    ],
+    "progress": 35,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-06T04:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.460Z"
+  },
+  {
+    "id": "26",
+    "title": "Design Nexora Analytics executive summary cards",
+    "description": "Create high-contrast KPI card layouts and export states in Figma.",
+    "projectName": "Nexora Analytics",
+    "assignedTo": "9",
+    "assignedBy": "8",
+    "department": "Product & Design",
+    "priority": "medium",
+    "status": "in-progress",
+    "startDate": "2026-12-05",
+    "deadline": "2026-12-16",
+    "estimatedHours": 8,
+    "actualHours": 5,
+    "tags": [
+      "design",
+      "analytics"
+    ],
+    "dependencies": [],
+    "progress": 65,
+    "delayRisk": "none",
+    "comments": [],
+    "createdAt": "2026-12-05T05:00:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.464Z"
+  },
+  {
+    "id": "27",
+    "title": "Follow up on AI Acceptable Use policy acknowledgments",
+    "description": "Coordinate reminders for remaining staff who have not acknowledged the updated AI policy.",
+    "projectName": "Nexora Flow",
+    "assignedTo": "16",
+    "assignedBy": "13",
+    "department": "Operations & Customer Success",
+    "priority": "medium",
+    "status": "pending",
+    "startDate": "2026-12-07",
+    "deadline": "2026-12-13",
+    "estimatedHours": 4,
+    "actualHours": null,
+    "tags": [
+      "compliance",
+      "policy"
+    ],
+    "dependencies": [],
+    "progress": 0,
+    "delayRisk": "medium",
+    "comments": [],
+    "createdAt": "2026-12-07T05:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.467Z"
+  },
+  {
+    "id": "28",
+    "title": "Resolve production payment webhook retry spike",
+    "description": "Unassigned high-priority triage item: inspect webhook retry backoff errors reported in alert queue.",
+    "projectName": "Nexora Flow",
+    "assignedTo": null,
+    "assignedBy": "2",
+    "department": "Engineering",
+    "priority": "high",
+    "status": "pending",
+    "startDate": "2026-12-07",
+    "deadline": "2026-12-10",
+    "estimatedHours": 6,
+    "actualHours": null,
+    "tags": [
+      "webhooks",
+      "unassigned",
+      "triage"
+    ],
+    "dependencies": [],
+    "progress": 0,
+    "delayRisk": "critical",
+    "comments": [],
+    "createdAt": "2026-12-07T11:30:00.000Z",
+    "updatedAt": "2026-12-09T12:26:50.469Z"
+  }
+]

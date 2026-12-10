@@ -1,0 +1,138 @@
+[
+  {
+    "id": "1",
+    "candidateName": "Rohan Kulkarni",
+    "candidateEmail": "rohan.kulkarni@example.test",
+    "position": "Senior Backend Engineer",
+    "department": "Engineering",
+    "date": "2026-12-04",
+    "time": "11:00",
+    "interviewers": [
+      "2",
+      "4"
+    ],
+    "interviewType": "technical",
+    "status": "completed",
+    "resumeLink": null,
+    "notes": "Strong distributed systems design and PostgreSQL indexing depth.",
+    "feedback": [
+      {
+        "reviewerId": "2",
+        "rating": 5,
+        "recommendation": "Strong Hire",
+        "comments": "Great ownership and clear architectural tradeoffs."
+      }
+    ],
+    "aiScore": 89,
+    "decision": "advance",
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-11-28T05:00:00.000Z",
+    "updatedAt": "2026-12-04T07:00:00.000Z"
+  },
+  {
+    "id": "2",
+    "candidateName": "Naina Deshpande",
+    "candidateEmail": "naina.deshpande@example.test",
+    "position": "Senior QA Automation Engineer",
+    "department": "Quality Assurance",
+    "date": "2026-12-06",
+    "time": "14:30",
+    "interviewers": [
+      "11",
+      "12"
+    ],
+    "interviewType": "technical",
+    "status": "completed",
+    "resumeLink": null,
+    "notes": "Solid Playwright CI pipeline design; awaiting final decision.",
+    "feedback": [
+      {
+        "reviewerId": "11",
+        "rating": 4,
+        "recommendation": "Hire",
+        "comments": "Strong API and E2E testing discipline."
+      }
+    ],
+    "aiScore": 84,
+    "decision": null,
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-11-30T05:00:00.000Z",
+    "updatedAt": "2026-12-06T10:30:00.000Z"
+  },
+  {
+    "id": "3",
+    "candidateName": "Vivek Subramanian",
+    "candidateEmail": "vivek.s@example.test",
+    "position": "DevOps Engineer",
+    "department": "Engineering",
+    "date": "2026-12-10",
+    "time": "10:30",
+    "interviewers": [
+      "2",
+      "6"
+    ],
+    "interviewType": "technical",
+    "status": "scheduled",
+    "resumeLink": null,
+    "notes": "Kubernetes & Terraform background.",
+    "feedback": [],
+    "aiScore": 76,
+    "decision": null,
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-12-05T05:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "4",
+    "candidateName": "Aarohi Joshi",
+    "candidateEmail": "aarohi.j@example.test",
+    "position": "Product Designer",
+    "department": "Product & Design",
+    "date": "2026-12-12",
+    "time": "15:00",
+    "interviewers": [
+      "8",
+      "9"
+    ],
+    "interviewType": "culture",
+    "status": "scheduled",
+    "resumeLink": null,
+    "notes": "Portfolio walkthrough for enterprise analytics dashboards.",
+    "feedback": [],
+    "aiScore": 72,
+    "decision": null,
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-12-06T05:00:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "5",
+    "candidateName": "Neel Chatterjee",
+    "candidateEmail": "neel.c@example.test",
+    "position": "Support Specialist",
+    "department": "Operations & Customer Success",
+    "date": "2026-11-29",
+    "time": "16:00",
+    "interviewers": [
+      "13",
+      "14"
+    ],
+    "interviewType": "culture",
+    "status": "rejected",
+    "resumeLink": null,
+    "notes": "Lacked B2B SaaS incident escalation experience.",
+    "feedback": [
+      {
+        "reviewerId": "13",
+        "rating": 2,
+        "recommendation": "No Hire",
+        "comments": "Insufficient SQL troubleshooting depth."
+      }
+    ],
+    "aiScore": 46,
+    "decision": "reject",
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-11-24T05:00:00.000Z",
+    "updatedAt": "2026-11-29T11:30:00.000Z"
+  }
+]

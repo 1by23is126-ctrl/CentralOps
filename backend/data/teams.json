@@ -1,0 +1,128 @@
+[
+  {
+    "id": "TEAM-001",
+    "name": "Nexora Flow Delivery",
+    "description": "Core platform delivery squad building workflow automation and RBAC hardening.",
+    "managerId": "2",
+    "managerName": "Rohan Iyer",
+    "members": [
+      {
+        "userId": "3",
+        "name": "Ananya Menon",
+        "role": "lead",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      },
+      {
+        "userId": "4",
+        "name": "Kabir Sethi",
+        "role": "member",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      },
+      {
+        "userId": "9",
+        "name": "Rahul Verma",
+        "role": "contributor",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      },
+      {
+        "userId": "12",
+        "name": "Aman Choudhury",
+        "role": "contributor",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      }
+    ],
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-09-09T03:30:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "TEAM-002",
+    "name": "CloudBridge Infrastructure",
+    "description": "Cloud migration, EKS autoscaling, and Redis session resilience team.",
+    "managerId": "2",
+    "managerName": "Rohan Iyer",
+    "members": [
+      {
+        "userId": "6",
+        "name": "Karthik Jain",
+        "role": "lead",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      },
+      {
+        "userId": "5",
+        "name": "Aditya Pillai",
+        "role": "member",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      },
+      {
+        "userId": "7",
+        "name": "Diya Nair",
+        "role": "member",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      }
+    ],
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-09-09T03:30:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "TEAM-003",
+    "name": "FinTrack Release Readiness",
+    "description": "Cross-functional QA, backend, and BA squad driving the FinTrack December release.",
+    "managerId": "11",
+    "managerName": "Neha Reddy",
+    "members": [
+      {
+        "userId": "12",
+        "name": "Aman Choudhury",
+        "role": "lead",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      },
+      {
+        "userId": "4",
+        "name": "Kabir Sethi",
+        "role": "contributor",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      },
+      {
+        "userId": "10",
+        "name": "Aditi Sen",
+        "role": "member",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      }
+    ],
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-09-09T03:30:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  },
+  {
+    "id": "TEAM-004",
+    "name": "Customer Onboarding & Operations",
+    "description": "Enterprise client onboarding, SLA response, and policy compliance operations.",
+    "managerId": "13",
+    "managerName": "Swathi Prakash",
+    "members": [
+      {
+        "userId": "14",
+        "name": "Nisha Fernandes",
+        "role": "lead",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      },
+      {
+        "userId": "15",
+        "name": "Ira Bhatt",
+        "role": "member",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      },
+      {
+        "userId": "16",
+        "name": "Zoya Khan",
+        "role": "member",
+        "joinedAt": "2026-09-09T03:30:00.000Z"
+      }
+    ],
+    "seedSource": "nexora-v2",
+    "createdAt": "2026-09-09T03:30:00.000Z",
+    "updatedAt": "2026-12-08T05:50:56.615Z"
+  }
+]
