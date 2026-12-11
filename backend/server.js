@@ -25,23 +25,49 @@ const rateLimiter = require('./middlewares/rateLimiter');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Render and other reverse proxies forward client IP via X-Forwarded-For
+app.set('trust proxy', 1);
+
 // Security middleware
 app.use(helmet());
-const corsOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000')
-  .split(',')
-  .map((o) => o.trim())
+
+const configuredCorsOrigins = [
+  ...(process.env.CORS_ORIGINS || 'http://localhost:3000').split(','),
+  process.env.FRONTEND_URL || ''
+]
+  .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
+
+const CENTRALOPS_VERCEL_ORIGIN_RE =
+  /^https:\/\/central-?ops(?:-frontend)?(?:-[a-z0-9-]+)*\.vercel\.app$/i;
+
+function isOriginAllowed(origin, allowedPatterns = configuredCorsOrigins) {
+  if (!origin) return true;
+  const normalized = origin.trim().replace(/\/+$/, '');
+  if (allowedPatterns.includes('*')) return true;
+
+  for (const pattern of allowedPatterns) {
+    if (pattern.includes('*')) {
+      const escaped = pattern
+        .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/\*/g, '.*');
+      if (new RegExp(`^${escaped}$`, 'i').test(normalized)) {
+        return true;
+      }
+    } else if (pattern.toLowerCase() === normalized.toLowerCase()) {
+      return true;
+    }
+  }
+
+  return CENTRALOPS_VERCEL_ORIGIN_RE.test(normalized);
+}
 
 const corsOptions = {
   origin: (origin, callback) => {
-    // Allow non-browser clients (no Origin header)
-    if (!origin) {
+    if (isOriginAllowed(origin)) {
       return callback(null, true);
     }
-    if (corsOrigins.includes('*') || corsOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error(`CORS blocked for origin: ${origin}`));
+    return callback(null, false);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -128,3 +154,4 @@ if (require.main === module) {
 }
 
 module.exports = app;
+module.exports.isOriginAllowed = isOriginAllowed;
