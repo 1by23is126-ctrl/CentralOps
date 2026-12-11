@@ -6,16 +6,46 @@ import Navbar from './Navbar';
 import AIAssistantWidget from './AIAssistantWidget';
 import { MOTION_DURATION, MOTION_EASE } from '../lib/motion';
 
+const SIDEBAR_COLLAPSED_KEY = 'centralops_sidebar_collapsed';
+
 const Layout = () => {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
   const isAIHub = location.pathname === '/ai-assistant';
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+      } catch {
+        // ignore storage restrictions
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="flex h-screen app-bg overflow-hidden">
-      <Sidebar isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
+      <Sidebar
+        isOpen={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebarCollapsed}
+      />
 
-      <div className="flex-1 lg:ml-60 flex flex-col min-w-0 overflow-hidden relative">
+      <div
+        className={`flex-1 flex flex-col min-w-0 overflow-hidden relative transition-[margin] duration-200 ease-out ${
+          sidebarCollapsed ? 'lg:ml-[72px]' : 'lg:ml-60'
+        }`}
+      >
         <Navbar onMenuClick={() => setMobileMenuOpen(true)} />
 
         <main

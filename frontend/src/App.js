@@ -25,6 +25,7 @@ import Analytics from './pages/Analytics';
 
 // Layout
 import Layout from './components/Layout';
+import BrandLogo from './components/BrandLogo';
 
 // Protected Route Component
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -33,7 +34,8 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen app-bg">
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex flex-col items-center gap-4">
+          <BrandLogo variant="emblem" size="lg" />
           <div className="loading-spinner w-8 h-8" />
           <p className="text-sm text-secondary">Loading...</p>
         </div>

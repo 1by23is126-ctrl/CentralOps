@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAIAssistant } from '../context/AIAssistantContext';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
+import BrandLogo from './BrandLogo';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MagnifyingGlassIcon,
@@ -403,6 +404,14 @@ const Navbar = ({ onMenuClick }) => {
         >
           <Bars3Icon className="w-5 h-5" />
         </button>
+
+        <Link
+          to="/dashboard"
+          aria-label="CentralOps Dashboard"
+          className="lg:hidden flex items-center flex-shrink-0"
+        >
+          <BrandLogo variant="emblem" size="sm" className="h-8 w-8" testId="navbar-mobile-logo" />
+        </Link>
 
         {/* Global Search & AI Quick Jump */}
         <div className="flex-1 max-w-md relative">

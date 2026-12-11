@@ -1057,5 +1057,50 @@
     "id": "111",
     "createdAt": "2026-12-10T08:12:31.609Z",
     "updatedAt": "2026-12-10T08:12:31.609Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-11T15:39:14.817Z",
+    "id": "112",
+    "createdAt": "2026-12-11T15:39:14.827Z",
+    "updatedAt": "2026-12-11T15:39:14.827Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-11T15:39:24.903Z",
+    "id": "113",
+    "createdAt": "2026-12-11T15:39:24.910Z",
+    "updatedAt": "2026-12-11T15:39:24.910Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-11T16:44:22.208Z",
+    "id": "114",
+    "createdAt": "2026-12-11T16:44:22.213Z",
+    "updatedAt": "2026-12-11T16:44:22.214Z"
   }
 ]
