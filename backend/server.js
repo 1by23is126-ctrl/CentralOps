@@ -21,6 +21,7 @@ const analyticsRoutes = require('./routes/analyticsRoutes');
 // Import middlewares
 const errorHandler = require('./middlewares/errorHandler');
 const rateLimiter = require('./middlewares/rateLimiter');
+const { validateRuntimeSecurity } = require('./utils/envConfig');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -39,14 +40,18 @@ const configuredCorsOrigins = [
   .filter(Boolean);
 
 const CENTRALOPS_VERCEL_ORIGIN_RE =
-  /^https:\/\/central-?ops(?:-frontend)?(?:-[a-z0-9-]+)*\.vercel\.app$/i;
+  /^https:\/\/central-?ops(?:-frontend)?(?:-[a-z0-9]+-mrinanktchandru-1908s-projects)?\.vercel\.app$/i;
 
 function isOriginAllowed(origin, allowedPatterns = configuredCorsOrigins) {
   if (!origin) return true;
   const normalized = origin.trim().replace(/\/+$/, '');
-  if (allowedPatterns.includes('*')) return true;
+  const isProd = process.env.NODE_ENV === 'production';
 
   for (const pattern of allowedPatterns) {
+    if (pattern === '*') {
+      if (!isProd) return true;
+      continue;
+    }
     if (pattern.includes('*')) {
       const escaped = pattern
         .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
@@ -78,8 +83,8 @@ app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
 // Body parser middleware
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // Rate limiting
 app.use('/api/auth', rateLimiter.authLimiter);
@@ -139,6 +144,10 @@ app.use(errorHandler);
 
 // Start server when run directly
 if (require.main === module) {
+  const securityCheck = validateRuntimeSecurity();
+  for (const w of securityCheck.warnings || []) {
+    console.warn(`⚠️ Security config notice: ${w}`);
+  }
   const automationScheduler = require('./services/automation/automationScheduler');
   const server = app.listen(PORT, () => {
     console.log(`🚀 CentralOps Backend running on port ${PORT}`);

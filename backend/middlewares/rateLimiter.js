@@ -1,31 +1,49 @@
 const rateLimit = require('express-rate-limit');
 
-const authLimiter = rateLimit({
+const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
+  max: Math.max(5, Number(process.env.LOGIN_RATE_LIMIT_MAX || 15)),
+  keyGenerator: (req) => {
+    const email = req.body?.email ? String(req.body.email).trim().toLowerCase() : '';
+    return email ? `${req.ip}:${email}` : req.ip;
+  },
   message: {
     status: 'error',
-    message: 'Too many authentication attempts, please try again later'
+    message: 'Too many authentication attempts, please try again after 15 minutes'
   },
   standardHeaders: true,
-  legacyHeaders: false,
+  legacyHeaders: false
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: Math.max(20, Number(process.env.AUTH_RATE_LIMIT_MAX || 60)),
+  message: {
+    status: 'error',
+    message: 'Too many authentication requests, please try again later'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
 });
 
 const apiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
-  max: 1000, // limit each IP to 1000 requests per minute (very high for development)
+  max: Math.max(
+    30,
+    Number(process.env.API_RATE_LIMIT_MAX || (process.env.NODE_ENV === 'production' ? 200 : 1000))
+  ),
   message: {
     status: 'error',
     message: 'Too many requests, please try again later'
   },
   standardHeaders: true,
-  legacyHeaders: false,
+  legacyHeaders: false
 });
 
 const aiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
-  max: 60, // limit each IP/user session to 60 AI calls per minute
-  keyGenerator: (req) => req.user?.id ? `user:${req.user.id}` : req.ip,
+  max: Math.max(10, Number(process.env.AI_RATE_LIMIT_MAX || 60)),
+  keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : req.ip),
   message: {
     status: 'error',
     message: 'AI rate limit exceeded. Please wait a moment before sending more AI requests.'
@@ -35,6 +53,7 @@ const aiLimiter = rateLimit({
 });
 
 module.exports = {
+  loginLimiter,
   authLimiter,
   apiLimiter,
   aiLimiter

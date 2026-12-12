@@ -32,3 +32,14 @@ Thumbs.db
 backend/config/googleOAuthStore.json
 
 backend/config/googleOAuthStore.json
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# OAuth credentials and token storage
+backend/config/googleOAuthStore.json
+
+# Backups and temporary files
+*.bak
+*.tmp

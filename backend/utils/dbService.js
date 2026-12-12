@@ -1,5 +1,6 @@
 const fs = require('fs').promises;
 const path = require('path');
+const crypto = require('crypto');
 
 class DBService {
   constructor() {
@@ -7,6 +8,7 @@ class DBService {
       ? path.resolve(process.env.CENTRALOPS_DATA_DIR)
       : path.join(__dirname, '../data');
     this.writeQueues = new Map();
+    this._simulateWriteFailureOnce = null;
     this.initializeDataDirectory();
   }
 
@@ -68,13 +70,37 @@ class DBService {
   }
 
   async _writeFileRaw(collection, data) {
+    await this.initializeDataDirectory();
+    const filePath = this.getFilePath(collection);
+    const tempPath = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+    const serialized = JSON.stringify(data, null, 2);
+
     try {
-      const filePath = this.getFilePath(collection);
-      await fs.writeFile(filePath, JSON.stringify(data, null, 2), 'utf8');
+      await fs.writeFile(tempPath, serialized, 'utf8');
+      if (this._simulateWriteFailureOnce && this._simulateWriteFailureOnce === String(collection)) {
+        this._simulateWriteFailureOnce = null;
+        const simErr = new Error(`Simulated atomic persistence failure for ${collection}`);
+        simErr.code = 'SIMULATED_ATOMIC_WRITE_FAIL';
+        throw simErr;
+      }
+      await fs.rename(tempPath, filePath);
       return true;
     } catch (error) {
+      await fs.unlink(tempPath).catch(() => {});
       throw new Error(`Failed to write to ${collection}: ${error.message}`);
     }
+  }
+
+  async mutate(collection, mutator) {
+    return this.withCollectionLock(collection, async () => {
+      const current = await this._readFileRaw(collection);
+      const list = Array.isArray(current) ? [...current] : [];
+      const { nextRecords, result } = await mutator(list);
+      if (nextRecords !== undefined) {
+        await this._writeFileRaw(collection, nextRecords);
+      }
+      return result;
+    });
   }
 
   async readFile(collection) {

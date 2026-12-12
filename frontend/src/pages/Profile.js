@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import authService from '../services/authService';
 import { LoadingState, ErrorBanner, OpsTabs } from '../components/OpsUI';
 import { MOTION_DURATION, MOTION_EASE } from '../lib/motion';
 import {
@@ -239,16 +240,17 @@ const ProfileSecurity = () => {
       setMsg({ type: 'error', text: 'New passwords do not match' });
       return;
     }
-    if (form.newPassword.length < 6) {
-      setMsg({ type: 'error', text: 'Password must be at least 6 characters' });
+    if (form.newPassword.length < 8) {
+      setMsg({ type: 'error', text: 'Password must be at least 8 characters' });
       return;
     }
     setSaving(true);
     try {
-      await api.put('/profile/change-password', {
+      const res = await api.put('/profile/change-password', {
         currentPassword: form.currentPassword,
         newPassword: form.newPassword,
       });
+      authService.syncSessionTokens(res.data?.data);
       setMsg({ type: 'success', text: 'Password updated successfully' });
       setForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
     } catch (err) {
@@ -266,7 +268,7 @@ const ProfileSecurity = () => {
         </div>
         <div>
           <h2 className="text-base sm:text-lg font-bold text-primary">Change Password</h2>
-          <p className="text-xs text-muted">Use a strong password with at least 6 characters</p>
+          <p className="text-xs text-muted">Use a strong password with at least 8 characters</p>
         </div>
       </div>
 

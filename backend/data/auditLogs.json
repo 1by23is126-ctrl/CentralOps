@@ -1149,5 +1149,20 @@
     "id": "117",
     "createdAt": "2026-12-12T08:43:04.717Z",
     "updatedAt": "2026-12-12T08:43:04.717Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-12T11:03:20.185Z",
+    "id": "118",
+    "createdAt": "2026-12-12T11:03:20.200Z",
+    "updatedAt": "2026-12-12T11:03:20.200Z"
   }
 ]

@@ -1,8 +1,10 @@
 const fs = require('fs').promises;
 const path = require('path');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { google } = require('googleapis');
 const { getAccessTokenSecret } = require('../utils/jwtConfig');
+const { getConfiguredRawKey, parseEncryptionKey, encryptJson, decryptJson } = require('../utils/cryptoUtil');
 
 const CALENDAR_EVENTS_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 const CALENDAR_FREEBUSY_SCOPE = 'https://www.googleapis.com/auth/calendar.events.freebusy';
@@ -13,7 +15,7 @@ const ACCEPTED_FREEBUSY_SCOPES = new Set([
   'https://www.googleapis.com/auth/calendar'
 ]);
 const GOOGLE_SCOPES = [CALENDAR_EVENTS_SCOPE, CALENDAR_FREEBUSY_SCOPE];
-const TOKEN_STORE_PATH = path.join(__dirname, '../config/googleOAuthStore.json');
+const DEFAULT_TOKEN_STORE_PATH = path.join(__dirname, '../config/googleOAuthStore.json');
 
 class GoogleCalendarService {
   constructor() {
@@ -84,15 +86,22 @@ class GoogleCalendarService {
     return new google.auth.OAuth2(config.clientId, config.clientSecret, config.redirectUri);
   }
 
+  getTokenStorePath() {
+    return process.env.GOOGLE_OAUTH_STORE_PATH
+      ? path.resolve(process.env.GOOGLE_OAUTH_STORE_PATH)
+      : DEFAULT_TOKEN_STORE_PATH;
+  }
+
   withStoreLock(fn) {
     const next = this.storeLock.catch(() => {}).then(fn);
     this.storeLock = next;
     return next;
   }
 
-  async readAllUserTokens() {
+  async _readRawStoreMap() {
     try {
-      const raw = await fs.readFile(TOKEN_STORE_PATH, 'utf8');
+      const raw = await fs.readFile(this.getTokenStorePath(), 'utf8');
+      if (!raw.trim()) return {};
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed.users === 'object' && parsed.users !== null) {
         return parsed.users;
@@ -104,37 +113,128 @@ class GoogleCalendarService {
     }
   }
 
+  async _writeRawStoreAtomic(usersMap) {
+    const storePath = this.getTokenStorePath();
+    await fs.mkdir(path.dirname(storePath), { recursive: true });
+    const tempPath = `${storePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+    const serialized = JSON.stringify({ users: usersMap }, null, 2);
+    try {
+      await fs.writeFile(tempPath, serialized, 'utf8');
+      await fs.rename(tempPath, storePath);
+    } catch (err) {
+      await fs.unlink(tempPath).catch(() => {});
+      throw err;
+    }
+  }
+
+  _decodeRawRecord(rawRecord) {
+    if (!rawRecord || typeof rawRecord !== 'object') return null;
+    if (rawRecord.encrypted) {
+      const decrypted = decryptJson(rawRecord.encrypted);
+      return { ...decrypted, _encryptedAtRest: true };
+    }
+    return { ...rawRecord, _legacyPlaintext: true };
+  }
+
+  async readAllUserTokens() {
+    const rawMap = await this._readRawStoreMap();
+    const decoded = {};
+    for (const [uid, entry] of Object.entries(rawMap)) {
+      decoded[uid] = this._decodeRawRecord(entry);
+    }
+    return decoded;
+  }
+
   async getUserTokenRecord(userId) {
     if (!userId) return null;
-    const users = await this.readAllUserTokens();
-    return users[String(userId)] || null;
+    const rawMap = await this._readRawStoreMap();
+    const rawEntry = rawMap[String(userId)] || null;
+    if (!rawEntry) return null;
+    const decoded = this._decodeRawRecord(rawEntry);
+    // Transparently upgrade legacy plaintext entries when an encryption key is configured
+    if (decoded && decoded._legacyPlaintext && getConfiguredRawKey()) {
+      try {
+        const { _legacyPlaintext, ...cleanToken } = decoded;
+        await this.saveUserTokenRecord(userId, cleanToken);
+        return { ...cleanToken, _encryptedAtRest: true };
+      } catch (_err) {
+        // Keep returning decoded legacy record if migration fails safely
+      }
+    }
+    return decoded;
   }
 
   async saveUserTokenRecord(userId, tokenRecord) {
+    // Reject missing or malformed key BEFORE mutating store so tokens are never written in plaintext
+    parseEncryptionKey(getConfiguredRawKey());
+    const { _legacyPlaintext, _encryptedAtRest, ...cleanPayload } = tokenRecord || {};
+    const encryptedEnvelope = encryptJson(cleanPayload);
+
     return this.withStoreLock(async () => {
-      const users = await this.readAllUserTokens();
-      users[String(userId)] = tokenRecord;
-      await fs.mkdir(path.dirname(TOKEN_STORE_PATH), { recursive: true });
-      await fs.writeFile(TOKEN_STORE_PATH, JSON.stringify({ users }, null, 2), 'utf8');
-      return tokenRecord;
+      const rawMap = await this._readRawStoreMap();
+      rawMap[String(userId)] = {
+        encrypted: encryptedEnvelope,
+        updatedAt: new Date().toISOString()
+      };
+      await this._writeRawStoreAtomic(rawMap);
+      return cleanPayload;
+    });
+  }
+
+  async migratePlaintextTokens() {
+    parseEncryptionKey(getConfiguredRawKey());
+    return this.withStoreLock(async () => {
+      const rawMap = await this._readRawStoreMap();
+      let migrated = 0;
+      let alreadyEncrypted = 0;
+      const nextMap = { ...rawMap };
+
+      for (const [uid, entry] of Object.entries(rawMap)) {
+        if (entry && entry.encrypted) {
+          alreadyEncrypted += 1;
+          continue;
+        }
+        if (entry && (entry.access_token || entry.refresh_token)) {
+          const { _legacyPlaintext, _encryptedAtRest, ...cleanPayload } = entry;
+          nextMap[uid] = {
+            encrypted: encryptJson(cleanPayload),
+            updatedAt: new Date().toISOString()
+          };
+          migrated += 1;
+        }
+      }
+
+      if (migrated > 0) {
+        await this._writeRawStoreAtomic(nextMap);
+      }
+      return { migrated, alreadyEncrypted, total: migrated + alreadyEncrypted };
     });
   }
 
   async clearUserTokenRecord(userId) {
     if (!userId) return;
     return this.withStoreLock(async () => {
-      const users = await this.readAllUserTokens();
-      if (users[String(userId)]) {
-        delete users[String(userId)];
-        await fs.mkdir(path.dirname(TOKEN_STORE_PATH), { recursive: true });
-        await fs.writeFile(TOKEN_STORE_PATH, JSON.stringify({ users }, null, 2), 'utf8');
+      const rawMap = await this._readRawStoreMap();
+      if (rawMap[String(userId)]) {
+        delete rawMap[String(userId)];
+        await this._writeRawStoreAtomic(rawMap);
       }
     });
   }
 
   async getConnectionStatus(userId, options = {}) {
     const config = this.getOAuthConfig();
-    const record = await this.getUserTokenRecord(userId);
+    let record = null;
+    let decryptionFailed = false;
+    let decryptionError = null;
+
+    try {
+      record = await this.getUserTokenRecord(userId);
+    } catch (err) {
+      decryptionFailed = true;
+      decryptionError = err.message;
+    }
+
     const hasRefreshToken = Boolean(record?.refresh_token);
     const hasValidAccessToken = Boolean(
       record?.access_token && record?.expiry_date && Number(record.expiry_date) > Date.now() + 60000
@@ -144,8 +244,8 @@ class GoogleCalendarService {
       await this.clearUserTokenRecord(userId);
     }
 
-    let connected = config.configured && (hasRefreshToken || hasValidAccessToken);
-    let verificationError = null;
+    let connected = !decryptionFailed && config.configured && (hasRefreshToken || hasValidAccessToken);
+    let verificationError = decryptionError;
 
     if (connected && options.verify) {
       try {
@@ -164,7 +264,7 @@ class GoogleCalendarService {
     const missingScopes = connected
       ? GOOGLE_SCOPES.filter((s) => (s === CALENDAR_FREEBUSY_SCOPE ? !freeBusyAuthorized : !calendarEventsAuthorized))
       : [...GOOGLE_SCOPES];
-    const needsReauthorization = connected && missingScopes.length > 0;
+    const needsReauthorization = decryptionFailed || (connected && missingScopes.length > 0);
 
     return {
       configured: config.configured,
@@ -179,6 +279,9 @@ class GoogleCalendarService {
       calendarEventsAuthorized,
       freeBusyAuthorized,
       needsReauthorization,
+      encryptedAtRest: Boolean(record?._encryptedAtRest),
+      needsEncryptionMigration: Boolean(record?._legacyPlaintext),
+      ...(decryptionFailed ? { decryptionFailed: true, keyRecoveryRequired: true } : {}),
       missingEnvVars: config.missingEnvVars,
       connectedAt: connected ? record?.connectedAt || null : null,
       ...(verificationError ? { verificationError } : {})
@@ -186,6 +289,9 @@ class GoogleCalendarService {
   }
 
   createAuthUrl(userId) {
+    if (process.env.NODE_ENV === 'production' || getConfiguredRawKey()) {
+      parseEncryptionKey(getConfiguredRawKey());
+    }
     const oauth2Client = this.createOAuthClient();
     const state = jwt.sign(
       { userId: String(userId), purpose: 'google-calendar-oauth' },

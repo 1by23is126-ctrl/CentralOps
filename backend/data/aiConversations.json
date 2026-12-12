@@ -275,10 +275,139 @@
   {
     "id": "d186c618-324b-4214-9af1-97258522918f",
     "userId": "1",
-    "title": "New Conversation",
-    "messages": [],
+    "title": "How many employees are currently active?",
+    "messages": [
+      {
+        "id": "4dd1809e-1ffb-44b2-93ed-3871cf5fe159",
+        "role": "user",
+        "content": "How many employees are currently active?",
+        "createdAt": "2026-12-12T11:05:05.882Z"
+      },
+      {
+        "id": "f2107483-ac62-4e21-be36-0e57aef6abf0",
+        "role": "assistant",
+        "content": "There are currently **15 active employee(s)** (and 1 on leave, 16 total) in your organization scope.\n\n| Department | Employees | Active Tasks |\n|---|---|---|\n| Executive Management | 1 | 1 |\n| Engineering | 6 | 16 |\n| Product & Design | 3 | 1 |\n| Quality Assurance | 2 | 1 |\n| Operations & Customer Success | 4 | 1 |",
+        "citations": [],
+        "links": [
+          {
+            "label": "Employee Directory",
+            "path": "/employees"
+          }
+        ],
+        "chart": {
+          "type": "bar",
+          "title": "Headcount by Department",
+          "xKey": "department",
+          "yKey": "count",
+          "data": [
+            {
+              "department": "Executive Management",
+              "count": 1
+            },
+            {
+              "department": "Engineering",
+              "count": 6
+            },
+            {
+              "department": "Product",
+              "count": 3
+            },
+            {
+              "department": "Quality Assurance",
+              "count": 2
+            },
+            {
+              "department": "Operations",
+              "count": 4
+            }
+          ]
+        },
+        "suggestedFollowUps": [
+          "Who has the highest workload this week?",
+          "Compare the workload across departments"
+        ],
+        "intent": "active_employees",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "createdAt": "2026-12-12T11:05:05.986Z"
+      },
+      {
+        "id": "6af8eb12-b33d-4a29-b11f-71e16f686e9f",
+        "role": "user",
+        "content": "Who has the highest workload this week?",
+        "createdAt": "2026-12-12T11:05:15.126Z"
+      },
+      {
+        "id": "01ada7d3-d1dd-440d-8610-d2696bbd64c1",
+        "role": "assistant",
+        "content": "### Workload & Assignment Distribution (organization scope)\nHighest current workload: **Ananya Menon** (Engineering) with **8 active task(s)**, **54 estimated hours**, and **3 high/critical priority task(s)** (status: `overloaded`).\n*(Assessment basis: active non-completed tasks, estimatedHours sum, and high/critical priority counts; thresholds: `overloaded` ≥ 8 tasks or ≥ 45h, `high` ≥ 5 tasks or ≥ 30h.)*\n\n**Elevated Load Members (2):** Ananya Menon (8 tasks, 54h), Aditya Pillai (5 tasks, 34h)\n\n| Employee | Department | Active Tasks | High/Crit | Est. Hours | Load Status |\n|---|---|---|---|---|---|\n| Ananya Menon | Engineering | 8 | 3 | 54h | overloaded |\n| Aditya Pillai | Engineering | 5 | 1 | 34h | high |\n| Aman Choudhury | Quality Assurance | 1 | 1 | 12h | balanced |\n| Kabir Sethi | Engineering | 1 | 1 | 10h | balanced |\n| Rahul Verma | Product & Design | 1 | 0 | 8h | available |\n| Arjun Rao | Executive Management | 1 | 1 | 6h | available |\n| Karthik Jain | Engineering | 1 | 0 | 6h | available |\n| Rohan Iyer | Engineering | 1 | 0 | 4h | available |\n| Zoya Khan | Operations & Customer Success | 1 | 0 | 4h | available |\n| Diya Nair | Engineering | 0 | 0 | 0h | available |\n| Ishita Kapoor | Product & Design | 0 | 0 | 0h | available |\n| Aditi Sen | Product & Design | 0 | 0 | 0h | available |",
+        "citations": [],
+        "links": [
+          {
+            "label": "Analytics & BI",
+            "path": "/analytics"
+          },
+          {
+            "label": "Tasks",
+            "path": "/tasks"
+          }
+        ],
+        "chart": {
+          "type": "bar",
+          "title": "Active Tasks per Employee (Top 8)",
+          "xKey": "name",
+          "yKey": "activeTasks",
+          "data": [
+            {
+              "name": "Ananya",
+              "activeTasks": 8
+            },
+            {
+              "name": "Aditya",
+              "activeTasks": 5
+            },
+            {
+              "name": "Aman",
+              "activeTasks": 1
+            },
+            {
+              "name": "Kabir",
+              "activeTasks": 1
+            },
+            {
+              "name": "Rahul",
+              "activeTasks": 1
+            },
+            {
+              "name": "Arjun",
+              "activeTasks": 1
+            },
+            {
+              "name": "Karthik",
+              "activeTasks": 1
+            },
+            {
+              "name": "Rohan",
+              "activeTasks": 1
+            }
+          ]
+        },
+        "suggestedFollowUps": [
+          "Show their tasks",
+          "Compare the workload across departments"
+        ],
+        "intent": "workload_analysis",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "createdAt": "2026-12-12T11:05:15.164Z"
+      }
+    ],
     "memoryContext": {
-      "lastEmployeeIds": [],
+      "lastEmployeeIds": [
+        "3",
+        "5",
+        "12"
+      ],
       "lastTaskIds": [],
       "lastMeetingIds": [],
       "lastTeamIds": [],
@@ -292,6 +421,6 @@
     },
     "pendingAction": null,
     "createdAt": "2026-12-09T12:38:25.532Z",
-    "updatedAt": "2026-12-11T15:39:33.139Z"
+    "updatedAt": "2026-12-12T11:05:15.172Z"
   }
 ]

@@ -10,10 +10,6 @@ const api = axios.create({
   }
 });
 
-// Add token to requests
-// NOTE: Using localStorage for tokens has XSS vulnerability risks
-// TODO: Consider migrating to httpOnly cookies for production
-// Current implementation is acceptable for development/demo purposes
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
@@ -22,21 +18,63 @@ api.interceptors.request.use(
     }
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
-// Handle response errors
+let refreshPromise = null;
+
+function clearAuthAndRedirect() {
+  localStorage.removeItem('token');
+  localStorage.removeItem('refreshToken');
+  localStorage.removeItem('user');
+  if (window.location.pathname !== '/login') {
+    window.location.href = '/login';
+  }
+}
+
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      // Clear auth data on unauthorized
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      window.location.href = '/login';
+  async (error) => {
+    const originalRequest = error.config || {};
+    const status = error.response?.status;
+    const url = String(originalRequest.url || '');
+
+    const isAuthLifecycleEndpoint =
+      url.includes('/auth/login') ||
+      url.includes('/auth/refresh') ||
+      url.includes('/auth/logout') ||
+      url.includes('/auth/register');
+
+    if (status === 401 && !originalRequest._retry && !isAuthLifecycleEndpoint) {
+      const refreshToken = localStorage.getItem('refreshToken');
+      if (refreshToken) {
+        originalRequest._retry = true;
+        try {
+          if (!refreshPromise) {
+            refreshPromise = axios
+              .post(`${API_URL}/auth/refresh`, { refreshToken })
+              .finally(() => {
+                refreshPromise = null;
+              });
+          }
+          const refreshRes = await refreshPromise;
+          const nextAccess = refreshRes.data?.data?.accessToken;
+          const nextRefresh = refreshRes.data?.data?.refreshToken;
+          if (nextAccess) {
+            localStorage.setItem('token', nextAccess);
+            if (nextRefresh) localStorage.setItem('refreshToken', nextRefresh);
+            originalRequest.headers = originalRequest.headers || {};
+            originalRequest.headers.Authorization = `Bearer ${nextAccess}`;
+            return api(originalRequest);
+          }
+        } catch (_refreshErr) {
+          clearAuthAndRedirect();
+          return Promise.reject(error);
+        }
+      }
+      clearAuthAndRedirect();
     }
+
     return Promise.reject(error);
   }
 );

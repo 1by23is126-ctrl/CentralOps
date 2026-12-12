@@ -152,10 +152,12 @@ class EmployeeService {
         status: 'inactive' 
       });
 
-      // Also deactivate user account
+      // Also deactivate user account and revoke active sessions
+      const authService = require('./authService');
       await dbService.update(USER_COLLECTION, employee.userId, { 
         isActive: false 
       });
+      await authService.invalidateAllSessions(employee.userId, 'account_deactivated');
 
       // Log audit
       await auditService.log({

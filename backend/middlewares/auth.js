@@ -17,10 +17,8 @@ const authenticate = async (req, res, next) => {
 
     try {
       const decoded = jwt.verify(token, getAccessTokenSecret());
-      
-      // Get user from database
+
       const user = await authService.getUserById(decoded.userId);
-      
       if (!user) {
         return res.status(401).json({
           status: 'error',
@@ -35,12 +33,39 @@ const authenticate = async (req, res, next) => {
         });
       }
 
-      // Attach user to request
+      // Check tokenVersion revocation cleanly while preserving valid pre-6A tv=0 sessions
+      const currentTv = authService.getUserTokenVersion(user);
+      if (decoded.tv !== undefined && Number(decoded.tv) !== currentTv) {
+        return res.status(401).json({
+          status: 'error',
+          message: 'Session has been revoked'
+        });
+      }
+      if (decoded.tv === undefined && currentTv > 0) {
+        return res.status(401).json({
+          status: 'error',
+          message: 'Session has been revoked'
+        });
+      }
+
+      // Check per-token revocation list (single-session logout)
+      if (decoded.jti && (await authService.isAccessTokenRevoked(decoded.jti))) {
+        return res.status(401).json({
+          status: 'error',
+          message: 'Token has been revoked'
+        });
+      }
+
       req.user = {
         id: user.id,
         email: user.email,
         role: user.role,
         name: user.name
+      };
+      req.auth = {
+        jti: decoded.jti || null,
+        exp: decoded.exp || null,
+        tv: decoded.tv !== undefined ? Number(decoded.tv) : 0
       };
 
       next();
@@ -51,7 +76,7 @@ const authenticate = async (req, res, next) => {
           message: 'Token expired'
         });
       }
-      
+
       return res.status(401).json({
         status: 'error',
         message: 'Invalid token'
