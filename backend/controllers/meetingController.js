@@ -45,7 +45,12 @@ class MeetingController {
     }
 
     try {
-      await googleCalendarService.exchangeCodeForTokens(String(code), String(state));
+      const oauthResult = await googleCalendarService.exchangeCodeForTokens(String(code), String(state));
+      if (oauthResult.needsReauthorization) {
+        return res.redirect(
+          `${frontendBase}/meetings?google_oauth=partial&missing_scopes=${encodeURIComponent((oauthResult.missingScopes || []).join(','))}`
+        );
+      }
       return res.redirect(`${frontendBase}/meetings?google_oauth=success`);
     } catch (err) {
       return res.redirect(
@@ -218,6 +223,26 @@ class MeetingController {
       res.status(200).json({
         status: 'success',
         data: { meetings, count: meetings.length }
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async checkAvailability(req, res, next) {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({
+          status: 'error',
+          message: errors.array()[0]?.msg || 'Validation failed',
+          errors: errors.array()
+        });
+      }
+      const availability = await meetingService.checkParticipantAvailability(req.body || {}, req.user);
+      res.status(200).json({
+        status: 'success',
+        data: { availability }
       });
     } catch (error) {
       next(error);

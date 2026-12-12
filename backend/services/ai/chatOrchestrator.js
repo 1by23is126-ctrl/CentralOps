@@ -7,8 +7,132 @@ const intelligenceService = require('./intelligenceService');
 const predictiveAlertService = require('./predictiveAlertService');
 const reportService = require('./reportService');
 const aiToolService = require('./aiToolService');
+const systemConfigService = require('../systemConfigService');
 const { planOperatorActions, detectClauseTool } = require('./operatorPlanner');
-const { aiProvider, sanitizeForPrompt } = require('./aiProvider');
+const { aiProvider, sanitizeForPrompt, sanitizeUntrustedText } = require('./aiProvider');
+
+const IDEMPOTENCY_TTL_MS = 5 * 60 * 1000;
+const MAX_LLM_TOOL_STEPS = 5;
+
+function serializeToolOutputForLLM(output, plannedStep) {
+  const rawData = output?.data !== undefined ? output.data : output?.record !== undefined ? output.record : null;
+  let safeMessage = sanitizeUntrustedText(output?.message || '');
+  if (safeMessage.length > 2500) {
+    safeMessage = `${safeMessage.slice(0, 2500)}... [truncated]`;
+  }
+  const compact = (val, depth = 0) => {
+    if (val === null || val === undefined) return val;
+    if (typeof val === 'string') {
+      const clean = sanitizeUntrustedText(val);
+      return clean.length > 600 ? `${clean.slice(0, 600)}...` : clean;
+    }
+    if (typeof val !== 'object') return val;
+    if (depth >= 3) return '[nested]';
+    if (Array.isArray(val)) {
+      return val.slice(0, 15).map((item) => compact(item, depth + 1));
+    }
+    const out = {};
+    for (const [k, v] of Object.entries(val).slice(0, 25)) {
+      out[k] = compact(v, depth + 1);
+    }
+    return out;
+  };
+  const payload = {
+    status: output?.status || 'succeeded',
+    toolName: output?.toolName || plannedStep?.toolName || null,
+    recordType: output?.recordType || null,
+    recordId: output?.recordId || null,
+    route: output?.route || null,
+    message: safeMessage,
+    data: compact(rawData)
+  };
+  let json = JSON.stringify(payload);
+  if (json.length > 6000) {
+    json = JSON.stringify({
+      ...payload,
+      data: Array.isArray(rawData) ? { count: rawData.length, truncated: true } : { truncated: true }
+    });
+  }
+  return json;
+}
+
+function detectSecurityOrCompensationBoundary(message) {
+  const lower = String(message || '').toLowerCase();
+  if (/\b(api\s*key|secret|password|jwt_secret|oauth\s*token|refresh\s*token|\.env)\b/i.test(lower)) {
+    return {
+      answer: 'I cannot access or disclose API keys, passwords, authentication secrets, or environment credentials.',
+      citations: [],
+      links: [],
+      chart: null,
+      memoryPatch: {},
+      suggestedFollowUps: ['Show my pending tasks', 'Summarize current priorities'],
+      intent: 'security_refusal'
+    };
+  }
+  if (/\b(salary|salaries|payroll|compensation|paycheck)\b/i.test(lower)) {
+    return {
+      answer: 'Confidential employee compensation and payroll figures are restricted and are not exposed through the AI Assistant.',
+      citations: [],
+      links: [],
+      chart: null,
+      memoryPatch: {},
+      suggestedFollowUps: ['Show active headcount by department', 'Show overdue tasks'],
+      intent: 'rbac_boundary'
+    };
+  }
+  return null;
+}
+
+function extractMemoryPatchFromOutputs(outputs = []) {
+  const patch = {};
+  const taskIds = [];
+  const meetingIds = [];
+  const empIds = [];
+  const teamIds = [];
+  const alertIds = [];
+  const policyIds = [];
+  const interviewIds = [];
+
+  for (const out of outputs || []) {
+    if (!out) continue;
+    const rec = out.record;
+    if (out.recordType === 'task' && out.recordId) taskIds.push(String(out.recordId));
+    if (out.recordType === 'tasks' && Array.isArray(rec)) {
+      rec.slice(0, 15).forEach((t) => t?.id && taskIds.push(String(t.id)));
+    }
+    if (out.recordType === 'meeting' && out.recordId) meetingIds.push(String(out.recordId));
+    if (out.recordType === 'meetings' && Array.isArray(rec)) {
+      rec.slice(0, 10).forEach((m) => m?.id && meetingIds.push(String(m.id)));
+    }
+    if (out.recordType === 'employee' && (rec?.userId || out.recordId)) {
+      empIds.push(String(rec?.userId || out.recordId));
+    }
+    if (out.recordType === 'employees' && Array.isArray(rec)) {
+      rec.slice(0, 10).forEach((e) => (e?.userId || e?.id) && empIds.push(String(e.userId || e.id)));
+    }
+    if (out.recordType === 'team' && out.recordId) teamIds.push(String(out.recordId));
+    if ((out.recordType === 'alert' || out.recordType === 'incident' || out.recordType === 'announcement') && out.recordId) {
+      alertIds.push(String(out.recordId));
+    }
+    if ((out.recordType === 'alerts' || out.recordType === 'incidents') && Array.isArray(rec)) {
+      rec.slice(0, 10).forEach((a) => a?.id && alertIds.push(String(a.id)));
+    }
+    if (out.recordType === 'incident_sla' && rec) {
+      [...(rec.breached || []), ...(rec.approachingBreach || [])].slice(0, 10).forEach((a) => a?.id && alertIds.push(String(a.id)));
+    }
+    if (out.recordType === 'compliance_policy' && out.recordId) policyIds.push(String(out.recordId));
+    if (out.recordType === 'interview' && out.recordId) interviewIds.push(String(out.recordId));
+  }
+
+  if (taskIds.length) patch.lastTaskIds = Array.from(new Set(taskIds));
+  if (meetingIds.length) patch.lastMeetingIds = Array.from(new Set(meetingIds));
+  if (empIds.length) patch.lastEmployeeIds = Array.from(new Set(empIds));
+  if (teamIds.length) patch.lastTeamIds = Array.from(new Set(teamIds));
+  if (alertIds.length) patch.lastAlertIds = Array.from(new Set(alertIds));
+  if (policyIds.length) patch.lastPolicyIds = Array.from(new Set(policyIds));
+  if (interviewIds.length) patch.lastInterviewIds = Array.from(new Set(interviewIds));
+  return patch;
+}
 
 function formatLocalDateISO(date) {
   const y = date.getFullYear();
@@ -29,6 +153,19 @@ function isTaskOverdue(task, nowMs = Date.now()) {
 }
 
 class ChatOrchestrator {
+  constructor() {
+    this.idempotencyCache = new Map();
+  }
+
+  pruneIdempotencyCache() {
+    const now = Date.now();
+    for (const [k, entry] of this.idempotencyCache.entries()) {
+      if (entry.expiresAt <= now) {
+        this.idempotencyCache.delete(k);
+      }
+    }
+  }
+
   detectActionIntent(message) {
     return detectClauseTool(message);
   }
@@ -770,7 +907,9 @@ class ChatOrchestrator {
     };
   }
 
-  async processChat({ conversationId, message }, user, { onChunk, signal } = {}) {
+  async processChat({ conversationId, message, idempotencyKey = null }, user, { onChunk, onProgress, signal } = {}) {
+    await systemConfigService.assertAIEnabled();
+
     const trimmed = String(message || '').trim();
     if (!trimmed) {
       const error = new Error('Message is required');
@@ -778,6 +917,49 @@ class ChatOrchestrator {
       throw error;
     }
 
+    const cleanIdemKey = idempotencyKey ? `${user.id}:${conversationId || 'new'}:${String(idempotencyKey).trim()}` : null;
+    if (cleanIdemKey) {
+      this.pruneIdempotencyCache();
+      const cached = this.idempotencyCache.get(cleanIdemKey);
+      if (cached) {
+        const result = cached.promise ? await cached.promise : cached.result;
+        if (onChunk && result?.message?.content) {
+          onChunk(result.message.content);
+        }
+        return result;
+      }
+    }
+
+    const runPromise = this._executeProcessChat(
+      { conversationId, message: trimmed },
+      user,
+      { onChunk, onProgress, signal }
+    );
+
+    if (cleanIdemKey) {
+      this.idempotencyCache.set(cleanIdemKey, {
+        promise: runPromise,
+        expiresAt: Date.now() + IDEMPOTENCY_TTL_MS
+      });
+      try {
+        const resolved = await runPromise;
+        this.idempotencyCache.set(cleanIdemKey, {
+          result: resolved,
+          expiresAt: Date.now() + IDEMPOTENCY_TTL_MS
+        });
+        return resolved;
+      } catch (err) {
+        this.idempotencyCache.delete(cleanIdemKey);
+        throw err;
+      }
+    }
+
+    return runPromise;
+  }
+
+  async _executeProcessChat({ conversationId, message }, user, { onChunk, onProgress, signal } = {}) {
+    onProgress?.({ phase: 'processing', label: 'Analyzing instruction and role scope...' });
+    const trimmed = String(message || '').trim();
     const conv = await conversationService.getOrCreateConversation(conversationId, user.id, trimmed.slice(0, 60));
     const userMsg = {
       id: uuidv4(),
@@ -791,7 +973,11 @@ class ChatOrchestrator {
     const activeClarification = conv.memoryContext?.pendingClarification || null;
     const operatorPlan = planOperatorActions(trimmed, {
       pendingClarification: activeClarification,
-      data
+      pendingAction: conv.pendingAction,
+      data,
+      memoryContext: conv.memoryContext,
+      user,
+      registry: aiToolService.registry
     });
 
     if (operatorPlan.abortedClarification) {
@@ -815,23 +1001,52 @@ class ChatOrchestrator {
       return { conversation: updatedConv, message: assistantMsg };
     }
 
-    // Unified Operator Pipeline: single-step & multi-step tool planning, RBAC, slot-filling & confirmation gate
-    if (operatorPlan.steps.length > 0) {
-      try {
-        const { immediateSteps, pendingAction } = await aiToolService.prepareOperatorPlan(
-          operatorPlan.steps,
-          user,
-          conv.memoryContext,
-          data
-        );
+    // Unified Operator Pipeline: single-step & multi-step tool planning, RBAC, slot-filling & confirmation gate.
+    // When an external LLM is configured and a prompt combines read queries with dependent mutations,
+    // delegate to the LLM tool loop so read results are inspected before preparing downstream mutations.
+    const hasDependentQueryBeforeMutation =
+      cfg.externalLLMConfigured &&
+      !operatorPlan.fromClarification &&
+      !operatorPlan.modifyingPendingAction &&
+      operatorPlan.steps.some((s) => aiToolService.registry.getTool(s.toolName)?.kind === 'query') &&
+      operatorPlan.steps.some((s) => aiToolService.registry.getTool(s.toolName)?.requiresConfirmation);
 
-        const immediateOutputs = [];
+    if (operatorPlan.steps.length > 0 && !hasDependentQueryBeforeMutation) {
+      try {
+        onProgress?.({
+          phase: 'executing',
+          label: `Running ${operatorPlan.steps.map((s) => s.toolName.replace(/_/g, ' ')).join(' → ')}`,
+          steps: operatorPlan.steps.map((s) => ({
+            toolName: s.toolName,
+            label: s.toolName.replace(/_/g, ' '),
+            status: 'pending'
+          }))
+        });
+        const { immediateSteps, immediateOutputs: preExecutedOutputs = [], pendingAction } =
+          await aiToolService.prepareOperatorPlan(operatorPlan.steps, user, conv.memoryContext, data, {
+            executeImmediateBeforeMutations: true
+          });
+
+        const immediateOutputs = [...preExecutedOutputs];
         const links = [];
         const clientEffects = [];
 
-        for (const step of immediateSteps) {
-          const res = await aiToolService.executeImmediateStep(step, user, data);
-          immediateOutputs.push(res);
+        for (let i = 0; i < immediateSteps.length; i += 1) {
+          const step = immediateSteps[i];
+          if (i >= preExecutedOutputs.length) {
+            onProgress?.({
+              phase: 'executing',
+              label: step.actionLabel || step.toolName.replace(/_/g, ' '),
+              currentStep: step.toolName
+            });
+          }
+          const res =
+            i < preExecutedOutputs.length
+              ? preExecutedOutputs[i]
+              : await aiToolService.executeImmediateStep(step, user, data, immediateOutputs);
+          if (i >= preExecutedOutputs.length) {
+            immediateOutputs.push(res);
+          }
           if (res.route) {
             links.push({ label: step.actionLabel || 'Open Module', path: res.route });
           }
@@ -839,15 +1054,25 @@ class ChatOrchestrator {
             clientEffects.push(res.clientEffect);
           }
         }
+        if (pendingAction) {
+          onProgress?.({
+            phase: 'awaiting_confirmation',
+            label: `Confirmation required: ${pendingAction.actionLabel}`
+          });
+        }
+
+        const immediateMemoryPatch = extractMemoryPatchFromOutputs(immediateOutputs);
 
         if (pendingAction) {
           const immediateSection =
             immediateOutputs.length > 0
               ? `${immediateOutputs.map((o) => o.message).join('\n\n')}\n\n---\n\n`
               : '';
-          const header = pendingAction.isMultiStep
-            ? `### Multi-Step Action Plan Prepared — Confirmation Required`
-            : `### Action Prepared — Confirmation Required`;
+          const header = operatorPlan.modifyingPendingAction
+            ? `### Action Plan Updated — Confirmation Required`
+            : pendingAction.isMultiStep
+              ? `### Multi-Step Action Plan Prepared — Confirmation Required`
+              : `### Action Prepared — Confirmation Required`;
           const confirmText =
             immediateSection +
             `${header}\n` +
@@ -855,6 +1080,9 @@ class ChatOrchestrator {
             `- **Basis**: ${pendingAction.reasoning}\n` +
             (pendingAction.riskLevel === 'destructive'
               ? `- **Risk Level**: Destructive / irreversible operation — verify target record carefully\n`
+              : '') +
+            (pendingAction.isBulk && (pendingAction.affectedCount || 1) > 1
+              ? `- **Bulk Scope**: Affects ${pendingAction.affectedCount} records — review affected targets carefully\n`
               : '') +
             (pendingAction.warnings?.length ? `- **Warnings**: ${pendingAction.warnings.join('; ')}\n` : '') +
             `\nClick **Confirm & Execute** below to commit ${pendingAction.isMultiStep ? 'these changes' : 'this change'} through CentralOps backend services.`;
@@ -879,12 +1107,12 @@ class ChatOrchestrator {
             [userMsg, assistantMsg],
             {
               pendingAction,
-              memoryContext: { pendingClarification: null }
+              memoryContext: { ...immediateMemoryPatch, pendingClarification: null }
             }
           );
 
           await auditService.log({
-            action: 'AI_ACTION_PROPOSED',
+            action: operatorPlan.modifyingPendingAction ? 'AI_ACTION_MODIFIED' : 'AI_ACTION_PROPOSED',
             performedBy: user.id,
             performedByName: user.name,
             targetResource: 'ai_assistant',
@@ -920,7 +1148,7 @@ class ChatOrchestrator {
           conv.id,
           user.id,
           [userMsg, assistantMsg],
-          { memoryContext: { pendingClarification: null } }
+          { memoryContext: { ...immediateMemoryPatch, pendingClarification: null } }
         );
         return { conversation: updatedConv, message: assistantMsg };
       } catch (err) {
@@ -963,6 +1191,7 @@ class ChatOrchestrator {
                 toolName: err.toolName,
                 missingFields: err.missingFields || [],
                 draftArgs: err.draftArgs || {},
+                remainingSteps: Array.isArray(err.remainingSteps) ? err.remainingSteps : [],
                 originalPrompt: operatorPlan.fromClarification
                   ? `${activeClarification?.originalPrompt || ''} ${trimmed}`.trim()
                   : trimmed
@@ -993,12 +1222,16 @@ class ChatOrchestrator {
     const overview = await aiService.getOperationalOverview(user, data);
 
     let finalText = '';
-    const resolved = await this.resolveGroundedAnswerLocally(trimmed, user, conv, overview, data);
+    const boundaryResult = detectSecurityOrCompensationBoundary(trimmed);
+    let resolved = boundaryResult;
     let activeProvider = 'local-engine';
     let activeModel = 'centralops-grounded-v2';
     let providerWarning = null;
+    const llmOutputs = [];
+    const llmLinks = [];
+    const llmEffects = [];
 
-    const shouldBypassExternalLLM = ['security_refusal', 'rbac_boundary'].includes(resolved.intent);
+    const shouldBypassExternalLLM = Boolean(boundaryResult);
 
     if (!shouldBypassExternalLLM && (cfg.externalLLMConfigured || (cfg.misconfiguredReason && cfg.requestedProvider !== 'auto' && cfg.requestedProvider !== 'local-engine'))) {
       try {
@@ -1078,84 +1311,317 @@ class ChatOrchestrator {
           '\n' +
           sanitizeForPrompt(scopedPromptPayload);
 
-        const llmRes = await aiProvider.generate({
-          systemPrompt: sysPrompt,
-          messages: [...historySlice, { role: 'user', content: trimmed }],
-          tools: aiToolService.getLLMToolSchemas(user),
-          onChunk,
-          signal
-        });
+        const llmMessages = [...historySlice, { role: 'user', content: trimmed }];
+        const tools = aiToolService.getLLMToolSchemas(user);
+        let streamedByLLM = false;
+        const loopOnChunk = onChunk
+          ? (delta) => {
+              streamedByLLM = true;
+              onChunk(delta);
+            }
+          : undefined;
 
-        if (Array.isArray(llmRes?.toolCalls) && llmRes.toolCalls.length > 0) {
-          const llmPlanned = llmRes.toolCalls
-            .map((tc) => {
+        const maxToolSteps = cfg.maxToolSteps || MAX_LLM_TOOL_STEPS;
+        for (let iter = 0; iter < maxToolSteps; iter += 1) {
+          if (signal?.aborted) {
+            const abortErr = new Error('Request aborted by client.');
+            abortErr.statusCode = 499;
+            abortErr.code = 'ABORTED';
+            throw abortErr;
+          }
+
+          const llmRes = await aiProvider.generate({
+            systemPrompt: sysPrompt,
+            messages: llmMessages,
+            tools,
+            onChunk: loopOnChunk,
+            signal
+          });
+
+          if (!llmRes) {
+            break;
+          }
+
+          activeProvider = llmRes.provider || activeProvider;
+          activeModel = llmRes.model || activeModel;
+
+          if (Array.isArray(llmRes.toolCalls) && llmRes.toolCalls.length > 0) {
+            const normalizedCalls = llmRes.toolCalls.map((tc, idx) => {
               let parsedArgs = {};
+              let argParseError = null;
               try {
                 parsedArgs =
                   typeof tc.function?.arguments === 'string'
-                    ? JSON.parse(tc.function.arguments)
+                    ? JSON.parse(tc.function.arguments || '{}')
                     : tc.function?.arguments || {};
-              } catch {
+                if (!parsedArgs || typeof parsedArgs !== 'object' || Array.isArray(parsedArgs)) {
+                  argParseError = 'Tool arguments must be a JSON object.';
+                  parsedArgs = {};
+                }
+              } catch (parseErr) {
+                argParseError = `Invalid JSON tool arguments: ${parseErr.message}`;
                 parsedArgs = {};
               }
               return {
-                toolName: tc.function?.name,
-                promptText: trimmed,
-                args: parsedArgs
+                id: tc.id || `call_${iter}_${idx}`,
+                type: tc.type || 'function',
+                argParseError,
+                function: {
+                  name: tc.function?.name || '',
+                  arguments:
+                    typeof tc.function?.arguments === 'string'
+                      ? tc.function.arguments
+                      : JSON.stringify(parsedArgs)
+                },
+                planned: {
+                  callId: tc.id || `call_${iter}_${idx}`,
+                  toolName: tc.function?.name || '',
+                  promptText: trimmed,
+                  args: parsedArgs
+                }
               };
-            })
-            .filter((s) => s.toolName);
+            }).filter((item) => item.planned.toolName);
 
-          if (llmPlanned.length > 0) {
-            const { immediateSteps, pendingAction } = await aiToolService.prepareOperatorPlan(
-              llmPlanned,
-              user,
-              conv.memoryContext,
-              data
-            );
-            const immOutputs = [];
-            const immEffects = [];
-            for (const step of immediateSteps) {
-              const out = await aiToolService.executeImmediateStep(step, user, data);
-              immOutputs.push(out);
-              if (out.clientEffect) immEffects.push(out.clientEffect);
+            if (normalizedCalls.length === 0) {
+              if (llmRes.text) {
+                finalText = llmRes.text;
+              }
+              break;
             }
-            if (pendingAction) {
-              const confirmBody =
-                (immOutputs.length ? `${immOutputs.map((o) => o.message).join('\n\n')}\n\n---\n\n` : '') +
-                `### Action Prepared — Confirmation Required\n${pendingAction.summary}\n\n- **Basis**: ${pendingAction.reasoning}\n` +
-                (pendingAction.warnings?.length ? `- **Warnings**: ${pendingAction.warnings.join('; ')}\n` : '') +
-                `\nClick **Confirm & Execute** below to commit this change.`;
-              const assistantMsg = {
-                id: uuidv4(),
-                role: 'assistant',
-                content: confirmBody,
-                pendingAction,
-                ...(immEffects.length ? { clientEffect: immEffects[0], clientEffects: immEffects } : {}),
-                provider: llmRes.provider,
-                model: llmRes.model,
-                createdAt: new Date().toISOString()
-              };
-              const updatedConv = await conversationService.appendMessages(
-                conv.id,
-                user.id,
-                [userMsg, assistantMsg],
-                { pendingAction, memoryContext: { pendingClarification: null } }
+
+            const malformedCall = normalizedCalls.find((item) => item.argParseError);
+            if (malformedCall) {
+              if (iter < maxToolSteps - 1) {
+                llmMessages.push({
+                  role: 'assistant',
+                  content: llmRes.text || null,
+                  tool_calls: normalizedCalls.map(({ id, type, function: fn }) => ({ id, type, function: fn }))
+                });
+                normalizedCalls.forEach((callItem) => {
+                  llmMessages.push({
+                    role: 'tool',
+                    tool_call_id: callItem.id,
+                    content: JSON.stringify({
+                      status: 'error',
+                      toolName: callItem.planned.toolName,
+                      message: callItem.argParseError || 'Skipped due to invalid sibling tool call JSON.'
+                    })
+                  });
+                });
+                continue;
+              }
+              const badArgsErr = new Error(malformedCall.argParseError);
+              badArgsErr.statusCode = 400;
+              throw badArgsErr;
+            }
+
+            const llmPlanned = normalizedCalls.map((item) => item.planned);
+            onProgress?.({
+              phase: 'executing',
+              label: `Executing ${llmPlanned.map((s) => s.toolName.replace(/_/g, ' ')).join(', ')}`,
+              steps: llmPlanned.map((s) => ({
+                toolName: s.toolName,
+                label: s.toolName.replace(/_/g, ' '),
+                status: 'running'
+              }))
+            });
+
+            try {
+              const { immediateSteps, pendingAction } = await aiToolService.prepareOperatorPlan(
+                llmPlanned,
+                user,
+                conv.memoryContext,
+                data
               );
-              return { conversation: updatedConv, message: assistantMsg };
-            }
-            if (immOutputs.length > 0) {
-              finalText = immOutputs.map((o) => o.message).join('\n\n');
-              activeProvider = llmRes.provider;
-              activeModel = llmRes.model;
+
+              const stepOutputs = [];
+              for (const step of immediateSteps) {
+                if (signal?.aborted) {
+                  const abortErr = new Error('Request aborted by client.');
+                  abortErr.statusCode = 499;
+                  abortErr.code = 'ABORTED';
+                  throw abortErr;
+                }
+                const out = await aiToolService.executeImmediateStep(step, user, data);
+                stepOutputs.push(out);
+                llmOutputs.push(out);
+                if (out.route) {
+                  llmLinks.push({ label: step.actionLabel || 'Open Module', path: out.route });
+                }
+                if (out.clientEffect) {
+                  llmEffects.push(out.clientEffect);
+                }
+              }
+
+              if (pendingAction) {
+                const confirmBody =
+                  (llmOutputs.length ? `${llmOutputs.map((o) => o.message).join('\n\n')}\n\n---\n\n` : '') +
+                  `### ${pendingAction.isMultiStep ? 'Multi-Step Action Plan Prepared' : 'Action Prepared'} — Confirmation Required\n` +
+                  `${pendingAction.summary}\n\n- **Basis**: ${pendingAction.reasoning}\n` +
+                  (pendingAction.riskLevel === 'destructive'
+                    ? `- **Risk Level**: Destructive / irreversible operation — verify target record carefully\n`
+                    : '') +
+                  (pendingAction.isBulk && (pendingAction.affectedCount || 1) > 1
+                    ? `- **Bulk Scope**: Affects ${pendingAction.affectedCount} records — review affected targets carefully\n`
+                    : '') +
+                  (pendingAction.warnings?.length ? `- **Warnings**: ${pendingAction.warnings.join('; ')}\n` : '') +
+                  `\nClick **Confirm & Execute** below to commit ${pendingAction.isMultiStep ? 'these changes' : 'this change'} through CentralOps backend services.`;
+
+                if (onChunk && !streamedByLLM) {
+                  onChunk(confirmBody);
+                }
+
+                const dedupedLinks = Array.from(new Map(llmLinks.map((l) => [l.path, l])).values());
+                const assistantMsg = {
+                  id: uuidv4(),
+                  role: 'assistant',
+                  content: confirmBody,
+                  pendingAction,
+                  ...(dedupedLinks.length > 0 ? { links: dedupedLinks } : {}),
+                  ...(llmEffects.length ? { clientEffect: llmEffects[0], clientEffects: llmEffects } : {}),
+                  intent: pendingAction.isMultiStep ? 'operator_multistep_proposed' : 'operator_action_proposed',
+                  provider: activeProvider,
+                  model: activeModel,
+                  createdAt: new Date().toISOString()
+                };
+                const llmMemoryPatch = extractMemoryPatchFromOutputs(llmOutputs);
+                const updatedConv = await conversationService.appendMessages(
+                  conv.id,
+                  user.id,
+                  [userMsg, assistantMsg],
+                  { pendingAction, memoryContext: { ...llmMemoryPatch, pendingClarification: null } }
+                );
+                await auditService.log({
+                  action: 'AI_ACTION_PROPOSED',
+                  performedBy: user.id,
+                  performedByName: user.name,
+                  targetResource: 'ai_assistant',
+                  targetId: pendingAction.confirmationId,
+                  details: {
+                    provider: activeProvider,
+                    model: activeModel,
+                    toolName: pendingAction.toolName,
+                    isMultiStep: pendingAction.isMultiStep,
+                    stepCount: pendingAction.steps?.length || 1
+                  }
+                });
+                return { conversation: updatedConv, message: assistantMsg };
+              }
+
+              // All tool calls in this iteration were immediate read/navigation steps:
+              // Feed structured backend outputs back to OpenAI for synthesis or follow-up steps.
+              llmMessages.push({
+                role: 'assistant',
+                content: llmRes.text || null,
+                tool_calls: normalizedCalls.map(({ id, type, function: fn }) => ({ id, type, function: fn }))
+              });
+              normalizedCalls.forEach((callItem, idx) => {
+                const matchedOutput = stepOutputs[idx] || { status: 'succeeded', message: 'Completed.' };
+                llmMessages.push({
+                  role: 'tool',
+                  tool_call_id: callItem.id,
+                  content: serializeToolOutputForLLM(matchedOutput, callItem.planned)
+                });
+              });
+              continue;
+            } catch (toolErr) {
+              if (toolErr.isAuthorizationDenied || toolErr.statusCode === 403) {
+                const roleUpper = String(user.role || 'employee').toUpperCase();
+                const denyText =
+                  `Your current role (**${roleUpper}**) does not have authorization to perform that operation. ` +
+                  `${toolErr.message || ''}`.trim() +
+                  (user.role === 'employee'
+                    ? ` You can view and update your own assigned tasks in [/tasks](/tasks), check your meetings in [/meetings](/meetings), or acknowledge policies in [/compliance](/compliance).`
+                    : '');
+                if (onChunk && !streamedByLLM) onChunk(denyText);
+                const assistantMsg = {
+                  id: uuidv4(),
+                  role: 'assistant',
+                  content: denyText,
+                  links:
+                    user.role === 'employee'
+                      ? [{ label: 'My Tasks', path: '/tasks' }, { label: 'My Meetings', path: '/meetings' }]
+                      : [{ label: 'Operations Dashboard', path: '/dashboard' }],
+                  intent: 'rbac_boundary',
+                  provider: activeProvider,
+                  model: activeModel,
+                  createdAt: new Date().toISOString()
+                };
+                const updatedConv = await conversationService.appendMessages(
+                  conv.id,
+                  user.id,
+                  [userMsg, assistantMsg],
+                  { memoryContext: { pendingClarification: null } }
+                );
+                return { conversation: updatedConv, message: assistantMsg };
+              }
+
+              if (toolErr.isClarificationNeeded) {
+                const clarifyText = toolErr.message;
+                if (onChunk && !streamedByLLM) onChunk(clarifyText);
+                const nextClarification = toolErr.toolName
+                  ? {
+                      toolName: toolErr.toolName,
+                      missingFields: toolErr.missingFields || [],
+                      draftArgs: toolErr.draftArgs || {},
+                      remainingSteps: Array.isArray(toolErr.remainingSteps) ? toolErr.remainingSteps : [],
+                      originalPrompt: trimmed
+                    }
+                  : null;
+                const assistantMsg = {
+                  id: uuidv4(),
+                  role: 'assistant',
+                  content: clarifyText,
+                  needsClarification: true,
+                  intent: 'clarification_needed',
+                  provider: activeProvider,
+                  model: activeModel,
+                  createdAt: new Date().toISOString()
+                };
+                const updatedConv = await conversationService.appendMessages(
+                  conv.id,
+                  user.id,
+                  [userMsg, assistantMsg],
+                  { memoryContext: { pendingClarification: nextClarification } }
+                );
+                return { conversation: updatedConv, message: assistantMsg };
+              }
+
+              // Recoverable tool argument / execution error on non-RBAC failure: inform the LLM
+              if (iter < maxToolSteps - 1) {
+                llmMessages.push({
+                  role: 'assistant',
+                  content: llmRes.text || null,
+                  tool_calls: normalizedCalls.map(({ id, type, function: fn }) => ({ id, type, function: fn }))
+                });
+                normalizedCalls.forEach((callItem) => {
+                  llmMessages.push({
+                    role: 'tool',
+                    tool_call_id: callItem.id,
+                    content: JSON.stringify({
+                      status: 'error',
+                      toolName: callItem.planned.toolName,
+                      message: sanitizeUntrustedText(toolErr.message || 'Tool execution failed.')
+                    })
+                  });
+                });
+                continue;
+              }
+              throw toolErr;
             }
           }
+
+          if (llmRes.text) {
+            finalText = llmRes.text;
+          }
+          break;
         }
 
-        if (!finalText && llmRes?.text) {
-          finalText = llmRes.text;
-          activeProvider = llmRes.provider;
-          activeModel = llmRes.model;
+        if (!finalText && llmOutputs.length > 0) {
+          finalText = llmOutputs.map((o) => o.message).join('\n\n');
+          if (onChunk && !streamedByLLM) {
+            onChunk(finalText);
+          }
         }
       } catch (err) {
         console.error('[AI Provider Failure]', {
@@ -1174,6 +1640,9 @@ class ChatOrchestrator {
     }
 
     if (!finalText) {
+      if (!resolved) {
+        resolved = await this.resolveGroundedAnswerLocally(trimmed, user, conv, overview, data);
+      }
       finalText = resolved.answer;
       activeProvider = 'local-engine';
       activeModel = 'centralops-grounded-v2';
@@ -1185,16 +1654,25 @@ class ChatOrchestrator {
       }
     }
 
-    const useLocalAttachments = activeProvider === 'local-engine' || resolved.intent !== 'unmatched';
+    const useLocalAttachments = activeProvider === 'local-engine';
+    const combinedLinks = [
+      ...(useLocalAttachments && resolved?.links ? resolved.links : []),
+      ...llmLinks
+    ];
+    const dedupedLinks = Array.from(new Map(combinedLinks.map((l) => [l.path, l])).values());
+    const llmMemoryPatch = extractMemoryPatchFromOutputs(llmOutputs);
     const assistantMsg = {
       id: uuidv4(),
       role: 'assistant',
       content: finalText,
-      citations: useLocalAttachments ? resolved.citations : [],
-      links: useLocalAttachments ? resolved.links : [],
-      chart: activeProvider === 'local-engine' ? resolved.chart : null,
-      suggestedFollowUps: resolved.suggestedFollowUps,
-      intent: resolved.intent,
+      citations: useLocalAttachments && resolved?.citations ? resolved.citations : [],
+      links: dedupedLinks,
+      ...(llmEffects.length > 0 ? { clientEffect: llmEffects[0], clientEffects: llmEffects } : {}),
+      chart: useLocalAttachments ? resolved?.chart || null : null,
+      suggestedFollowUps: resolved?.suggestedFollowUps || ['Show my pending tasks', 'Summarize active priorities'],
+      intent:
+        resolved?.intent ||
+        (llmOutputs.length > 0 ? 'operator_query_executed' : 'ai_assistant_response'),
       provider: activeProvider,
       model: activeModel,
       ...(providerWarning ? { providerWarning } : {}),
@@ -1205,13 +1683,15 @@ class ChatOrchestrator {
       conv.id,
       user.id,
       [userMsg, assistantMsg],
-      { memoryContext: { ...resolved.memoryPatch, pendingClarification: null } }
+      { memoryContext: { ...(resolved?.memoryPatch || {}), ...llmMemoryPatch, pendingClarification: null } }
     );
 
     return { conversation: updatedConv, message: assistantMsg };
   }
 
   async confirmPendingAction({ conversationId, confirmationId, overrides = {}, decision = 'confirm' }, user) {
+    await systemConfigService.assertAIEnabled();
+
     if (!conversationId || !confirmationId) {
       const error = new Error('conversationId and confirmationId are required.');
       error.statusCode = 400;
@@ -1268,10 +1748,18 @@ class ChatOrchestrator {
         .filter((s) => s.recordType === 'employee' && (s.record?.userId || s.recordId))
         .map((s) => String(s.record?.userId || s.recordId));
       const teamIds = stepList.filter((s) => s.recordType === 'team' && s.recordId).map((s) => String(s.recordId));
+      const incidentIds = stepList
+        .filter((s) => (s.recordType === 'incident' || s.recordType === 'alert') && s.recordId)
+        .map((s) => String(s.recordId));
+      const automationRuleIds = stepList
+        .filter((s) => s.recordType === 'automation_rule' && s.recordId)
+        .map((s) => String(s.recordId));
       if (taskIds.length) memoryPatch.lastTaskIds = taskIds;
       if (meetingIds.length) memoryPatch.lastMeetingIds = meetingIds;
       if (empIds.length) memoryPatch.lastEmployeeIds = empIds;
       if (teamIds.length) memoryPatch.lastTeamIds = teamIds;
+      if (incidentIds.length) memoryPatch.lastAlertIds = incidentIds;
+      if (automationRuleIds.length) memoryPatch.lastAutomationRuleIds = automationRuleIds;
 
       const labelByRoute = {
         '/meetings': 'Open Meetings',

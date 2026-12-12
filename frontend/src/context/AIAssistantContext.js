@@ -16,12 +16,54 @@ export const AIAssistantProvider = ({ children }) => {
   const [activeConversation, setActiveConversation] = useState(null);
   const [sending, setSending] = useState(false);
   const [streamingContent, setStreamingContent] = useState('');
+  const [executionPhase, setExecutionPhase] = useState('idle');
+  const [liveProgress, setLiveProgress] = useState(null);
   const [chatError, setChatError] = useState('');
   const [lastFailedRequest, setLastFailedRequest] = useState(null);
   const [actionBusyId, setActionBusyId] = useState(null);
 
+  // Automation Governance State (Admin / Manager only)
+  const canManageAutomations = user?.role === 'admin' || user?.role === 'manager';
+  const [automationRules, setAutomationRules] = useState([]);
+  const [automationRuns, setAutomationRuns] = useState([]);
+  const [killSwitch, setKillSwitch] = useState(null);
+  const [automationLoading, setAutomationLoading] = useState(false);
+  const [automationBusyId, setAutomationBusyId] = useState(null);
+  const [automationError, setAutomationError] = useState('');
+
   const activeUserIdRef = useRef(user?.id || null);
   const sendingRef = useRef(false);
+
+  const refreshAutomations = useCallback(async () => {
+    if (!isAuthenticated || !canManageAutomations) {
+      setAutomationRules([]);
+      setAutomationRuns([]);
+      setKillSwitch(null);
+      return;
+    }
+    setAutomationLoading(true);
+    setAutomationError('');
+    try {
+      const [rulesRes, runsRes, ksRes] = await Promise.all([
+        api.get('/automations').catch(() => null),
+        api.get('/automations/runs').catch(() => null),
+        api.get('/automations/kill-switch').catch(() => null)
+      ]);
+      if (rulesRes?.data?.data?.rules) {
+        setAutomationRules(rulesRes.data.data.rules);
+      }
+      if (runsRes?.data?.data?.runs) {
+        setAutomationRuns(runsRes.data.data.runs);
+      }
+      if (ksRes?.data?.data?.killSwitch) {
+        setKillSwitch(ksRes.data.data.killSwitch);
+      }
+    } catch (err) {
+      setAutomationError(err?.response?.data?.message || 'Unable to load automations.');
+    } finally {
+      setAutomationLoading(false);
+    }
+  }, [isAuthenticated, canManageAutomations]);
 
   const loadConfigAndConversations = useCallback(async (expectedUserId = user?.id) => {
     if (!isAuthenticated || !expectedUserId) return;
@@ -65,10 +107,18 @@ export const AIAssistantProvider = ({ children }) => {
 
     if (isAuthenticated && user?.id) {
       loadConfigAndConversations(user.id);
+      if (user.role === 'admin' || user.role === 'manager') {
+        refreshAutomations();
+      }
     } else {
       setDrawerOpen(false);
+      setAutomationRules([]);
+      setAutomationRuns([]);
+      setKillSwitch(null);
     }
-  }, [isAuthenticated, user?.id, loadConfigAndConversations]);
+    setExecutionPhase('idle');
+    setLiveProgress(null);
+  }, [isAuthenticated, user?.id, user?.role, loadConfigAndConversations, refreshAutomations]);
 
   const refreshConversations = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -80,9 +130,12 @@ export const AIAssistantProvider = ({ children }) => {
     if (!id) return;
     setChatError('');
     setLastFailedRequest(null);
+    setLiveProgress(null);
     try {
       const res = await api.get(`/ai/conversations/${id}`);
-      setActiveConversation(res.data?.data?.conversation || null);
+      const conv = res.data?.data?.conversation || null;
+      setActiveConversation(conv);
+      setExecutionPhase(conv?.pendingAction?.status === 'pending' ? 'awaiting_confirmation' : 'idle');
     } catch (err) {
       setChatError(err?.response?.data?.message || 'Unable to load selected conversation.');
     }
@@ -92,6 +145,8 @@ export const AIAssistantProvider = ({ children }) => {
     setChatError('');
     setLastFailedRequest(null);
     setStreamingContent('');
+    setExecutionPhase('idle');
+    setLiveProgress(null);
     try {
       const res = await api.post('/ai/conversations', { title: 'New Conversation' });
       const conv = res.data?.data?.conversation;
@@ -110,6 +165,8 @@ export const AIAssistantProvider = ({ children }) => {
     if (!activeConversation?.id || sendingRef.current) return;
     setChatError('');
     setLastFailedRequest(null);
+    setExecutionPhase('idle');
+    setLiveProgress(null);
     try {
       const res = await api.post(`/ai/conversations/${activeConversation.id}/clear`);
       setActiveConversation(res.data?.data?.conversation || null);
@@ -165,6 +222,8 @@ export const AIAssistantProvider = ({ children }) => {
     setLastFailedRequest(null);
     sendingRef.current = true;
     setSending(true);
+    setExecutionPhase('processing');
+    setLiveProgress({ phase: 'processing', label: 'Analyzing command & role scope...', steps: [] });
     setStreamingContent('');
 
     // Optimistic user message display
@@ -232,7 +291,10 @@ export const AIAssistantProvider = ({ children }) => {
             } catch {
               continue;
             }
-            if (eventName === 'chunk' && parsed.delta) {
+            if (eventName === 'status' && parsed) {
+              setLiveProgress(parsed);
+              if (parsed.phase) setExecutionPhase(parsed.phase);
+            } else if (eventName === 'chunk' && parsed.delta) {
               setStreamingContent((prev) => prev + parsed.delta);
             } else if (eventName === 'done') {
               finalPayload = parsed;
@@ -247,8 +309,16 @@ export const AIAssistantProvider = ({ children }) => {
         if (finalPayload?.conversation) {
           setActiveConversation(finalPayload.conversation);
           setStreamingContent('');
+          const nextPhase = finalPayload.conversation?.pendingAction?.status === 'pending'
+            ? 'awaiting_confirmation'
+            : 'completed';
+          setExecutionPhase(nextPhase);
+          setLiveProgress(null);
           applyClientEffects(finalPayload);
           await refreshConversations();
+          if (finalPayload.message?.actionResult?.recordType?.startsWith('automation')) {
+            refreshAutomations();
+          }
           return finalPayload;
         }
         throw new Error('Streaming response ended unexpectedly before completion.');
@@ -260,6 +330,8 @@ export const AIAssistantProvider = ({ children }) => {
       if (activeUserIdRef.current !== requestUserId) return null;
       if (data?.conversation) {
         setActiveConversation(data.conversation);
+        setExecutionPhase(data.conversation?.pendingAction?.status === 'pending' ? 'awaiting_confirmation' : 'completed');
+        setLiveProgress(null);
         applyClientEffects(data);
         await refreshConversations();
       }
@@ -277,6 +349,8 @@ export const AIAssistantProvider = ({ children }) => {
           ? 'Request timed out waiting for CentralOps AI. Please retry.'
           : err?.response?.data?.message || err?.message || 'Unable to reach CentralOps AI Assistant.';
       setChatError(msg);
+      setExecutionPhase('failed');
+      setLiveProgress(null);
       setLastFailedRequest({ text: trimmed, conversationId: targetConvId });
       return null;
     } finally {
@@ -285,7 +359,7 @@ export const AIAssistantProvider = ({ children }) => {
       setSending(false);
       setStreamingContent('');
     }
-  }, [activeConversation?.id, applyClientEffects, refreshConversations]);
+  }, [activeConversation?.id, applyClientEffects, refreshConversations, refreshAutomations]);
 
   const retryLastMessage = useCallback(async () => {
     if (!lastFailedRequest?.text || sendingRef.current) return null;
@@ -307,17 +381,87 @@ export const AIAssistantProvider = ({ children }) => {
       const data = res.data?.data;
       if (data?.conversation) {
         setActiveConversation(data.conversation);
+        setExecutionPhase(data.cancelled ? 'idle' : 'completed');
         applyClientEffects(data);
         await refreshConversations();
+        if (data.result?.recordType?.startsWith('automation')) {
+          refreshAutomations();
+        }
       }
       return data;
     } catch (err) {
+      setExecutionPhase('failed');
       setChatError(err?.response?.data?.message || 'Unable to confirm AI action.');
       return null;
     } finally {
       setActionBusyId(null);
     }
-  }, [actionBusyId, applyClientEffects, refreshConversations]);
+  }, [actionBusyId, applyClientEffects, refreshConversations, refreshAutomations]);
+
+  const toggleAutomationRule = useCallback(async (ruleId, enabled) => {
+    if (!canManageAutomations || !ruleId) return null;
+    setAutomationBusyId(ruleId);
+    setAutomationError('');
+    try {
+      const res = await api.put(`/automations/${ruleId}/toggle`, { enabled });
+      await refreshAutomations();
+      return res.data?.data?.rule || null;
+    } catch (err) {
+      setAutomationError(err?.response?.data?.message || 'Failed to update automation rule.');
+      return null;
+    } finally {
+      setAutomationBusyId(null);
+    }
+  }, [canManageAutomations, refreshAutomations]);
+
+  const runAutomationRuleNow = useCallback(async (ruleId) => {
+    if (!canManageAutomations || !ruleId) return null;
+    setAutomationBusyId(ruleId);
+    setAutomationError('');
+    try {
+      const res = await api.post(`/automations/${ruleId}/run`);
+      await refreshAutomations();
+      return res.data?.data?.run || null;
+    } catch (err) {
+      setAutomationError(err?.response?.data?.message || 'Failed to trigger automation run.');
+      return null;
+    } finally {
+      setAutomationBusyId(null);
+    }
+  }, [canManageAutomations, refreshAutomations]);
+
+  const decideAutomationApproval = useCallback(async (runId, decision, notes = '') => {
+    if (!canManageAutomations || !runId) return null;
+    setAutomationBusyId(runId);
+    setAutomationError('');
+    try {
+      const res = await api.post(`/automations/runs/${runId}/${decision === 'approve' ? 'approve' : 'reject'}`, { notes });
+      await refreshAutomations();
+      return res.data?.data?.run || null;
+    } catch (err) {
+      setAutomationError(err?.response?.data?.message || `Failed to ${decision} automation run.`);
+      return null;
+    } finally {
+      setAutomationBusyId(null);
+    }
+  }, [canManageAutomations, refreshAutomations]);
+
+  const updateKillSwitch = useCallback(async (patch) => {
+    if (user?.role !== 'admin') return null;
+    setAutomationBusyId('kill-switch');
+    setAutomationError('');
+    try {
+      const res = await api.put('/automations/kill-switch', patch);
+      if (res.data?.data?.killSwitch) setKillSwitch(res.data.data.killSwitch);
+      await loadConfigAndConversations(user?.id);
+      return res.data?.data?.killSwitch || null;
+    } catch (err) {
+      setAutomationError(err?.response?.data?.message || 'Failed to update system kill switch.');
+      return null;
+    } finally {
+      setAutomationBusyId(null);
+    }
+  }, [user?.role, user?.id, loadConfigAndConversations]);
 
   const openAssistantWithPrompt = useCallback(async (prompt, { openDrawer = true } = {}) => {
     if (openDrawer) setDrawerOpen(true);
@@ -336,10 +480,24 @@ export const AIAssistantProvider = ({ children }) => {
         activeConversation,
         sending,
         streamingContent,
+        executionPhase,
+        liveProgress,
         chatError,
         canRetry: Boolean(lastFailedRequest?.text),
         actionBusyId,
+        canManageAutomations,
+        automationRules,
+        automationRuns,
+        killSwitch,
+        automationLoading,
+        automationBusyId,
+        automationError,
         loadConfigAndConversations,
+        refreshAutomations,
+        toggleAutomationRule,
+        runAutomationRuleNow,
+        decideAutomationApproval,
+        updateKillSwitch,
         selectConversation,
         startNewConversation,
         clearCurrentConversation,

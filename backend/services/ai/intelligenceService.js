@@ -1,6 +1,84 @@
 const scopedContextService = require('./scopedContextService');
 const taskService = require('../taskService');
+const { incidentService } = require('../incidentService');
 const { aiProvider, sanitizeForPrompt } = require('./aiProvider');
+
+function computeMonthWindows(asOfInput = null) {
+  const ref = asOfInput ? new Date(asOfInput) : new Date();
+  const safeRef = Number.isNaN(ref.getTime()) ? new Date() : ref;
+  const year = safeRef.getUTCFullYear();
+  const month = safeRef.getUTCMonth();
+
+  const currStart = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
+  const currEnd = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
+
+  const prevStart = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
+  const prevEnd = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+
+  const fmtLabel = (d) => d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const fmtYMD = (d) => d.toISOString().split('T')[0];
+
+  const daysInMonth = currEnd.getUTCDate();
+  const daysElapsed = safeRef.getUTCDate();
+  const isPartialMonth = daysElapsed < daysInMonth;
+  const effectiveCurrEnd = isPartialMonth ? safeRef : currEnd;
+  const currLabel = fmtLabel(currStart);
+  const prevLabel = fmtLabel(prevStart);
+
+  return {
+    isPartialMonth,
+    comparisonBasis: isPartialMonth ? 'partial_month_to_date_vs_full_month' : 'full_calendar_months',
+    partialMonthNotice: isPartialMonth
+      ? `Partial-month comparison: ${currLabel} includes month-to-date activity through ${fmtYMD(effectiveCurrEnd)} (${daysElapsed} of ${daysInMonth} days) compared against the full month of ${prevLabel} (${prevEnd.getUTCDate()} days).`
+      : `Full-month comparison covering complete calendar months (${currLabel} vs ${prevLabel}).`,
+    currentMonth: {
+      key: `${currStart.getUTCFullYear()}-${String(currStart.getUTCMonth() + 1).padStart(2, '0')}`,
+      label: isPartialMonth ? `${currLabel} (MTD: ${daysElapsed}/${daysInMonth}d)` : currLabel,
+      monthLabel: currLabel,
+      start: fmtYMD(currStart),
+      end: fmtYMD(effectiveCurrEnd),
+      calendarMonthEnd: fmtYMD(currEnd),
+      isPartial: isPartialMonth,
+      daysElapsed,
+      daysInMonth,
+      startMs: currStart.getTime(),
+      endMs: effectiveCurrEnd.getTime()
+    },
+    previousMonth: {
+      key: `${prevStart.getUTCFullYear()}-${String(prevStart.getUTCMonth() + 1).padStart(2, '0')}`,
+      label: prevLabel,
+      monthLabel: prevLabel,
+      start: fmtYMD(prevStart),
+      end: fmtYMD(prevEnd),
+      isPartial: false,
+      daysInMonth: prevEnd.getUTCDate(),
+      startMs: prevStart.getTime(),
+      endMs: prevEnd.getTime()
+    }
+  };
+}
+
+function inMonthWindow(isoOrDate, win) {
+  if (!isoOrDate) return false;
+  const ms = new Date(isoOrDate).getTime();
+  if (Number.isNaN(ms)) return false;
+  return ms >= win.startMs && ms <= win.endMs;
+}
+
+function buildDeltaMetric(label, current, previous, unit = '') {
+  const delta = Number((current - previous).toFixed(1));
+  const percentChange =
+    previous > 0 ? Number((((current - previous) / previous) * 100).toFixed(1)) : null;
+  return {
+    label,
+    current,
+    previous,
+    delta,
+    percentChange,
+    unit,
+    trend: delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat'
+  };
+}
 
 const MODULE_CATALOG = [
   { label: 'Operations Dashboard', path: '/dashboard', keywords: 'dashboard overview home kpi', roles: ['admin', 'manager', 'employee'] },
@@ -516,23 +594,29 @@ class IntelligenceService {
     }
     const completionTrends = Array.from(monthBuckets.values()).sort((a, b) => a.key.localeCompare(b.key));
 
-    // Compliance real rate
-    const headcount = Math.max(1, scopedEmployees.length);
+    // Compliance real rate (strictly scoped to authorized employees; safe zero-denominator handling)
     const complianceRate =
       user.role === 'employee'
         ? (() => {
             const req = data.compliance.filter((p) => p.requiresAcknowledgment);
             if (!req.length) return 100;
-            const ack = req.filter((p) => (p.acknowledgedBy || []).includes(user.id)).length;
+            const ack = req.filter((p) => (p.acknowledgedBy || []).map(String).includes(String(user.id))).length;
             return Math.round((ack / req.length) * 100);
           })()
-        : data.compliance.length > 0
-          ? Math.round(
-              (data.compliance.reduce((s, p) => s + Math.min(headcount, (p.acknowledgedBy || []).length), 0) /
-                (data.compliance.length * headcount)) *
-                100
-            )
-          : 100;
+        : data.compliance.length === 0
+          ? 100
+          : scopedEmployees.length === 0
+            ? 0
+            : Math.round(
+                (data.compliance.reduce((s, p) => {
+                  const acked = (p.acknowledgedBy || []).filter((id) =>
+                    user.role === 'admin' ? true : empUserIds.has(String(id))
+                  );
+                  return s + Math.min(scopedEmployees.length, acked.length);
+                }, 0) /
+                  (data.compliance.length * scopedEmployees.length)) *
+                  100
+              );
 
     // Bottlenecks
     const bottlenecks = [];
@@ -563,6 +647,245 @@ class IntelligenceService {
       });
     }
 
+    const blockers = bottlenecks;
+    // Team-wise productivity & overdue percentage analysis
+    const scopedTeams = (data.teams || []).filter(
+      (team) => !filters.department || String(team.department || '').toLowerCase() === String(filters.department).toLowerCase()
+    );
+    const incidentsInScope = await incidentService.listIncidents(
+      { department: filters.department || null, includeAllAlerts: false },
+      user,
+      data
+    );
+    const activeIncidents = incidentsInScope.filter((i) => !['resolved', 'closed'].includes(i.lifecycleStatus));
+    const slaBreachedIncidents = activeIncidents.filter((i) => i.sla.overallSlaStatus === 'breached');
+    const slaApproachingIncidents = activeIncidents.filter((i) => i.sla.overallSlaStatus === 'approaching_breach');
+    const recurrenceSummary = await incidentService.analyzeRecurrence(user, { department: filters.department || null }, data);
+
+    const teamProductivity =
+      user.role === 'employee'
+        ? []
+        : scopedTeams.map((team) => {
+      const memberIds = new Set([
+        ...(team.managerId ? [String(team.managerId)] : []),
+        ...(team.members || []).map((m) => String(m.userId))
+      ]);
+      const tTasks = scopedTasks.filter((t) => memberIds.has(String(t.assignedTo)));
+      const tCompleted = tTasks.filter((t) => t.status === 'completed').length;
+      const tActive = tTasks.filter((t) => t.status !== 'completed' && t.status !== 'cancelled');
+      const tOverdue = tActive.filter(
+        (t) => t.status === 'overdue' || (t.deadline && new Date(t.deadline).getTime() < now)
+      ).length;
+      const tEstimatedHours = tActive.reduce((s, t) => s + (Number(t.estimatedHours) || 0), 0);
+      const tIncidents = incidentsInScope.filter(
+        (inc) =>
+          (inc.assignedTo && memberIds.has(String(inc.assignedTo))) ||
+          (team.department && String(inc.department || '').toLowerCase() === String(team.department).toLowerCase())
+      ).length;
+
+      return {
+        teamId: String(team.id),
+        name: team.name,
+        department: team.department || 'General',
+        managerName: data.employeeNameByUserId.get(String(team.managerId)) || null,
+        memberCount: (team.members || []).length,
+        totalTasks: tTasks.length,
+        completedTasks: tCompleted,
+        activeTasks: tActive.length,
+        overdueTasks: tOverdue,
+        completionRate: tTasks.length > 0 ? Math.round((tCompleted / tTasks.length) * 100) : 0,
+        overdueRate: tTasks.length > 0 ? Math.round((tOverdue / tTasks.length) * 100) : 0,
+        activeOverdueRate: tActive.length > 0 ? Math.round((tOverdue / tActive.length) * 100) : 0,
+        estimatedHours: tEstimatedHours,
+        associatedIncidents: tIncidents
+      };
+    });
+
+    const teamsWithTasks = teamProductivity.filter((t) => t.totalTasks > 0);
+    const topPerformingTeam =
+      teamsWithTasks.length > 0
+        ? [...teamsWithTasks].sort((a, b) => b.completionRate - a.completionRate || a.overdueRate - b.overdueRate)[0]
+        : null;
+    const highestOverdueTeam =
+      teamsWithTasks.length > 0
+        ? [...teamsWithTasks].sort((a, b) => b.overdueRate - a.overdueRate || b.overdueTasks - a.overdueTasks)[0]
+        : null;
+
+    // Month-over-Month comparison using explicit UTC calendar months
+    const windows = computeMonthWindows(filters.asOfDate);
+    const computeWindowMetrics = (win) => {
+      const createdTasks = scopedTasks.filter((t) => inMonthWindow(t.createdAt, win));
+      const completedInWin = scopedTasks.filter(
+        (t) => t.status === 'completed' && inMonthWindow(t.updatedAt || t.deadline || t.createdAt, win)
+      );
+      const dueInWin = scopedTasks.filter((t) => inMonthWindow(t.deadline, win));
+      const overdueInWin = dueInWin.filter(
+        (t) =>
+          t.status !== 'completed' &&
+          t.status !== 'cancelled' &&
+          (t.status === 'overdue' || new Date(t.deadline).getTime() < now)
+      );
+      const winIncidents = incidentsInScope.filter((i) => inMonthWindow(i.createdAt, win));
+      const winHighCriticalInc = winIncidents.filter((i) => ['high', 'critical'].includes(String(i.severity).toLowerCase()));
+      const winResolvedInc = incidentsInScope.filter(
+        (i) => ['resolved', 'closed'].includes(i.lifecycleStatus) && inMonthWindow(i.resolvedAt || i.updatedAt, win)
+      );
+      const winMeetings = data.meetings.filter((m) => m.status !== 'cancelled' && inMonthWindow(m.date, win));
+      const denominator = Math.max(createdTasks.length, completedInWin.length);
+      return {
+        tasksCreated: createdTasks.length,
+        tasksCompleted: completedInWin.length,
+        taskCompletionRate: denominator > 0 ? Math.round((completedInWin.length / denominator) * 100) : 0,
+        tasksDue: dueInWin.length,
+        overdueTasks: overdueInWin.length,
+        incidentsLogged: winIncidents.length,
+        highCriticalIncidents: winHighCriticalInc.length,
+        incidentsResolved: winResolvedInc.length,
+        meetingsCount: winMeetings.length
+      };
+    };
+
+    const currStats = computeWindowMetrics(windows.currentMonth);
+    const prevStats = computeWindowMetrics(windows.previousMonth);
+    const monthOverMonth = {
+      isPartialMonth: windows.isPartialMonth,
+      comparisonBasis: windows.comparisonBasis,
+      partialMonthNotice: windows.partialMonthNotice,
+      dateRanges: {
+        currentMonth: {
+          label: windows.currentMonth.label,
+          start: windows.currentMonth.start,
+          end: windows.currentMonth.end,
+          isPartial: windows.currentMonth.isPartial,
+          daysElapsed: windows.currentMonth.daysElapsed,
+          daysInMonth: windows.currentMonth.daysInMonth
+        },
+        previousMonth: {
+          label: windows.previousMonth.label,
+          start: windows.previousMonth.start,
+          end: windows.previousMonth.end,
+          isPartial: windows.previousMonth.isPartial,
+          daysInMonth: windows.previousMonth.daysInMonth
+        }
+      },
+      methodology:
+        `${windows.partialMonthNotice} Tasks created and incidents logged are bucketed by createdAt; task completions by updatedAt; due/overdue tasks by deadline; meetings by meeting date (all UTC).`,
+      metrics: {
+        tasksCreated: buildDeltaMetric('Tasks Created', currStats.tasksCreated, prevStats.tasksCreated),
+        tasksCompleted: buildDeltaMetric('Tasks Completed', currStats.tasksCompleted, prevStats.tasksCompleted),
+        taskCompletionRate: buildDeltaMetric('Completion Velocity (%)', currStats.taskCompletionRate, prevStats.taskCompletionRate, '%'),
+        overdueTasks: buildDeltaMetric('Overdue Deadlines', currStats.overdueTasks, prevStats.overdueTasks),
+        incidentsLogged: buildDeltaMetric('Incidents Logged', currStats.incidentsLogged, prevStats.incidentsLogged),
+        highCriticalIncidents: buildDeltaMetric('High/Critical Incidents', currStats.highCriticalIncidents, prevStats.highCriticalIncidents),
+        incidentsResolved: buildDeltaMetric('Incidents Resolved', currStats.incidentsResolved, prevStats.incidentsResolved),
+        meetingsCount: buildDeltaMetric('Active Meetings Scheduled', currStats.meetingsCount, prevStats.meetingsCount)
+      }
+    };
+
+    // Overdue task monthly trends
+    const overdueMonthMap = new Map();
+    for (const t of scopedTasks) {
+      if (!t.deadline) continue;
+      const dt = new Date(t.deadline);
+      if (Number.isNaN(dt.getTime())) continue;
+      const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+      if (!overdueMonthMap.has(key)) overdueMonthMap.set(key, { period: key, dueCount: 0, overdueCount: 0 });
+      const b = overdueMonthMap.get(key);
+      b.dueCount += 1;
+      if (t.status !== 'completed' && t.status !== 'cancelled' && (t.status === 'overdue' || dt.getTime() < now)) {
+        b.overdueCount += 1;
+      }
+    }
+    const overdueTrends = Array.from(overdueMonthMap.values())
+      .sort((a, b) => a.period.localeCompare(b.period))
+      .map((b) => ({ ...b, overdueRate: b.dueCount > 0 ? Math.round((b.overdueCount / b.dueCount) * 100) : 0 }));
+
+    // Incident analytics summary
+    const incidentAnalytics = {
+      totalIncidents: incidentsInScope.length,
+      activeCount: activeIncidents.length,
+      slaBreachedCount: slaBreachedIncidents.length,
+      slaApproachingCount: slaApproachingIncidents.length,
+      bySeverity: {
+        critical: activeIncidents.filter((i) => i.severity === 'critical').length,
+        high: activeIncidents.filter((i) => i.severity === 'high').length,
+        medium: activeIncidents.filter((i) => i.severity === 'medium').length,
+        low: activeIncidents.filter((i) => i.severity === 'low').length
+      },
+      byLifecycleStatus: activeIncidents.reduce((acc, i) => {
+        acc[i.lifecycleStatus] = (acc[i.lifecycleStatus] || 0) + 1;
+        return acc;
+      }, {}),
+      breachedOrAtRisk: [...slaBreachedIncidents, ...slaApproachingIncidents].slice(0, 8).map((i) => ({
+        id: i.id,
+        title: i.title,
+        severity: i.severity,
+        lifecycleStatus: i.lifecycleStatus,
+        department: i.department,
+        slaStatus: i.sla.overallSlaStatus,
+        remainingHuman: i.sla.resolutionRemainingHuman,
+        responsibleManagerName: i.responsibleManagerName
+      })),
+      recurrenceSummary: recurrenceSummary
+    };
+
+    // Meeting & attendance insights (explicitly noting missing attendance check-in records)
+    const activeMeetingsList = data.meetings.filter((m) => m.status !== 'cancelled');
+    const meetingInsights = {
+      totalMeetings: data.meetings.length,
+      scheduledCount: data.meetings.filter((m) => m.status === 'scheduled').length,
+      completedCount: data.meetings.filter((m) => m.status === 'completed').length,
+      cancelledCount: data.meetings.filter((m) => m.status === 'cancelled').length,
+      googleMeetLinkedCount: activeMeetingsList.filter((m) => Boolean(m.meetingLink)).length,
+      attendanceDataAvailable: false,
+      attendanceNote:
+        'Individual participant check-in attendance logs are not recorded in CentralOps meeting records; insights reflect scheduled/completed meeting counts and invitees only.'
+    };
+
+    // Operational risks ranked by impact
+    const operationalRisks = [];
+    if (slaBreachedIncidents.length > 0 || slaApproachingIncidents.length > 0) {
+      operationalRisks.push({
+        category: 'incident_sla',
+        severity: slaBreachedIncidents.some((i) => i.severity === 'critical' || i.severity === 'high') ? 'critical' : 'high',
+        title: `${slaBreachedIncidents.length} SLA-breached and ${slaApproachingIncidents.length} approaching-SLA incident(s)`,
+        detail: [...slaBreachedIncidents, ...slaApproachingIncidents].slice(0, 3).map((i) => `#${i.id} ${i.title} (${i.sla.resolutionRemainingHuman})`).join('; ')
+      });
+    }
+    if (highestOverdueTeam && highestOverdueTeam.overdueRate >= 25) {
+      operationalRisks.push({
+        category: 'team_overdue',
+        severity: highestOverdueTeam.overdueRate >= 50 ? 'high' : 'medium',
+        title: `${highestOverdueTeam.name} has ${highestOverdueTeam.overdueRate}% overdue task rate`,
+        detail: `${highestOverdueTeam.overdueTasks} of ${highestOverdueTeam.totalTasks} tasks overdue (${highestOverdueTeam.department}).`
+      });
+    }
+    if (overloadedStaff.length > 0) {
+      operationalRisks.push({
+        category: 'workload_imbalance',
+        severity: 'high',
+        title: `${overloadedStaff.length} employee(s) carrying high active workload`,
+        detail: overloadedStaff.map((s) => `${s.name} (${s.activeTasks} active tasks, ${s.estimatedHours}h)`).join(', ')
+      });
+    }
+    if (recurrenceSummary.recurringAreas.length > 0) {
+      const topArea = recurrenceSummary.recurringAreas[0];
+      operationalRisks.push({
+        category: 'incident_recurrence',
+        severity: 'medium',
+        title: `Recurring incidents concentrated in ${topArea.area}`,
+        detail: `${topArea.count} incident(s) recorded in ${topArea.area} (${topArea.reopenedTotal} reopened).`
+      });
+    }
+    if (complianceRate < 80 && data.compliance.length > 0) {
+      operationalRisks.push({
+        category: 'compliance_gap',
+        severity: 'medium',
+        title: `Organization compliance acknowledgment at ${complianceRate}%`,
+        detail: `${data.compliance.length} active policies tracked; pending staff acknowledgments detected.`
+      });
+    }
+
     // AI Interpretations clearly distinguished from calculatedMetrics
     const findings = [];
     if (totalTasks === 0) {
@@ -570,15 +893,25 @@ class IntelligenceService {
     } else {
       findings.push(`Task completion stands at ${completionRate}% (${completedTasks.length} of ${totalTasks} tasks completed, ${overdueTasks.length} active overdue).`);
     }
-    if (departmentPerformance.length > 0) {
-      const topDept = [...departmentPerformance].sort((a, b) => b.completionRate - a.completionRate)[0];
-      findings.push(`${topDept.department} leads observed task completion at ${topDept.completionRate}% across ${topDept.headcount} employee(s).`);
+    if (topPerformingTeam) {
+      findings.push(`Top-performing team: ${topPerformingTeam.name} (${topPerformingTeam.completionRate}% completion, ${topPerformingTeam.overdueRate}% overdue).`);
+    }
+    const deptsWithTasks = departmentPerformance.filter((d) => d.totalTasks > 0);
+    if (deptsWithTasks.length > 0) {
+      const topDept = [...deptsWithTasks].sort((a, b) => b.completionRate - a.completionRate || b.completedTasks - a.completedTasks)[0];
+      findings.push(`${topDept.department} leads department task completion at ${topDept.completionRate}% across ${topDept.headcount} employee(s).`);
+    }
+    if (activeIncidents.length > 0) {
+      findings.push(`${activeIncidents.length} active incident(s) tracked (${slaBreachedIncidents.length} SLA breached, ${slaApproachingIncidents.length} approaching SLA).`);
     }
     if (complianceRate < 100 && data.compliance.length > 0) {
       findings.push(`Policy compliance stands at ${complianceRate}%; targeted reminders are recommended.`);
     }
 
     const recommendations = [];
+    if (slaBreachedIncidents.length > 0 || slaApproachingIncidents.length > 0) {
+      recommendations.push(`Escalate or triage SLA-sensitive incident(s) (#${[...slaBreachedIncidents, ...slaApproachingIncidents][0].id}) with their responsible manager.`);
+    }
     if (overdueTasks.length > 0) {
       recommendations.push(`Triage the ${overdueTasks.length} overdue task(s) first in AI Priority Queue (/priority-queue).`);
     }
@@ -589,7 +922,7 @@ class IntelligenceService {
       recommendations.push('Dataset is currently small; continue logging tasks, estimated hours, and meeting notes to strengthen trend precision.');
     }
     if (recommendations.length === 0) {
-      recommendations.push('Delivery and workload indicators are currently balanced across your scope.');
+      recommendations.push('Delivery, incident SLA, and workload indicators are currently balanced across your scope.');
     }
 
     return {
@@ -607,7 +940,7 @@ class IntelligenceService {
         completionRate,
         complianceRate,
         activeAlerts: data.alerts.filter((a) => a.status === 'active').length,
-        scheduledMeetings: data.meetings.filter((m) => m.status !== 'cancelled').length,
+        scheduledMeetings: activeMeetingsList.length,
         statusDistribution: [
           { name: 'Completed', value: completedTasks.length },
           { name: 'In Progress', value: inProgressTasks.length },
@@ -615,16 +948,25 @@ class IntelligenceService {
           { name: 'Cancelled', value: cancelledTasks.length }
         ],
         departmentPerformance,
+        teamProductivity,
+        topPerformingTeam,
+        highestOverdueTeam,
         employeeProductivity,
         projectProgress,
         completionTrends,
-        bottlenecks
+        overdueTrends,
+        monthOverMonth,
+        incidentAnalytics,
+        meetingInsights,
+        operationalRisks,
+        bottlenecks: blockers
       },
       aiInterpretations: {
         executiveSummary: findings.join(' '),
         keyFindings: findings,
         recommendations,
-        methodologyNote: 'All numbers in calculatedMetrics are computed directly from CentralOps database records. Findings and recommendations represent AI-assisted operational interpretation.'
+        methodologyNote:
+          'All numbers inside calculatedMetrics are computed directly from CentralOps database records across exact date windows. Findings and recommendations represent AI-assisted operational interpretation.'
       }
     };
   }
@@ -665,7 +1007,49 @@ class IntelligenceService {
     const q = String(question || '').toLowerCase();
     const m = bi.calculatedMetrics;
     let answer = '';
-    if (/\b(department|team|division)\b/.test(q)) {
+    if (/\b(month|mom|last month|previous month|compare|comparison|trend)\b/.test(q)) {
+      const dr = m.monthOverMonth.dateRanges;
+      const rows = Object.values(m.monthOverMonth.metrics)
+        .map(
+          (mt) =>
+            `| ${mt.label} | ${mt.current}${mt.unit} | ${mt.previous}${mt.unit} | ${mt.delta >= 0 ? `+${mt.delta}` : mt.delta}${mt.unit} | ${mt.percentChange !== null ? `${mt.percentChange}%` : 'N/A'} |`
+        )
+        .join('\n');
+      answer =
+        `### Month-over-Month Performance (${dr.currentMonth.label} vs ${dr.previousMonth.label})\n` +
+        (m.monthOverMonth.isPartialMonth
+          ? `- **Comparison Notice**: **Partial-month comparison** (${m.monthOverMonth.partialMonthNotice})\n`
+          : '') +
+        `- **Current Window**: ${dr.currentMonth.start} to ${dr.currentMonth.end}\n` +
+        `- **Previous Window**: ${dr.previousMonth.start} to ${dr.previousMonth.end}\n` +
+        `- **Methodology**: ${m.monthOverMonth.methodology}\n\n` +
+        `| Metric | ${dr.currentMonth.label} | ${dr.previousMonth.label} | Delta | % Change |\n|---|---|---|---|---|\n${rows}\n\n` +
+        `**AI Interpretation:** ${bi.aiInterpretations.executiveSummary}`;
+    } else if (/\b(incident|incidents|sla|escalation|recurrence|recurring)\b/.test(q)) {
+      const ia = m.incidentAnalytics;
+      const momInc = m.monthOverMonth.metrics.incidentsLogged;
+      const atRiskLines = ia.breachedOrAtRisk
+        .map((i) => `- **#${i.id} ${i.title}** (${i.severity.toUpperCase()} · ${i.lifecycleStatus} · SLA: \`${i.slaStatus}\` · ${i.remainingHuman})`)
+        .join('\n');
+      answer =
+        `### Measured Incident & SLA Intelligence (${bi.scope} scope)\n` +
+        `- **Active Incidents**: ${ia.activeCount} (${ia.slaBreachedCount} SLA breached, ${ia.slaApproachingCount} approaching breach)\n` +
+        `- **Severity Split (Active)**: Critical: ${ia.bySeverity.critical}, High: ${ia.bySeverity.high}, Medium: ${ia.bySeverity.medium}, Low: ${ia.bySeverity.low}\n` +
+        `- **Month-over-Month Trend**: ${momInc.current} logged this month vs ${momInc.previous} last month (${momInc.delta >= 0 ? `+${momInc.delta}` : momInc.delta})\n` +
+        (atRiskLines ? `\n**SLA Breached / Approaching Incidents:**\n${atRiskLines}\n` : '') +
+        `\n**AI Interpretation:** ${bi.aiInterpretations.recommendations[0] || bi.aiInterpretations.executiveSummary}`;
+    } else if (/\b(team)\b/.test(q) && m.teamProductivity?.length > 0) {
+      answer =
+        `### Calculated Team Productivity (${bi.scope} scope)\n` +
+        m.teamProductivity
+          .map(
+            (t) =>
+              `- **${t.name}** (${t.department}): ${t.completedTasks}/${t.totalTasks} completed (${t.completionRate}%), ${t.overdueTasks} overdue (${t.overdueRate}% overdue rate), ${t.estimatedHours}h active workload.`
+          )
+          .join('\n') +
+        (m.topPerformingTeam ? `\n\n- **Top Performing Team**: ${m.topPerformingTeam.name} (${m.topPerformingTeam.completionRate}% completion)` : '') +
+        (m.highestOverdueTeam ? `\n- **Highest Overdue % Team**: ${m.highestOverdueTeam.name} (${m.highestOverdueTeam.overdueRate}%)` : '');
+    } else if (/\b(department|division)\b/.test(q)) {
       answer = m.departmentPerformance.length
         ? `**Calculated Department Metrics (${bi.scope} scope):**\n` +
           m.departmentPerformance
@@ -680,19 +1064,21 @@ class IntelligenceService {
             .map((e) => `- **${e.name}** (${e.department}): ${e.completedTasks} completed, ${e.activeTasks} active (${e.estimatedHours}h est.), ${e.overdueTasks} overdue.`)
             .join('\n')
         : 'No employee productivity records found in your scope.';
-    } else if (/\b(project|bottleneck|risk|overdue|delay)\b/.test(q)) {
+    } else if (/\b(project|bottleneck|risk|overdue|delay|attention)\b/.test(q)) {
       answer =
-        `**Calculated Project & Bottleneck Metrics (${bi.scope} scope):**\n` +
+        `**Calculated Risks & Bottlenecks (${bi.scope} scope):**\n` +
+        (m.operationalRisks.length
+          ? m.operationalRisks.map((r) => `- [${r.severity.toUpperCase()}] **${r.title}**: ${r.detail}`).join('\n')
+          : '- No critical operational risks detected in current records.') +
+        `\n\n**Project Health:**\n` +
         m.projectProgress
           .map((p) => `- **${p.projectName}**: ${p.completed}/${p.total} completed (${p.avgProgress}% avg progress, ${p.overdue} overdue, status: ${p.health}).`)
-          .join('\n') +
-        (m.bottlenecks.length
-          ? `\n\n**Detected Bottlenecks:**\n${m.bottlenecks.map((b) => `- ${b.title}: ${b.detail}`).join('\n')}`
-          : '\n\nNo active bottlenecks detected in current records.');
+          .join('\n');
     } else {
       answer =
         `**Calculated Metrics Summary (${bi.scope} scope):**\n` +
         `- Tasks: ${m.completedTasks}/${m.totalTasks} completed (${m.completionRate}%), ${m.activeTasks} active, ${m.overdueTasks} overdue\n` +
+        `- Active Incidents: ${m.incidentAnalytics.activeCount} (${m.incidentAnalytics.slaBreachedCount} breached, ${m.incidentAnalytics.slaApproachingCount} approaching SLA)\n` +
         `- Headcount: ${m.headcount} employee(s) | Compliance: ${m.complianceRate}% | Active Alerts: ${m.activeAlerts}\n\n` +
         `**AI Interpretation:** ${bi.aiInterpretations.executiveSummary}`;
     }

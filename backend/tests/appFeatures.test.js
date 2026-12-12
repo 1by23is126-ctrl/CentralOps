@@ -196,7 +196,7 @@ test('All application workflows, dashboards, RBAC, and CRUD endpoints work on se
     body: {
       title: 'Verify automated backup restore',
       description: 'Test staging RDS snapshot recovery',
-      assignedTo: '6',
+      assignedTo: '3',
       priority: 'high',
       deadline: new Date(Date.now() + 4 * 86400000).toISOString(),
       estimatedHours: 4

@@ -105,15 +105,33 @@ class ScopedContextService {
           String(m.organizer) === String(user.id) ||
           (m.participants || []).some((p) => scopedUserIds.has(String(p)))
       );
-      const scopedAlerts = alerts.filter(
-        (a) => !a.userId || scopedUserIds.has(String(a.userId))
-      );
       const scopedDepartments = departments.filter(
         (d) =>
           String(d.departmentHeadId) === String(user.id) ||
           headedDeptNames.has(d.name) ||
           (selfEmp?.department && d.name === selfEmp.department)
       );
+      const allowedDeptNames = new Set(scopedDepartments.map((d) => String(d.name).toLowerCase()));
+      if (selfEmp?.department) allowedDeptNames.add(String(selfEmp.department).toLowerCase());
+      const scopedAlerts = alerts.filter((a) => {
+        const isRestricted =
+          a.restricted === true || a.visibility === 'restricted' || a.metadata?.restricted === true;
+        const ownerMatch =
+          (a.assignedTo && scopedUserIds.has(String(a.assignedTo))) ||
+          (a.responsibleManagerId && scopedUserIds.has(String(a.responsibleManagerId))) ||
+          (a.escalationOwnerId && scopedUserIds.has(String(a.escalationOwnerId))) ||
+          (a.userId && scopedUserIds.has(String(a.userId))) ||
+          String(a.createdBy || '') === String(user.id);
+        if (a.userId && !scopedUserIds.has(String(a.userId)) && !ownerMatch) return false;
+        if (a.assignedTo && !scopedUserIds.has(String(a.assignedTo)) && !ownerMatch) return false;
+        if (a.department && a.department !== 'all') {
+          return ownerMatch || allowedDeptNames.has(String(a.department).toLowerCase());
+        }
+        if (isRestricted || a.type === 'INCIDENT_REPORT') {
+          return ownerMatch;
+        }
+        return true;
+      });
       const scopedTaskProjects = new Set(scopedTasks.map((t) => t.projectName).filter(Boolean));
       const scopedProjects = projects.filter(
         (p) =>
@@ -153,8 +171,35 @@ class ScopedContextService {
     const myMeetings = meetings.filter(
       (m) => String(m.organizer) === String(user.id) || (m.participants || []).map(String).includes(String(user.id))
     );
-    const myAlerts = alerts.filter((a) => !a.userId || String(a.userId) === String(user.id));
     const selfEmployee = safeEmployedStaff.filter((e) => String(e.userId) === String(user.id));
+    const selfDept = selfEmployee?.[0]?.department ? String(selfEmployee[0].department).toLowerCase() : null;
+    const myAlerts = alerts.filter((a) => {
+      const uid = String(user.id);
+      const isRestricted =
+        a.restricted === true || a.visibility === 'restricted' || a.metadata?.restricted === true;
+      const isDirectlyMine =
+        String(a.assignedTo || '') === uid ||
+        String(a.userId || '') === uid ||
+        String(a.createdBy || '') === uid;
+      if (isDirectlyMine) return true;
+      if (isRestricted) return false;
+      if (a.userId && String(a.userId) !== uid) return false;
+      if (a.assignedTo && String(a.assignedTo) !== uid) return false;
+      if (a.department && a.department !== 'all') {
+        return Boolean(selfDept && String(a.department).toLowerCase() === selfDept);
+      }
+      if (a.type === 'INCIDENT_REPORT') {
+        return Boolean(
+          !a.assignedTo &&
+            !a.userId &&
+            selfDept &&
+            a.department &&
+            a.department !== 'all' &&
+            String(a.department).toLowerCase() === selfDept
+        );
+      }
+      return true;
+    });
     const myTaskProjects = new Set(myTasks.map((t) => t.projectName).filter(Boolean));
     const myProjects = projects
       .filter(

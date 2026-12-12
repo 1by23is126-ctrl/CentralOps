@@ -11,9 +11,197 @@ import {
   CheckIcon,
   ChevronDownIcon,
   SparklesIcon,
-  ArrowPathIcon
+  ArrowPathIcon,
+  ShieldCheckIcon
 } from '@heroicons/react/24/outline';
 import { messageVariants } from '../lib/motion';
+
+const extractTelemetryItems = (actionResult) => {
+  const rec = actionResult?.record || actionResult?.data || actionResult;
+  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return [];
+  const items = [];
+  if (rec.monthOverMonth?.deltas || rec.deltas) {
+    const mom = rec.monthOverMonth || rec;
+    if (mom.currentPeriod?.completedTasks !== undefined) {
+      items.push({ label: 'Completed (Curr)', value: mom.currentPeriod.completedTasks, tone: 'gold' });
+    }
+    if (mom.deltas?.completionRateDeltaPct !== undefined) {
+      const sign = mom.deltas.completionRateDeltaPct >= 0 ? '+' : '';
+      items.push({ label: 'Completion Δ', value: `${sign}${mom.deltas.completionRateDeltaPct}%`, tone: mom.deltas.completionRateDeltaPct >= 0 ? 'emerald' : 'amber' });
+    }
+    if (mom.currentPeriod?.incidentsCreated !== undefined) {
+      items.push({ label: 'Incidents (Curr)', value: mom.currentPeriod.incidentsCreated, tone: 'neutral' });
+    }
+    if (mom.deltas?.incidentDelta !== undefined) {
+      const sign = mom.deltas.incidentDelta > 0 ? '+' : '';
+      items.push({ label: 'Incident Δ', value: `${sign}${mom.deltas.incidentDelta}`, tone: mom.deltas.incidentDelta > 0 ? 'rose' : 'emerald' });
+    }
+  }
+  if (rec.slaSummary || typeof rec.breachedCount === 'number' || typeof rec.approachingBreachCount === 'number') {
+    const sla = rec.slaSummary || rec;
+    if (typeof sla.breachedCount === 'number') {
+      items.push({ label: 'SLA Breached', value: sla.breachedCount, tone: sla.breachedCount > 0 ? 'rose' : 'emerald' });
+    }
+    if (typeof sla.approachingBreachCount === 'number') {
+      items.push({ label: 'Approaching SLA', value: sla.approachingBreachCount, tone: sla.approachingBreachCount > 0 ? 'amber' : 'neutral' });
+    }
+    if (typeof sla.openCount === 'number') {
+      items.push({ label: 'Active Incidents', value: sla.openCount, tone: 'gold' });
+    }
+  }
+  if (rec.totals && typeof rec.totals === 'object') {
+    if (typeof rec.totals.totalTasks === 'number') {
+      items.push({ label: 'Total Tasks', value: rec.totals.totalTasks, tone: 'neutral' });
+    }
+    if (typeof rec.totals.overdueTasks === 'number') {
+      items.push({ label: 'Overdue Tasks', value: rec.totals.overdueTasks, tone: rec.totals.overdueTasks > 0 ? 'amber' : 'emerald' });
+    }
+    if (typeof rec.totals.completionRatePct === 'number') {
+      items.push({ label: 'Completion Rate', value: `${rec.totals.completionRatePct}%`, tone: 'gold' });
+    }
+  }
+  if (Array.isArray(rec.risks) && items.length < 4) {
+    const highRisks = rec.risks.filter((r) => ['critical', 'high'].includes(String(r.severity || '').toLowerCase())).length;
+    items.push({ label: 'Operational Risks', value: rec.risks.length, tone: highRisks > 0 ? 'amber' : 'neutral' });
+  }
+  return items.slice(0, 4);
+};
+
+const TelemetryStrip = ({ actionResult }) => {
+  const items = extractTelemetryItems(actionResult);
+  if (items.length === 0) return null;
+  const toneClass = {
+    gold: 'text-[#e8cf88]',
+    emerald: 'text-emerald-300',
+    amber: 'text-amber-300',
+    rose: 'text-rose-300',
+    neutral: 'text-primary'
+  };
+  return (
+    <div
+      data-testid="ai-telemetry-strip"
+      className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl overflow-hidden border app-border bg-white/5"
+    >
+      {items.map((item) => (
+        <div key={item.label} className="surface-bg px-3 py-2.5">
+          <p className="text-[10px] uppercase tracking-[0.14em] text-muted">{item.label}</p>
+          <p className={`kpi-number text-lg font-semibold mt-0.5 tabular-nums ${toneClass[item.tone] || 'text-primary'}`}>
+            {item.value}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const ApprovalCard = ({ pending, conversationId, actionBusyId, onConfirmAction, compact = false }) => {
+  if (!pending) return null;
+  const affectedCount = pending.affectedCount ?? pending.payload?.affectedCount;
+  const targetLabel =
+    pending.affectedSummary ||
+    pending.payload?.assigneeName ||
+    pending.payload?.employeeName ||
+    pending.payload?.department ||
+    (Array.isArray(pending.payload?.participants) && pending.payload.participants.length > 0
+      ? `${pending.payload.participants.length} participant(s)`
+      : null);
+  const permissionNote =
+    pending.requiredPermission ||
+    pending.permissionScope ||
+    (pending.riskLevel === 'destructive'
+      ? 'Elevated RBAC & explicit confirmation required'
+      : 'RBAC-verified mutation with audit log');
+
+  return (
+    <div
+      data-testid={compact ? undefined : 'ai-pending-action-card'}
+      className={`${compact ? 'p-3 rounded-lg space-y-2' : 'p-4 rounded-xl space-y-3'} surface-bg border ${
+        pending.riskLevel === 'destructive' ? 'border-rose-500/45' : 'border-[#d4af37]/35'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <ShieldCheckIcon className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} text-[#e8cf88] flex-shrink-0`} />
+          <span className={`${compact ? 'text-[11px]' : 'text-xs'} font-semibold uppercase tracking-wider text-[#e8cf88]`}>
+            {pending.actionLabel}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {pending.riskLevel === 'destructive' && (
+            <span className="text-[10px] px-2 py-0.5 rounded border border-rose-500/40 bg-rose-500/10 uppercase text-rose-300 font-semibold">
+              Destructive
+            </span>
+          )}
+          {(pending.isBulk || (typeof affectedCount === 'number' && affectedCount > 1)) && (
+            <span className="text-[10px] px-2 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 uppercase text-amber-200 font-semibold">
+              Bulk{typeof affectedCount === 'number' ? ` · ${affectedCount}` : ''}
+            </span>
+          )}
+          <span className={`${compact ? 'text-[10px]' : 'text-[11px]'} px-2 py-0.5 rounded border app-border uppercase text-secondary`}>
+            {pending.status}
+          </span>
+        </div>
+      </div>
+
+      {pending.isMultiStep && Array.isArray(pending.steps) && pending.steps.length > 1 ? (
+        <ol className={`space-y-1.5 ${compact ? 'text-xs' : 'text-sm'} text-primary list-decimal list-inside`}>
+          {pending.steps.map((st, sIdx) => (
+            <li key={st.stepId || sIdx} className="leading-relaxed">
+              <span className="font-medium">{st.actionLabel}:</span> {st.summary}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className={`${compact ? 'text-xs' : 'text-sm'} text-primary leading-relaxed`}>{pending.summary}</p>
+      )}
+
+      {(targetLabel || permissionNote) && (
+        <div className={`grid grid-cols-1 ${compact ? '' : 'sm:grid-cols-2'} gap-1.5 pt-1 border-t border-white/5 text-[11px] text-secondary`}>
+          {targetLabel && (
+            <div>
+              <span className="text-muted uppercase tracking-wider text-[10px] mr-1">Scope:</span>
+              <span className="text-primary">{targetLabel}</span>
+            </div>
+          )}
+          <div>
+            <span className="text-muted uppercase tracking-wider text-[10px] mr-1">Authority:</span>
+            <span>{permissionNote}</span>
+          </div>
+        </div>
+      )}
+
+      {pending.warnings?.length > 0 && (
+        <p className={`${compact ? 'text-[11px]' : 'text-xs'} text-amber-400 flex items-center gap-1.5`}>
+          <ExclamationTriangleIcon className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} flex-shrink-0`} />
+          {pending.warnings.join(' ')}
+        </p>
+      )}
+
+      {pending.status === 'pending' && onConfirmAction && (
+        <div className="flex items-center gap-2 pt-1">
+          <button
+            type="button"
+            disabled={actionBusyId === pending.confirmationId}
+            onClick={() => onConfirmAction(conversationId, pending.confirmationId, 'confirm')}
+            className={`ops-btn-primary ${compact ? 'px-3 py-1.5 text-[11px]' : 'px-3.5 py-1.5 text-xs'} rounded-lg flex items-center gap-1.5`}
+          >
+            <CheckCircleIcon className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+            {actionBusyId === pending.confirmationId ? 'Executing...' : 'Confirm & Execute'}
+          </button>
+          <button
+            type="button"
+            disabled={actionBusyId === pending.confirmationId}
+            onClick={() => onConfirmAction(conversationId, pending.confirmationId, 'cancel')}
+            className={`ops-btn-secondary ${compact ? 'px-3 py-1.5 text-[11px]' : 'px-3.5 py-1.5 text-xs'} rounded-lg flex items-center gap-1.5`}
+          >
+            <XCircleIcon className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const renderInline = (text) => {
   const tokens = String(text || '').split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g);
@@ -283,15 +471,15 @@ export const AIMessageRenderer = ({
           </div>
         ) : (
           <div className="w-full flex items-start gap-3.5 group">
-            <div className="hidden sm:flex w-8 h-8 rounded-xl bg-[#d4af37]/12 border border-[#d4af37]/30 items-center justify-center flex-shrink-0 mt-0.5">
-              <SparklesIcon className="w-4 h-4 text-[#e8cf88]" />
+            <div className="hidden sm:flex w-7 h-7 rounded-lg bg-[#d4af37]/10 border border-[#d4af37]/25 items-center justify-center flex-shrink-0 mt-1">
+              <SparklesIcon className="w-3.5 h-3.5 text-[#e8cf88]" />
             </div>
-            <div className="flex-1 min-w-0 rounded-2xl muted-bg/85 border app-border px-5 py-4 space-y-3">
+            <div className="flex-1 min-w-0 border-l-2 border-[#d4af37]/50 pl-4 sm:pl-5 py-1 space-y-3">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-semibold text-primary">CentralOps AI</span>
+                  <span className="font-semibold tracking-tight text-primary">CentralOps AI</span>
                   {message.provider && (
-                    <span className="text-[11px] px-2 py-0.5 rounded-full surface-bg border app-border text-secondary truncate">
+                    <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full surface-bg border app-border text-secondary truncate">
                       {message.provider}
                     </span>
                   )}
@@ -307,6 +495,8 @@ export const AIMessageRenderer = ({
               )}
 
               <MarkdownBlock content={message.content} spacious />
+
+              <TelemetryStrip actionResult={message.actionResult} />
 
               {message.chart && Array.isArray(message.chart.data) && message.chart.data.length > 0 && (
                 <div className="p-4 rounded-xl surface-bg border app-border">
@@ -333,70 +523,12 @@ export const AIMessageRenderer = ({
                 </div>
               )}
 
-              {pending && (
-                <div
-                  data-testid="ai-pending-action-card"
-                  className={`p-3.5 rounded-xl surface-bg border space-y-2.5 ${
-                    pending.riskLevel === 'destructive' ? 'border-rose-500/45' : 'border-[#d4af37]/35'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[#e8cf88]">
-                      {pending.actionLabel}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {pending.riskLevel === 'destructive' && (
-                        <span className="text-[10px] px-2 py-0.5 rounded border border-rose-500/40 bg-rose-500/10 uppercase text-rose-300 font-semibold">
-                          Destructive
-                        </span>
-                      )}
-                      <span className="text-[11px] px-2 py-0.5 rounded border app-border uppercase text-secondary">
-                        {pending.status}
-                      </span>
-                    </div>
-                  </div>
-
-                  {pending.isMultiStep && Array.isArray(pending.steps) && pending.steps.length > 1 ? (
-                    <ol className="space-y-1.5 text-sm text-primary list-decimal list-inside">
-                      {pending.steps.map((st, sIdx) => (
-                        <li key={st.stepId || sIdx} className="leading-relaxed">
-                          <span className="font-medium">{st.actionLabel}:</span> {st.summary}
-                        </li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <p className="text-sm text-primary leading-relaxed">{pending.summary}</p>
-                  )}
-                  {pending.warnings?.length > 0 && (
-                    <p className="text-xs text-amber-400 flex items-center gap-1.5">
-                      <ExclamationTriangleIcon className="w-4 h-4 flex-shrink-0" />
-                      {pending.warnings.join(' ')}
-                    </p>
-                  )}
-                  {pending.status === 'pending' && onConfirmAction && (
-                    <div className="flex items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={actionBusyId === pending.confirmationId}
-                        onClick={() => onConfirmAction(conversationId, pending.confirmationId, 'confirm')}
-                        className="ops-btn-primary px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5"
-                      >
-                        <CheckCircleIcon className="w-4 h-4" />
-                        {actionBusyId === pending.confirmationId ? 'Executing...' : 'Confirm & Execute'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={actionBusyId === pending.confirmationId}
-                        onClick={() => onConfirmAction(conversationId, pending.confirmationId, 'cancel')}
-                        className="ops-btn-secondary px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5"
-                      >
-                        <XCircleIcon className="w-4 h-4" />
-                        Cancel
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
+              <ApprovalCard
+                pending={pending}
+                conversationId={conversationId}
+                actionBusyId={actionBusyId}
+                onConfirmAction={onConfirmAction}
+              />
 
               {Array.isArray(message.links) && message.links.length > 0 && (
                 <div className="flex flex-wrap gap-2 pt-2 border-t app-border">
@@ -560,68 +692,13 @@ export const AIMessageRenderer = ({
             )}
 
             {/* Pending Action Confirmation Card */}
-            {pending && (
-              <div
-                className={`p-3 rounded-lg surface-bg border space-y-2 ${
-                  pending.riskLevel === 'destructive' ? 'border-rose-500/45' : 'border-[#d4af37]/35'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#d4af37]">
-                    {pending.actionLabel}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    {pending.riskLevel === 'destructive' && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded border border-rose-500/40 bg-rose-500/10 uppercase text-rose-300">
-                        Destructive
-                      </span>
-                    )}
-                    <span className="text-[10px] px-2 py-0.5 rounded border app-border uppercase text-muted">
-                      {pending.status}
-                    </span>
-                  </div>
-                </div>
-                {pending.isMultiStep && Array.isArray(pending.steps) && pending.steps.length > 1 ? (
-                  <ol className="space-y-1 text-xs text-primary list-decimal list-inside">
-                    {pending.steps.map((st, sIdx) => (
-                      <li key={st.stepId || sIdx}>
-                        <span className="font-medium">{st.actionLabel}:</span> {st.summary}
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="text-xs text-primary">{pending.summary}</p>
-                )}
-                {pending.warnings?.length > 0 && (
-                  <p className="text-[11px] text-amber-400 flex items-center gap-1.5">
-                    <ExclamationTriangleIcon className="w-3.5 h-3.5 flex-shrink-0" />
-                    {pending.warnings.join(' ')}
-                  </p>
-                )}
-                {pending.status === 'pending' && onConfirmAction && (
-                  <div className="flex items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={actionBusyId === pending.confirmationId}
-                      onClick={() => onConfirmAction(conversationId, pending.confirmationId, 'confirm')}
-                      className="ops-btn-primary px-3 py-1.5 rounded-lg text-[11px] flex items-center gap-1"
-                    >
-                      <CheckCircleIcon className="w-3.5 h-3.5" />
-                      {actionBusyId === pending.confirmationId ? 'Executing...' : 'Confirm & Execute'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={actionBusyId === pending.confirmationId}
-                      onClick={() => onConfirmAction(conversationId, pending.confirmationId, 'cancel')}
-                      className="ops-btn-secondary px-3 py-1.5 rounded-lg text-[11px] flex items-center gap-1"
-                    >
-                      <XCircleIcon className="w-3.5 h-3.5" />
-                      Cancel
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+            <ApprovalCard
+              pending={pending}
+              conversationId={conversationId}
+              actionBusyId={actionBusyId}
+              onConfirmAction={onConfirmAction}
+              compact
+            />
 
             {/* Module & Record Links */}
             {Array.isArray(message.links) && message.links.length > 0 && (

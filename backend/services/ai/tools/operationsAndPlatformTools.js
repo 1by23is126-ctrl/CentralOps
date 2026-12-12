@@ -285,11 +285,11 @@ function registerOperationsAndPlatformTools(registry) {
     async execute() {
       const report = await complianceService.getComplianceReport();
       const s = report.summary || {};
-      const rows = (report.policies || report.checklists || [])
+      const rows = (report.checklists || report.policies || [])
         .slice(0, 8)
         .map(
           (p) =>
-            `| #${p.id} | ${p.title} | ${p.category || 'General'} | ${p.acknowledgmentRate ?? p.completionRate ?? 0}% |`
+            `| #${p.id} | ${p.title} | ${p.category || 'General'} | ${p.completionScore ?? p.acknowledgmentRate ?? p.completionRate ?? 0}% |`
         )
         .join('\n');
       return {
@@ -297,8 +297,9 @@ function registerOperationsAndPlatformTools(registry) {
         route: '/compliance',
         message:
           `### Organizational Compliance Report\n` +
-          `- **Active Policies**: ${s.activePolicies ?? s.totalPolicies ?? '—'}\n` +
-          `- **Overall Acknowledgment Rate**: **${s.overallComplianceRate ?? s.averageCompletionRate ?? '—'}%**\n` +
+          `- **Active Policies**: ${s.totalPolicies ?? s.activePolicies ?? '—'}\n` +
+          `- **Overall Acknowledgment Rate**: **${s.averageCompletion ?? s.overallComplianceRate ?? '—'}%**\n` +
+          `- **Open High-Risk Gaps**: ${s.openViolations ?? 0}\n` +
           (rows ? `\n| ID | Policy | Category | Rate |\n|---|---|---|---|\n${rows}` : ''),
         record: report
       };
@@ -576,19 +577,55 @@ function registerOperationsAndPlatformTools(registry) {
   registry.registerTool({
     name: 'list_interviews',
     module: 'interviews',
-    label: 'List Interviews & Ranked Candidates',
-    description: 'View scheduled interviews and ranked candidate scores.',
+    label: 'List & Search Candidate Interviews',
+    description: 'View or filter candidate interviews by status, department, or ranked score.',
     allowedRoles: ['admin', 'manager'],
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
-    async execute({ data }) {
-      const list = data?.interviews || (await interviewService.getRankedCandidates());
+    parameters: {
+      type: 'object',
+      properties: {
+        status: { type: 'string' },
+        department: { type: 'string' },
+        query: { type: 'string' }
+      }
+    },
+    async prepare({ promptText, args, data }) {
+      const lower = String(promptText || '').toLowerCase();
+      const status =
+        args.status ||
+        (/\bscheduled\b/.test(lower)
+          ? 'scheduled'
+          : /\bcompleted\b/.test(lower)
+            ? 'completed'
+            : /\bcancelled\b/.test(lower)
+              ? 'cancelled'
+              : null);
+      const department = args.department || resolveDepartment(promptText, data);
+      return {
+        actionLabel: 'Search Candidate Interviews',
+        summary: 'Search interviews in authorized scope',
+        args: { status, department, query: args.query || '' }
+      };
+    },
+    async execute({ args, data }) {
+      let list = [...(data?.interviews || (await interviewService.getRankedCandidates()))];
+      if (args?.status) {
+        list = list.filter((i) => String(i.status).toLowerCase() === String(args.status).toLowerCase());
+      }
+      if (args?.department) {
+        list = list.filter((i) => String(i.department).toLowerCase() === String(args.department).toLowerCase());
+      }
+      if (args?.query) {
+        const q = String(args.query).toLowerCase();
+        list = list.filter((i) => `${i.candidateName} ${i.position} ${i.department}`.toLowerCase().includes(q));
+      }
       if (!list.length) {
         return {
           recordType: 'interviews',
           route: '/interviews',
-          message: 'No candidate interviews are currently in your authorized scope.',
+          message: 'No matching candidate interviews found in your authorized scope.',
           record: []
         };
       }
@@ -876,15 +913,56 @@ function registerOperationsAndPlatformTools(registry) {
   registry.registerTool({
     name: 'list_audit_logs',
     module: 'audit',
-    label: 'Inspect Security Audit Logs',
-    description: 'Fetch recent security and operational audit trail records (Admin only).',
+    label: 'Inspect & Search Security Audit Logs',
+    description: 'Fetch and filter security and operational audit trail records (Admin only).',
     allowedRoles: ['admin'],
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
-    async execute() {
-      const logs = await auditService.getRecentActivity(12);
-      const rows = logs
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string' },
+        resource: { type: 'string' },
+        query: { type: 'string' }
+      }
+    },
+    async prepare({ promptText, args }) {
+      const lower = String(promptText || '').toLowerCase();
+      const resource =
+        args.resource ||
+        (/\btask/.test(lower)
+          ? 'tasks'
+          : /\bmeeting/.test(lower)
+            ? 'meetings'
+            : /\bemployee/.test(lower)
+              ? 'employees'
+              : /\bpolicy|compliance/.test(lower)
+                ? 'compliance'
+                : null);
+      const action = args.action || (/\blogin/.test(lower) ? 'LOGIN' : /\bfail/.test(lower) ? 'FAILED' : null);
+      return {
+        actionLabel: 'Inspect Audit Logs',
+        summary: 'Search security audit logs',
+        args: { action, resource, query: args.query || '' }
+      };
+    },
+    async execute({ args }) {
+      let logs = await auditService.getRecentActivity(50);
+      if (args?.action) {
+        const a = String(args.action).toLowerCase();
+        logs = logs.filter((l) => String(l.action || '').toLowerCase().includes(a));
+      }
+      if (args?.resource) {
+        const r = String(args.resource).toLowerCase();
+        logs = logs.filter((l) => String(l.targetResource || '').toLowerCase().includes(r));
+      }
+      if (args?.query) {
+        const q = String(args.query).toLowerCase();
+        logs = logs.filter((l) => JSON.stringify(l).toLowerCase().includes(q));
+      }
+      const sliced = logs.slice(0, 15);
+      const rows = sliced
         .map(
           (l) =>
             `| ${l.timestamp ? new Date(l.timestamp).toLocaleString() : '—'} | ${l.action} | User #${l.performedBy || 'sys'} | ${l.targetResource || '—'} (#${l.targetId || '—'}) |`
@@ -894,9 +972,11 @@ function registerOperationsAndPlatformTools(registry) {
         recordType: 'audit_logs',
         route: '/audit-logs',
         message:
-          `### Recent Security & Operational Audit Trail (${logs.length})\n\n` +
-          `| Timestamp | Action | Actor | Target |\n|---|---|---|---|\n${rows}`,
-        record: logs
+          sliced.length === 0
+            ? 'No audit log entries matched your filter.'
+            : `### Security & Operational Audit Trail (${sliced.length} shown of ${logs.length})\n\n` +
+              `| Timestamp | Action | Actor | Target |\n|---|---|---|---|\n${rows}`,
+        record: sliced
       };
     }
   });

@@ -126,6 +126,33 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     return 'navigate_to_page';
   }
 
+  // 4b. Automation Engine Rules & Execution Inspection
+  if (
+    /\b(?:show|list|view|get)\b.*\bautomation\s+rules?\b|\blist\s+(?:my\s+|all\s+)?automations?\b/.test(lower)
+  ) {
+    return 'list_automation_rules';
+  }
+  if (
+    /\b(?:show|list|inspect|view|get)\b.*\bautomation\s+(?:runs?|executions?|history)\b/.test(lower) ||
+    /\bwhy\s+did\b.*\bautomation\b.*\bfail\b|\blast\s+automation\s+fail(?:ed|ure)?\b|\bfailed\s+automation\b/.test(lower)
+  ) {
+    return 'inspect_automation_runs';
+  }
+  if (
+    /\b(?:enable|disable|pause|resume|turn\s+off|turn\s+on)\b.*\bautomation(?:\s+rule)?\b/.test(lower)
+  ) {
+    return 'toggle_automation_rule';
+  }
+  if (
+    /\b(?:create|set\s+up|add|configure)\s+(?:an?\s+)?(?:new\s+)?automation(?:\s+rule)?\b/.test(lower) ||
+    /\b(?:whenever|every\s+time)\b.*\b(?:notify|escalate|alert|send|generate)\b/.test(lower) ||
+    /\b(?:notify|alert)\b.*\b(?:whenever|every\s+time)\b/.test(lower) ||
+    /\bautomatically\s+(?:notify|escalate|alert)\b/.test(lower) ||
+    /\bschedule\s+(?:a\s+)?(?:daily|weekly)\s+operational\s+summary\b/.test(lower)
+  ) {
+    return 'create_automation_rule';
+  }
+
   // 5. Workload & Capacity Comparison ("Compare employee workloads and identify who has capacity", "Who has capacity / bandwidth / lowest workload?")
   if (
     (/\b(compare|analyze|check)\b.*\b(employee|team|member|staff)\s+workloads?\b/.test(lower) && !/\bacross\s+departments\b/.test(lower)) ||
@@ -136,13 +163,19 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
 
   // 6. Targeted Notifications ("notify the relevant managers", "send a notification to Engineering manager", "ping Ananya Menon about ...")
   if (
+    /\b(?:remind|notify)\b.*\b(?:task\s+owners?|overdue\s+task\s+owners?|their\s+owners?)\b/i.test(lower) ||
+    /\boverdue\b.*\btasks?\b.*\b(?:remind|notify)\b.*\bowners?\b/i.test(lower)
+  ) {
+    return 'remind_task_owners';
+  }
+  if (
     /^(?:notify|ping|inform|alert\s+the\s+managers?|send\s+(?:a\s+|an\s+)?notification\s+to|message\s+the)\b/.test(lower) ||
-    /\bnotify\s+(?:the\s+)?(?:relevant|engineering|operations|product|qa|executive|all|project|department)?\s*(?:managers?|leads?|team|owners?|stakeholders?)\b/.test(lower)
+    /\bnotify\s+(?:the\s+)?(?:relevant|responsible|engineering|operations|product|qa|executive|all|project|department)?\s*(?:managers?|leads?|team|owners?|stakeholders?)\b/.test(lower)
   ) {
     return 'notify_users';
   }
 
-  // 7. Employee Management (Mutations & Filtered Directory Search)
+  // 7. Employee Management (Mutations, Performance, Inactive & Filtered Directory Search)
   if (/\b(?:add|create|onboard|hire|register)\s+(?:a\s+)?(?:new\s+)?(?:employee|staff\s+member)\b/.test(lower)) {
     return 'create_employee';
   }
@@ -151,10 +184,19 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   }
   if (
     /^(?:update|edit|promote|transfer)\s+(?:employee|staff)\b/.test(lower) ||
-    /\b(?:promote|transfer)\s+[a-z]+(?:\s+[a-z]+)?\s+(?:to|into)\b/.test(lower) ||
+    /\b(?:promote|transfer|assign)\s+[a-z]+(?:\s+[a-z]+)?\s+(?:to|into)\s+(?:the\s+)?[\w\s&-]+(?:department|team|role|position)\b/.test(lower) ||
     /\b(?:put|mark|set)\s+(?:employee\s+)?[a-z]+(?:\s+[a-z]+)?\s+(?:on\s+leave|as\s+active|back\s+from\s+leave)\b/.test(lower)
   ) {
     return 'update_employee';
+  }
+  if (/\b(?:inactive|offboarded|deactivated)\s+employees?\b|\bfind\s+(?:all\s+)?inactive\s+employees?\b/.test(lower)) {
+    return 'find_inactive_employees';
+  }
+  if (
+    /\b(?:employee\s+performance|performance\s+(?:for|of)\s+[a-z]+(?:\s+[a-z]+){0,2}|(?:view|show|check)\s+[a-z]+(?:\s+[a-z]+){0,2}(?:'s)?\s+performance)\b/.test(lower) &&
+    !/\bdepartment\b|\bmonthly\b|\bweekly\b|\bcompany\b/.test(lower)
+  ) {
+    return 'get_employee_performance';
   }
   if (
     /\b(?:employee\s+stats|workforce\s+statistics|headcount\s+breakdown\s+stats)\b/.test(lower)
@@ -163,7 +205,8 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   }
   if (
     /^(?:find|search|filter|list)\s+(?:all\s+)?(?:active\s+|on[- ]leave\s+|inactive\s+)?employees?\b/.test(lower) &&
-    /\b(with\s+skill|skilled\s+in|on\s+leave|inactive|role|position|under\s+manager|reporting\s+to|who\s+know)\b/.test(lower)
+    (/\b(with\s+skill|skilled\s+in|on\s+leave|inactive|role|position|under\s+manager|reporting\s+to|who\s+know|in\s+[a-z]+)\b/.test(lower) ||
+      /^search\s+employees?\b/.test(lower))
   ) {
     return 'search_employees';
   }
@@ -187,7 +230,7 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   if (
     /^(?:find|search|filter|show|list)\s+(?:scheduled\s+|completed\s+|ranked\s+|top\s+)?interviews?\b/.test(lower)
   ) {
-    return 'search_interviews';
+    return 'list_interviews';
   }
 
   // 9. Teams & Capacity
@@ -233,7 +276,7 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     return 'create_subtasks_from_breakdown';
   }
   if (
-    /\b(?:create|add|make|open)\s+(?:a\s+)?(?:new\s+)?(?:critical|high|medium|low)?\s*(?:priority\s+)?task\b/.test(lower)
+    /\b(?:create|add|make|open)\s+(?:a\s+)?(?:new\s+)?(?:(?:critical|high|medium|low)[-\s]*)?(?:priority\s+)?task\b/.test(lower)
   ) {
     return 'create_task';
   }
@@ -251,6 +294,12 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   }
   if (/\b(?:recommend|suggest)\s+(?:an?\s+|the\s+best\s+)?assignee\b|\bwho\s+should\s+(?:i|we)\s+assign\b/.test(lower)) {
     return 'recommend_task_assignee';
+  }
+  if (/\b(?:escalate)\s+(?:all\s+)?(?:delayed|overdue)\s+tasks?\b/.test(lower)) {
+    return 'escalate_delayed_tasks';
+  }
+  if (/\b(?:redistribute|rebalance)\s+(?:the\s+)?(?:team\s+|employee\s+)?(?:workloads?|tasks?)\b/.test(lower)) {
+    return 'redistribute_workload';
   }
   if (/\brun\s+task\s+(?:delay[- ]?)?risk\s+(?:analysis|scan)\b/.test(lower)) {
     return 'run_task_risk_analysis';
@@ -354,12 +403,45 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   if (/\b(?:suggest|find)\s+(?:available\s+|free\s+|open\s+)?meeting\s+(?:slots|times)\b/.test(lower)) {
     return 'suggest_meeting_slots';
   }
+  if (
+    /\b(?:check|verify)\s+(?:participant\s+|team\s+|calendar\s+)?availability\b/.test(lower) ||
+    /\bcheck\s+(?:for\s+)?(?:meeting|calendar|scheduling)\s+conflicts\b/.test(lower)
+  ) {
+    return 'check_meeting_availability';
+  }
   if (/^(?:find|search|filter)\s+.*\bmeetings?\b/.test(lower)) {
     return 'search_meetings';
   }
 
   // 13. Incidents, Alerts & Announcements
-  if (/\b(?:create|report|log|open|raise|escalate|file)\s+(?:an?\s+)?(?:high[- ]severity\s+|medium[- ]severity\s+|low[- ]severity\s+|critical\s+|urgent\s+)?(?:operational\s+)?incident\b/.test(lower)) {
+  if (
+    /\bescalate\s+(?:the\s+|this\s+|that\s+|latest\s+)?incident\b/.test(lower) ||
+    /\bescalate\s+incident\s*#?\d+/.test(lower)
+  ) {
+    return 'escalate_incident';
+  }
+  if (/\b(?:assign|reassign)\s+(?:the\s+|this\s+|that\s+|latest\s+)?incident\b/.test(lower)) {
+    return 'assign_incident';
+  }
+  if (/\b(?:add|post|leave)\s+(?:a\s+)?(?:comment|note)\s+(?:on|to)\s+(?:the\s+|this\s+|that\s+)?incident\b/.test(lower)) {
+    return 'add_incident_comment';
+  }
+  if (
+    /\b(?:reopen|close)\s+(?:the\s+|this\s+|that\s+|latest\s+)?incident\b/.test(lower) ||
+    /\b(?:update|change|set|transition|mark)\s+(?:the\s+|this\s+|that\s+|latest\s+)?incident\b.*\b(?:open|acknowledged|investigating|in-progress|resolved|closed|reopened)\b/.test(lower)
+  ) {
+    return 'update_incident_status';
+  }
+  if (/\b(?:investigate|inspect|details\s+for)\s+(?:the\s+|this\s+|that\s+|latest\s+)?incident\b|\binvestigate\s+incident\s*#?\d+/.test(lower)) {
+    return 'investigate_incident';
+  }
+  if (/\b(?:inspect|check|show|find|list)\s+(?:all\s+)?(?:critical\s+|high[- ]severity\s+|medium[- ]severity\s+|low[- ]severity\s+)?incidents?\b.*\bsla\b|\bincident\s+sla\b|\boverdue\s+incidents?\b/.test(lower)) {
+    return 'inspect_incident_sla';
+  }
+  if (/\b(?:analyze|check|show|find|detect)\s+(?:recurring\s+incidents?|incident\s+(?:recurrence|patterns?))\b|\brecurring\s+incidents?\b/.test(lower)) {
+    return 'analyze_incident_recurrence';
+  }
+  if (/\b(?:create|report|log|open|raise|file)\s+(?:an?\s+)?(?:high[- ]severity\s+|medium[- ]severity\s+|low[- ]severity\s+|critical\s+|urgent\s+)?(?:operational\s+)?incident\b/.test(lower)) {
     return 'create_incident';
   }
   if (/\b(?:create|post|publish|send|broadcast|make)\s+(?:an?\s+)?(?:internal\s+|company\s+|team\s+)?announcement\b/.test(lower)) {
@@ -371,7 +453,7 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   if (/\backnowledge\s+(?:the\s+|this\s+|that\s+|latest\s+)?(?:alert|incident)\b/.test(lower)) {
     return 'acknowledge_alert';
   }
-  if (/\b(?:resolve|close)\s+(?:the\s+|this\s+|that\s+|latest\s+)?(?:alert|incident)\b/.test(lower)) {
+  if (/\b(?:resolve)\s+(?:the\s+|this\s+|that\s+|latest\s+)?(?:alert|incident)\b|\bclose\s+(?:the\s+|this\s+|that\s+|latest\s+)?alert\b/.test(lower)) {
     return 'resolve_alert';
   }
   if (/\b(?:delete|remove)\s+(?:the\s+|this\s+|that\s+)?(?:alert|incident|announcement)\b/.test(lower)) {
@@ -380,7 +462,7 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   if (/\b(?:sync|publish)\s+predictive\s+alerts?\b/.test(lower)) {
     return 'scan_predictive_alerts';
   }
-  if (/^(?:find|search|filter|list|show)\s+(?:all\s+|active\s+|resolved\s+|unacknowledged\s+|high[- ]severity\s+)?(?:incidents|announcements)\b/.test(lower)) {
+  if (/^(?:find|search|filter|list|show)\s+(?:all\s+|active\s+|resolved\s+|unacknowledged\s+|high[- ]severity\s+)?(?:alerts|incidents|announcements)\b/.test(lower)) {
     return 'search_alerts';
   }
 
@@ -417,6 +499,15 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   if (/^search\s+(?:the\s+)?(?:workspace|centralops|everything|across\s+modules)\s+for\s+/i.test(normalized)) {
     return 'global_command_search';
   }
+  if (/\b(?:compare|comparison)\b.*\b(?:this\s+month|last\s+month|previous\s+month|month[- ]over[- ]month)\b|\bmonth[- ]over[- ]month\b/.test(lower)) {
+    return 'compare_monthly_performance';
+  }
+  if (/\b(?:team\s+productivity|which\s+team\s+(?:is\s+performing|has\s+the\s+highest\s+overdue))\b/.test(lower)) {
+    return 'get_team_productivity';
+  }
+  if (/\b(?:operational\s+risks?|biggest\s+operational\s+risks?|operational\s+areas\s+require\s+management\s+attention)\b/.test(lower)) {
+    return 'get_operational_risks';
+  }
   if (/\b(?:generate|export|create|build)\s+(?:an?\s+|the\s+)?(?:executive|weekly|monthly|employee\s+performance|task\s+completion|project\s+status|department(?:\s+performance)?|risk(?:\s+and\s+compliance)?|operational)\s+report\b/.test(lower)) {
     return 'generate_report';
   }
@@ -439,7 +530,7 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     return 'update_my_profile';
   }
   if (/\b(?:show|list|inspect|view|search|filter)\s+(?:recent\s+)?(?:security\s+)?audit\s+logs?\b/.test(lower)) {
-    return 'search_audit_logs';
+    return 'list_audit_logs';
   }
 
   return null;
@@ -624,6 +715,20 @@ function resolveClarificationTurn(pendingClarification, message, data = {}, cont
         mergedArgs.position = p;
       }
     }
+  }
+
+  if (pendingClarification.toolName === 'create_task') {
+    if ((pendingClarification.missingFields || []).includes('title') && !mergedArgs.title) {
+      mergedArgs.title = trimmed
+        .replace(/\bby\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|next\s+week|\d{4}-\d{2}-\d{2})\b/i, '')
+        .trim();
+    }
+    const d = resolveDateISO(trimmed, { defaultOffsetDays: null });
+    if (d.explicit && d.date && !mergedArgs.deadline) {
+      mergedArgs.deadline = `${d.date}T17:00:00.000Z`;
+    }
+    const prio = lower.match(/\b(critical|high|medium|low)\b/);
+    if (prio && !mergedArgs.priority) mergedArgs.priority = prio[1];
   }
 
   if (['create_incident', 'create_alert', 'create_announcement'].includes(pendingClarification.toolName)) {

@@ -8,7 +8,7 @@ const router = express.Router();
 const createAlertValidation = [
   body('title').trim().notEmpty().withMessage('Title is required').isLength({ max: 200 }).withMessage('Title must be 200 characters or fewer'),
   body('message').trim().notEmpty().withMessage('Details / message are required').isLength({ max: 4000 }).withMessage('Message must be 4000 characters or fewer'),
-  body('severity').optional().isIn(['low', 'medium', 'high']).withMessage('Severity must be low, medium, or high'),
+  body('severity').optional().isIn(['low', 'medium', 'high', 'critical']).withMessage('Severity must be low, medium, high, or critical'),
   body('type').optional().trim().notEmpty().withMessage('Type cannot be empty')
 ];
 

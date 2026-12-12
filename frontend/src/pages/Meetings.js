@@ -155,7 +155,14 @@ const Meetings = () => {
     const oauthState = searchParams.get('google_oauth');
     const reason = searchParams.get('reason');
     if (oauthState === 'success') {
-      setBanner({ type: 'success', text: 'Google Calendar connected.' });
+      setBanner({ type: 'success', text: 'Google Calendar connected with Calendar Events and FreeBusy permissions.' });
+      fetchGoogleStatus();
+      setSearchParams({}, { replace: true });
+    } else if (oauthState === 'partial') {
+      setBanner({
+        type: 'error',
+        text: 'Google Calendar connected, but FreeBusy permission (calendar.events.freebusy) was not granted. Participant availability will show as Unknown / Not Verified until re-authorized.'
+      });
       fetchGoogleStatus();
       setSearchParams({}, { replace: true });
     } else if (oauthState === 'error') {
@@ -698,20 +705,37 @@ const Meetings = () => {
           <div className="space-y-4 text-xs">
             <div className="p-3.5 rounded-lg muted-bg border app-border space-y-1">
               <p className="font-medium text-primary">
-                Status: {googleStatus.connected ? 'Connected' : 'Disconnected'}
+                Status:{' '}
+                {googleStatus.connected
+                  ? googleStatus.needsReauthorization
+                    ? 'Connected (FreeBusy Re-authorization Required)'
+                    : 'Connected'
+                  : 'Disconnected'}
               </p>
               <p className="text-muted">
                 Calendar: {googleStatus.calendarId} · Default Zone: {googleStatus.defaultTimeZone}
               </p>
+              {googleStatus.connected && googleStatus.needsReauthorization && (
+                <p className="text-amber-400 pt-1">
+                  FreeBusy permission (<code>calendar.events.freebusy</code>) is missing from your existing token. Re-authorize to verify participant calendar availability.
+                </p>
+              )}
             </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setShowCalendarSettings(false)} className="ops-btn-secondary px-3.5 py-2 rounded-lg">
                 Close
               </button>
               {googleStatus.connected ? (
-                <button type="button" onClick={handleDisconnectGoogle} className="px-3.5 py-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400">
-                  Disconnect
-                </button>
+                <>
+                  {googleStatus.needsReauthorization && (
+                    <button type="button" onClick={handleConnectGoogle} disabled={connectingGoogle} className="ops-btn-primary px-3.5 py-2 rounded-lg">
+                      {connectingGoogle ? 'Redirecting...' : 'Re-authorize FreeBusy'}
+                    </button>
+                  )}
+                  <button type="button" onClick={handleDisconnectGoogle} className="px-3.5 py-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400">
+                    Disconnect
+                  </button>
+                </>
               ) : (
                 <button type="button" onClick={handleConnectGoogle} disabled={connectingGoogle} className="ops-btn-primary px-3.5 py-2 rounded-lg">
                   {connectingGoogle ? 'Redirecting...' : 'Connect Google Calendar'}
@@ -1249,6 +1273,9 @@ const MeetingFormModal = ({ open, initialMeeting, googleConnected, userRole, onC
       const res = await api.post('/ai/meetings/suggest-slots', {
         query: form.title,
         date: form.date,
+        startTime: form.startTime,
+        endTime: form.endTime,
+        timeZone: form.timeZone,
         participantIds: Object.keys(participants)
       });
       setSlotAdvice(res.data?.data || null);
@@ -1341,20 +1368,78 @@ const MeetingFormModal = ({ open, initialMeeting, googleConnected, userRole, onC
           </button>
         </div>
         {slotAdvice && (
-          <div className="p-2.5 rounded-lg muted-bg border app-border flex flex-wrap gap-1.5">
-            {slotAdvice.slots.map((s) => (
-              <button
-                key={`${s.date}-${s.startTime}`}
-                type="button"
-                disabled={!s.available}
-                onClick={() => setForm((p) => ({ ...p, date: s.date, startTime: s.startTime, endTime: s.endTime }))}
-                className={`px-2 py-1 rounded text-[11px] border ${
-                  s.available ? 'surface-bg border-[#d4af37]/30 text-primary' : 'opacity-40 app-border text-muted'
-                }`}
-              >
-                {s.date} · {s.startTime}–{s.endTime}
-              </button>
-            ))}
+          <div className="p-3 rounded-lg muted-bg border app-border space-y-2 text-xs" data-testid="slot-advice-panel">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-primary">
+                Availability:{' '}
+                <span
+                  className={
+                    slotAdvice.availabilityStatus === 'verified_available'
+                      ? 'text-emerald-400'
+                      : slotAdvice.availabilityStatus === 'conflict'
+                        ? 'text-red-400'
+                        : 'text-amber-400'
+                  }
+                >
+                  {slotAdvice.statusLabel ||
+                    (slotAdvice.availabilityStatus === 'verified_available'
+                      ? 'Verified Available'
+                      : slotAdvice.availabilityStatus === 'conflict'
+                        ? 'Conflict'
+                        : 'Unknown / Not Verified')}
+                </span>
+              </span>
+              {slotAdvice.needsReauthorization && (
+                <span className="text-[11px] text-amber-400">
+                  Re-authorize Google Calendar for FreeBusy scope
+                </span>
+              )}
+            </div>
+            {slotAdvice.note && <p className="text-[11px] text-muted">{slotAdvice.note}</p>}
+            {Array.isArray(slotAdvice.participantStatuses) && slotAdvice.participantStatuses.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {slotAdvice.participantStatuses.map((p) => (
+                  <span
+                    key={p.userId}
+                    title={p.verificationReason || p.statusLabel}
+                    className={`px-2 py-0.5 rounded text-[11px] border ${
+                      p.status === 'verified_available'
+                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                        : p.status === 'conflict'
+                          ? 'border-red-500/30 bg-red-500/10 text-red-300'
+                          : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                    }`}
+                  >
+                    {p.name}: {p.statusLabel}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-1.5">
+              {(slotAdvice.slots || []).map((s) => {
+                const isConflict = s.status === 'conflict' || s.available === false;
+                const isVerified = s.status === 'verified_available' || s.available === true;
+                return (
+                  <button
+                    key={`${s.date}-${s.startTime}`}
+                    type="button"
+                    disabled={isConflict}
+                    onClick={() => setForm((p) => ({ ...p, date: s.date, startTime: s.startTime, endTime: s.endTime }))}
+                    className={`px-2 py-1 rounded text-[11px] border ${
+                      isConflict
+                        ? 'opacity-45 border-red-500/20 text-muted line-through'
+                        : isVerified
+                          ? 'surface-bg border-emerald-500/40 text-primary'
+                          : 'surface-bg border-amber-500/40 text-primary'
+                    }`}
+                    title={s.statusLabel || ''}
+                  >
+                    {s.date} · {s.startTime}–{s.endTime}{' '}
+                    {isConflict ? '(Conflict)' : isVerified ? '(Verified)' : '(Unverified)'}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 

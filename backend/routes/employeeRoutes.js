@@ -27,7 +27,7 @@ router.use(authenticate);
 // Routes
 router.get('/stats', authorize('admin', 'manager'), employeeController.getEmployeeStats);
 router.get('/team/:managerId', authorize('admin', 'manager'), employeeController.getTeamMembers);
-router.get('/', employeeController.getAllEmployees);
+router.get('/', authorize('admin', 'manager'), employeeController.getAllEmployees);
 router.get('/:id', employeeController.getEmployeeById);
 router.post('/', authorize('admin', 'manager'), createEmployeeValidation, employeeController.createEmployee);
 router.put('/:id', authorize('admin', 'manager'), updateEmployeeValidation, employeeController.updateEmployee);

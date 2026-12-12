@@ -4,7 +4,15 @@ const jwt = require('jsonwebtoken');
 const { google } = require('googleapis');
 const { getAccessTokenSecret } = require('../utils/jwtConfig');
 
-const GOOGLE_SCOPES = ['https://www.googleapis.com/auth/calendar.events'];
+const CALENDAR_EVENTS_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+const CALENDAR_FREEBUSY_SCOPE = 'https://www.googleapis.com/auth/calendar.events.freebusy';
+const ACCEPTED_FREEBUSY_SCOPES = new Set([
+  CALENDAR_FREEBUSY_SCOPE,
+  'https://www.googleapis.com/auth/calendar.freebusy',
+  'https://www.googleapis.com/auth/calendar.readonly',
+  'https://www.googleapis.com/auth/calendar'
+]);
+const GOOGLE_SCOPES = [CALENDAR_EVENTS_SCOPE, CALENDAR_FREEBUSY_SCOPE];
 const TOKEN_STORE_PATH = path.join(__dirname, '../config/googleOAuthStore.json');
 
 class GoogleCalendarService {
@@ -37,6 +45,30 @@ class GoogleCalendarService {
       missingEnvVars,
       scopes: GOOGLE_SCOPES
     };
+  }
+
+  parseGrantedScopes(scopeValue) {
+    if (Array.isArray(scopeValue)) {
+      return Array.from(new Set(scopeValue.map((s) => String(s || '').trim()).filter(Boolean)));
+    }
+    return Array.from(
+      new Set(
+        String(scopeValue || '')
+          .split(/[\s,]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+      )
+    );
+  }
+
+  hasFreeBusyScope(scopeValue) {
+    return this.parseGrantedScopes(scopeValue).some((s) => ACCEPTED_FREEBUSY_SCOPES.has(s));
+  }
+
+  hasCalendarEventsScope(scopeValue) {
+    const granted = this.parseGrantedScopes(scopeValue);
+    if (granted.length === 0) return true;
+    return granted.includes(CALENDAR_EVENTS_SCOPE) || granted.includes('https://www.googleapis.com/auth/calendar');
   }
 
   createOAuthClient() {
@@ -126,6 +158,14 @@ class GoogleCalendarService {
       }
     }
 
+    const grantedScopes = connected ? this.parseGrantedScopes(record?.scope) : [];
+    const freeBusyAuthorized = connected && this.hasFreeBusyScope(record?.scope);
+    const calendarEventsAuthorized = connected && this.hasCalendarEventsScope(record?.scope);
+    const missingScopes = connected
+      ? GOOGLE_SCOPES.filter((s) => (s === CALENDAR_FREEBUSY_SCOPE ? !freeBusyAuthorized : !calendarEventsAuthorized))
+      : [...GOOGLE_SCOPES];
+    const needsReauthorization = connected && missingScopes.length > 0;
+
     return {
       configured: config.configured,
       connected,
@@ -134,6 +174,11 @@ class GoogleCalendarService {
       defaultTimeZone: config.defaultTimeZone,
       redirectUri: config.redirectUri,
       scopes: config.scopes,
+      grantedScopes,
+      missingScopes,
+      calendarEventsAuthorized,
+      freeBusyAuthorized,
+      needsReauthorization,
       missingEnvVars: config.missingEnvVars,
       connectedAt: connected ? record?.connectedAt || null : null,
       ...(verificationError ? { verificationError } : {})
@@ -185,20 +230,34 @@ class GoogleCalendarService {
       }
 
       const existing = await this.getUserTokenRecord(userId);
+      const grantedScopeStr =
+        typeof tokens.scope === 'string' && tokens.scope.trim()
+          ? tokens.scope.trim()
+          : existing?.scope || '';
       const record = {
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token || existing?.refresh_token || null,
         token_type: tokens.token_type || 'Bearer',
-        scope: tokens.scope || GOOGLE_SCOPES.join(' '),
+        scope: grantedScopeStr,
         expiry_date: tokens.expiry_date || Date.now() + 3600 * 1000,
         connectedAt: new Date().toISOString()
       };
 
       await this.saveUserTokenRecord(userId, record);
+      const grantedScopes = this.parseGrantedScopes(grantedScopeStr);
+      const freeBusyAuthorized = this.hasFreeBusyScope(grantedScopeStr);
+      const calendarEventsAuthorized = this.hasCalendarEventsScope(grantedScopeStr);
+      const missingScopes = GOOGLE_SCOPES.filter((s) =>
+        s === CALENDAR_FREEBUSY_SCOPE ? !freeBusyAuthorized : !calendarEventsAuthorized
+      );
       return {
         userId,
         connected: true,
-        connectedAt: record.connectedAt
+        connectedAt: record.connectedAt,
+        grantedScopes,
+        missingScopes,
+        freeBusyAuthorized,
+        needsReauthorization: missingScopes.length > 0
       };
     } catch (error) {
       const safeMsg = this.extractGoogleErrorMessage(error, 'Failed to exchange Google OAuth code');
@@ -346,6 +405,57 @@ class GoogleCalendarService {
     const hh = rawH.padStart(2, '0');
     const mm = rawM.padStart(2, '0');
     return `${normalizedDate}T${hh}:${mm}:00`;
+  }
+
+  getTimeZoneOffsetMs(dateUtc, timeZone) {
+    const dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour12: false,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+    const parts = Object.fromEntries(dtf.formatToParts(dateUtc).map((p) => [p.type, p.value]));
+    const hh = parts.hour === '24' ? '00' : parts.hour;
+    const asUtc = Date.UTC(
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(hh),
+      Number(parts.minute),
+      Number(parts.second)
+    );
+    return asUtc - dateUtc.getTime();
+  }
+
+  localDateTimeToIso(dateStr, timeStr, timeZone = null) {
+    const tz = this.validateTimeZone(timeZone);
+    const localIso = this.formatLocalDateTime(dateStr, timeStr);
+    const [datePart, timePart] = localIso.split('T');
+    const [y, m, d] = datePart.split('-').map(Number);
+    const [hh, mm, ss] = timePart.split(':').map(Number);
+    const guessUtc = new Date(Date.UTC(y, m - 1, d, hh, mm, ss || 0));
+    const offset1 = this.getTimeZoneOffsetMs(guessUtc, tz);
+    const candidate1 = new Date(guessUtc.getTime() - offset1);
+    const offset2 = this.getTimeZoneOffsetMs(candidate1, tz);
+    const finalDate = offset1 === offset2 ? candidate1 : new Date(guessUtc.getTime() - offset2);
+    return finalDate.toISOString();
+  }
+
+  formatIsoToHHMM(isoString, timeZone = null) {
+    const dt = new Date(isoString);
+    if (Number.isNaN(dt.getTime())) return String(isoString || '').slice(11, 16);
+    const tz = this.validateTimeZone(timeZone);
+    const dtf = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hour12: false,
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    return dtf.format(dt);
   }
 
   isGoogleMeetUrl(url) {
@@ -690,6 +800,150 @@ class GoogleCalendarService {
       }
       const err = new Error(this.extractGoogleErrorMessage(error, 'Failed to cancel Google Calendar event'));
       err.statusCode = status || 502;
+      throw err;
+    }
+  }
+
+  isInsufficientScopeError(error) {
+    const status = Number(error?.code || error?.status || error?.response?.status || 0);
+    const raw = `${error?.message || ''} ${error?.response?.data?.error?.message || ''} ${error?.errors?.[0]?.reason || ''}`.toLowerCase();
+    return (
+      status === 403 &&
+      (raw.includes('insufficient') ||
+        raw.includes('permission') ||
+        raw.includes('scope') ||
+        raw.includes('insufficientpermissions'))
+    );
+  }
+
+  /**
+   * Queries Google Calendar FreeBusy API for the acting user and requested attendee emails.
+   * Requires least-privilege FreeBusy scope (`calendar.events.freebusy` or broader read scope).
+   */
+  async queryFreeBusy(userId, { timeMin, timeMax, emails = [], timeZone = null } = {}) {
+    const tz = this.validateTimeZone(timeZone);
+    const status = await this.getConnectionStatus(userId);
+    if (!status.connected) {
+      return {
+        connected: false,
+        queried: false,
+        freeBusyAuthorized: false,
+        needsReauthorization: false,
+        status: 'disconnected',
+        missingScopes: [...GOOGLE_SCOPES],
+        timeZone: tz,
+        calendars: {},
+        calendarErrors: {},
+        reason: status.configured
+          ? 'Google Calendar is not connected for this user account.'
+          : `Google Calendar OAuth is not configured (${status.missingEnvVars.join(', ')}).`
+      };
+    }
+
+    const freeBusyAuthorized =
+      typeof status.freeBusyAuthorized === 'boolean'
+        ? status.freeBusyAuthorized
+        : this.hasFreeBusyScope(status.grantedScopes || status.scopes);
+
+    if (!freeBusyAuthorized) {
+      return {
+        connected: true,
+        queried: false,
+        freeBusyAuthorized: false,
+        needsReauthorization: true,
+        status: 'reauthorization_required',
+        missingScopes: [CALENDAR_FREEBUSY_SCOPE],
+        grantedScopes: status.grantedScopes || this.parseGrantedScopes(status.scopes),
+        timeZone: tz,
+        calendars: {},
+        calendarErrors: {},
+        reason:
+          'Google Calendar is connected without FreeBusy permission (missing https://www.googleapis.com/auth/calendar.events.freebusy). Existing users must re-authorize to verify participant availability.'
+      };
+    }
+
+    const calendarId = status.calendarId || 'primary';
+    const uniqueEmails = Array.from(
+      new Set(
+        (emails || [])
+          .map((e) => String(e || '').trim().toLowerCase())
+          .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+      )
+    );
+    const itemIds = Array.from(new Set([calendarId, ...uniqueEmails]));
+
+    const calendar = await this.getAuthorizedCalendarClient(userId);
+    try {
+      const res = await calendar.freebusy.query({
+        requestBody: {
+          timeMin,
+          timeMax,
+          timeZone: tz,
+          items: itemIds.map((id) => ({ id }))
+        }
+      });
+
+      const rawCalendars = res?.data?.calendars || {};
+      const calendars = {};
+      const calendarErrors = {};
+
+      for (const id of itemIds) {
+        const key = Object.keys(rawCalendars).find((k) => k.toLowerCase() === id.toLowerCase()) || id;
+        const entry = rawCalendars[key] || {};
+        calendars[id] = Array.isArray(entry.busy)
+          ? entry.busy
+              .filter((b) => b && b.start && b.end)
+              .map((b) => ({ start: b.start, end: b.end }))
+          : [];
+        if (Array.isArray(entry.errors) && entry.errors.length > 0) {
+          calendarErrors[id] = entry.errors.map((e) => `${e.domain || 'calendar'}:${e.reason || 'error'}`);
+        }
+      }
+
+      return {
+        connected: true,
+        queried: true,
+        freeBusyAuthorized: true,
+        needsReauthorization: false,
+        status: 'queried',
+        calendarId,
+        timeZone: tz,
+        calendars,
+        calendarErrors
+      };
+    } catch (error) {
+      if (this.isRevokedOrInvalidGrant(error)) {
+        await this.clearUserTokenRecord(userId);
+        return {
+          connected: false,
+          queried: false,
+          freeBusyAuthorized: false,
+          needsReauthorization: true,
+          status: 'revoked',
+          missingScopes: [...GOOGLE_SCOPES],
+          timeZone: tz,
+          calendars: {},
+          calendarErrors: {},
+          reason: 'Google Calendar authorization expired or was revoked. Please reconnect Google Calendar.'
+        };
+      }
+      if (this.isInsufficientScopeError(error)) {
+        return {
+          connected: true,
+          queried: false,
+          freeBusyAuthorized: false,
+          needsReauthorization: true,
+          status: 'insufficient_permissions',
+          missingScopes: [CALENDAR_FREEBUSY_SCOPE],
+          timeZone: tz,
+          calendars: {},
+          calendarErrors: {},
+          reason:
+            'Google Calendar denied FreeBusy access due to insufficient permissions (403). Please re-authorize to grant calendar.events.freebusy.'
+        };
+      }
+      const err = new Error(this.extractGoogleErrorMessage(error, 'Failed to query Google Calendar FreeBusy'));
+      err.statusCode = error?.code || error?.status || error?.response?.status || 502;
       throw err;
     }
   }

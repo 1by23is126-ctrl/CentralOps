@@ -31,6 +31,7 @@ export function useSpeechRecognition({ onTranscript, getBaseText, lang = 'en-US'
   const isSupported = Boolean(RecognitionCtor);
 
   const [isListening, setIsListening] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
   const [voiceError, setVoiceError] = useState('');
 
   const recognitionRef = useRef(null);
@@ -57,6 +58,7 @@ export function useSpeechRecognition({ onTranscript, getBaseText, lang = 'en-US'
       }
     }
     setIsListening(false);
+    setInterimTranscript('');
   }, []);
 
   const startListening = useCallback(() => {
@@ -105,6 +107,9 @@ export function useSpeechRecognition({ onTranscript, getBaseText, lang = 'en-US'
         }
       }
 
+      const cleanInterim = interimSegment.replace(/\s+/g, ' ').trim();
+      setInterimTranscript(cleanInterim);
+
       const spoken = `${finalSegment}${interimSegment}`.replace(/\s+/g, ' ').trim();
       const combined = baseTextRef.current
         ? spoken
@@ -120,15 +125,18 @@ export function useSpeechRecognition({ onTranscript, getBaseText, lang = 'en-US'
     rec.onerror = (event) => {
       if (event?.error === 'aborted') {
         setIsListening(false);
+        setInterimTranscript('');
         return;
       }
       setVoiceError(mapSpeechError(event?.error));
       setIsListening(false);
+      setInterimTranscript('');
       recognitionRef.current = null;
     };
 
     rec.onend = () => {
       setIsListening(false);
+      setInterimTranscript('');
       recognitionRef.current = null;
     };
 
@@ -172,6 +180,8 @@ export function useSpeechRecognition({ onTranscript, getBaseText, lang = 'en-US'
   return {
     isSupported,
     isListening,
+    interimTranscript,
+    isTranscribing: isListening && Boolean(interimTranscript),
     voiceError,
     clearVoiceError,
     startListening,

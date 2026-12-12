@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useAIAssistant } from '../context/AIAssistantContext';
 import { AIMessageRenderer, MarkdownBlock } from './AIMessageRenderer';
+import { resolveUnifiedCommandState } from './ai/AcousticCommandBar';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { drawerVariants } from '../lib/motion';
 import {
@@ -30,6 +31,8 @@ const AIAssistantWidget = () => {
     activeConversation,
     sending,
     streamingContent,
+    executionPhase,
+    liveProgress,
     chatError,
     canRetry,
     actionBusyId,
@@ -51,6 +54,8 @@ const AIAssistantWidget = () => {
 
   const {
     isListening,
+    interimTranscript,
+    isTranscribing,
     voiceError,
     clearVoiceError,
     stopListening,
@@ -58,6 +63,14 @@ const AIAssistantWidget = () => {
   } = useSpeechRecognition({
     getBaseText: () => inputRef.current,
     onTranscript: (spokenText) => setInput(spokenText)
+  });
+
+  const commandState = resolveUnifiedCommandState({
+    isListening,
+    isTranscribing,
+    sending,
+    executionPhase,
+    chatError
   });
 
   useEffect(() => {
@@ -137,10 +150,11 @@ const AIAssistantWidget = () => {
               </div>
               <div className="min-w-0">
                 <h2 className="text-[13px] font-bold tracking-wider text-primary truncate">
-                  CENTRALOPS AI ASSISTANT
+                  CENTRALOPS AI
                 </h2>
                 <p className="text-[11px] text-secondary truncate">
-                  {String(user?.role || 'employee').toUpperCase()} Scope · {aiConfig?.activeProvider || 'local-engine'}
+                  {String(user?.role || 'employee').toUpperCase()} Scope · {aiConfig?.activeProvider || 'local-engine'} ·{' '}
+                  <span className="font-mono text-[#e8cf88]">{commandState.replace(/_/g, ' ')}</span>
                 </p>
               </div>
             </div>
@@ -250,7 +264,7 @@ const AIAssistantWidget = () => {
                   <span className="w-1.5 h-1.5 rounded-full bg-[#e8cf88] animate-pulse [animation-delay:150ms]" />
                   <span className="w-1.5 h-1.5 rounded-full bg-[#e8cf88] animate-pulse [animation-delay:300ms]" />
                 </div>
-                <span>CENTRALOPS AI is thinking...</span>
+                <span>{liveProgress?.label || 'CENTRALOPS AI is thinking...'}</span>
               </div>
             )}
 
@@ -283,9 +297,13 @@ const AIAssistantWidget = () => {
           )}
 
           {isListening && (
-            <div className="mx-3 mb-1 px-2.5 py-1 rounded-lg bg-rose-500/12 border border-rose-500/30 text-[11px] text-rose-300 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping" />
-              <span>Listening — review text below, then send</span>
+            <div className="mx-3 mb-1 px-2.5 py-1.5 rounded-lg bg-[#d4af37]/10 border border-[#d4af37]/30 text-[11px] text-[#e8cf88] flex items-center gap-2 min-w-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping flex-shrink-0" />
+              <span className="truncate">
+                {interimTranscript
+                  ? `Transcript: "${interimTranscript}"`
+                  : 'Listening — speak command, review below, then send'}
+              </span>
             </div>
           )}
 

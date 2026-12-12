@@ -467,22 +467,6 @@ function registerWorkforceAndTaskTools(registry) {
           (p) => p.name && String(promptText).toLowerCase().includes(String(p.name).toLowerCase())
         );
 
-      let cleanedTitle = String(args.title || promptText || '')
-        .replace(/^(please\s+)?(create|add|make|assign|open)\s+(a\s+)?(new\s+)?(critical|high|medium|low)?\s*(priority\s+)?task\s*(for\s+the\s+[\w\s]+?team\s*|for\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s*)?(to\s+)?/i, '')
-        .replace(/\bby\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|next\s+week|\d{4}-\d{2}-\d{2})\b/i, '')
-        .trim();
-
-      if (!cleanedTitle || cleanedTitle.length < 3) {
-        throw new ClarificationError(
-          'Please specify what the task should be (for example: "Create a task for Ananya Menon to review FinTrack regression by Friday").',
-          { toolName: 'create_task', missingFields: ['title'], draftArgs: { assignedTo: String(assignee.userId), assigneeName: assignee.name } }
-        );
-      }
-
-      const title = (cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1)).slice(0, 120);
-      const deadlineDate = args.deadline
-        ? String(args.deadline).slice(0, 10)
-        : resolveDateISO(promptText, { defaultOffsetDays: 3 }).date;
       const priority =
         args.priority && VALID_TASK_PRIORITIES.includes(args.priority)
           ? args.priority
@@ -493,6 +477,32 @@ function registerWorkforceAndTaskTools(registry) {
               : /\blow\b/i.test(promptText)
                 ? 'low'
                 : 'medium';
+
+      let cleanedTitle = String(args.title || promptText || '')
+        .replace(/^(please\s+)?(create|add|make|assign|open)\s+(a\s+)?(new\s+)?(?:(?:critical|high|medium|low)[-\s]*)?(?:priority\s+)?task\s*(?:for\s+the\s+[\w\s]+?team\s*|for\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s*)?(?:to\s+)?/i, '')
+        .replace(/\bby\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|next\s+week|\d{4}-\d{2}-\d{2})\b/i, '')
+        .trim();
+
+      if (!cleanedTitle || cleanedTitle.length < 3) {
+        throw new ClarificationError(
+          'Please specify what the task should be (for example: "Create a task for Ananya Menon to review FinTrack regression by Friday").',
+          {
+            toolName: 'create_task',
+            missingFields: ['title'],
+            draftArgs: {
+              assignedTo: String(assignee.userId),
+              assigneeName: assignee.name,
+              priority,
+              ...(args.deadline ? { deadline: args.deadline } : {})
+            }
+          }
+        );
+      }
+
+      const title = (cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1)).slice(0, 120);
+      const deadlineDate = args.deadline
+        ? String(args.deadline).slice(0, 10)
+        : resolveDateISO(promptText, { defaultOffsetDays: 3 }).date;
 
       return {
         actionLabel: 'Create New Task',

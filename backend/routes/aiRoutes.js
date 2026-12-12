@@ -48,8 +48,10 @@ const analyticsQuestionValidation = [
 router.use(authenticate);
 router.use(aiLimiter);
 
-// Core config, overview & legacy endpoints
+// Core config, kill-switch, overview & legacy endpoints
 router.get('/config', aiController.getConfig);
+router.get('/kill-switch', aiController.getKillSwitch);
+router.put('/kill-switch', authorize('admin'), aiController.updateKillSwitch);
 router.get('/tools', aiController.listOperatorTools);
 router.get('/overview', aiController.getOverview);
 router.post('/query', queryValidation, aiController.query);

@@ -1,6 +1,7 @@
 const meetingService = require('../../meetingService');
 const googleCalendarService = require('../../googleCalendarService');
 const alertService = require('../../alertService');
+const { incidentService, SEVERITY_LEVELS } = require('../../incidentService');
 const meetingIntelligenceService = require('../meetingIntelligenceService');
 const predictiveAlertService = require('../predictiveAlertService');
 const {
@@ -84,7 +85,40 @@ function registerMeetingAndAlertTools(registry) {
       const existingSameDay = data.meetings.filter(
         (m) => String(m.date).startsWith(date) && m.status !== 'cancelled'
       );
-      const conflicts = existingSameDay.filter((m) => m.startTime < endTime && m.endTime > startTime);
+      let conflicts = existingSameDay.filter((m) => m.startTime < endTime && m.endTime > startTime);
+      let alternatives = [];
+      let fbQueried = false;
+
+      const warnings = [];
+      let fbStatusLabel = null;
+      try {
+        const availability = await meetingService.checkParticipantAvailability(
+          {
+            date,
+            startTime,
+            endTime,
+            participantIds: selected.map((s) => String(s.userId))
+          },
+          user
+        );
+        if (availability) {
+          conflicts = availability.conflicts || conflicts;
+          alternatives = availability.suggestedAlternatives || [];
+          fbQueried = Boolean(availability.googleFreeBusy?.queried);
+          fbStatusLabel = availability.statusLabel;
+          if (availability.googleFreeBusy?.needsReauthorization) {
+            warnings.push(
+              'Google Calendar FreeBusy permission missing (calendar.events.freebusy): participant availability is Unknown / Not Verified. Re-authorize Google Calendar to verify external conflicts.'
+            );
+          } else if (availability.availabilityStatus === 'unknown_not_verified') {
+            warnings.push(
+              `Google Calendar availability is Unknown / Not Verified for one or more participants (${availability.googleFreeBusy?.reason || 'unverified'}).`
+            );
+          }
+        }
+      } catch {
+        // Fallback to local overlap check if availability lookup fails transiently
+      }
 
       const cleanedTitle = String(args.title || promptText || '')
         .replace(/^(please\s+)?(schedule|book|set\s+up|create|arrange)\s+(a\s+)?(new\s+)?(google\s+meet\s+)?(meeting|sync|call|review|standup)\s*(with\s+my\s+[\w\s]*team|with\s+[\w\s,&]+?)?(?:\s+(?:to|about|for|on)\s+)?/i, '')
@@ -94,10 +128,17 @@ function registerMeetingAndAlertTools(registry) {
         ? `${cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1)}`.slice(0, 100)
         : 'Team Alignment Review';
 
-      const warnings = [];
       if (conflicts.length > 0) {
+        const first = conflicts[0];
+        const range = first.startTime
+          ? `${first.startTime}-${first.endTime}`
+          : `${first.localStart || String(first.start || '').slice(11, 16)}-${first.localEnd || String(first.end || '').slice(11, 16)}`;
+        const sourceTag = first.source === 'google_calendar' ? 'Google Calendar FreeBusy' : 'CentralOps';
+        const altMsg = alternatives[0]
+          ? ` Suggested alternative: ${alternatives[0].date} ${alternatives[0].startTime}-${alternatives[0].endTime} (${alternatives[0].statusLabel || ''}).`
+          : '';
         warnings.push(
-          `Overlap warning: "${conflicts[0].title}" runs ${conflicts[0].startTime}-${conflicts[0].endTime} on ${date}.`
+          `Overlap warning (${sourceTag}): "${first.title}" runs ${range} on ${date}.${altMsg}`
         );
       }
       if (!args.participants?.length && resolveMultipleEmployees(promptText, invitees, memoryContext).length === 0 && !resolveDepartment(promptText, data) && selected.length > 0) {
@@ -107,7 +148,7 @@ function registerMeetingAndAlertTools(registry) {
       return {
         actionLabel: 'Schedule Meeting',
         summary: `Schedule "${title}" on ${date} (${startTime}–${endTime}) with ${selected.map((s) => s.name).join(', ') || 'team'} (Google Calendar + Google Meet auto-sync).`,
-        reasoning: `Selected ${selected.length} authorized team member(s) from your scheduling scope.`,
+        reasoning: `Selected ${selected.length} authorized team member(s) from your scheduling scope${fbStatusLabel ? ` (${fbStatusLabel})` : fbQueried ? ' and checked Google Calendar FreeBusy availability' : ''}.`,
         warnings,
         args: {
           title,
@@ -222,11 +263,36 @@ function registerMeetingAndAlertTools(registry) {
       const nextStart = updates.startTime || meeting.startTime;
       const nextEnd = updates.endTime || meeting.endTime;
 
+      const warnings = meeting.googleEventId
+        ? ['Connected Google Calendar invitees will receive updated time notifications.']
+        : [];
+      try {
+        const availability = await meetingService.checkParticipantAvailability(
+          {
+            date: nextDate,
+            startTime: nextStart,
+            endTime: nextEnd,
+            participantIds: meeting.participants || [],
+            excludeMeetingId: meeting.id
+          },
+          data?.currentUser || { id: meeting.organizer, role: 'admin' }
+        );
+        if (availability && !availability.available && availability.conflicts.length > 0) {
+          const first = availability.conflicts[0];
+          const altMsg = availability.suggestedAlternatives?.[0]
+            ? ` Alternative: ${availability.suggestedAlternatives[0].date} ${availability.suggestedAlternatives[0].startTime}-${availability.suggestedAlternatives[0].endTime}.`
+            : '';
+          warnings.push(`Overlap warning: "${first.title}" conflicts at the requested time.${altMsg}`);
+        }
+      } catch {
+        // Non-blocking in prepare
+      }
+
       return {
         actionLabel: 'Reschedule Meeting',
         summary: `Reschedule meeting #${meeting.id} ("${meeting.title}") to ${nextDate} (${nextStart}–${nextEnd}) and synchronize Google Calendar.`,
         reasoning: `Matched meeting #${meeting.id} in authorized scope.`,
-        warnings: meeting.googleEventId ? ['Connected Google Calendar invitees will receive updated time notifications.'] : [],
+        warnings,
         args: { meetingId: String(meeting.id), updates }
       };
     },
@@ -455,11 +521,22 @@ function registerMeetingAndAlertTools(registry) {
     name: 'suggest_meeting_slots',
     module: 'meetings',
     label: 'Suggest Available Meeting Slots',
-    description: 'Find conflict-free time slots for a meeting with selected participants.',
+    description: 'Find conflict-free time slots for a meeting with selected participants across CentralOps and Google Calendar FreeBusy.',
     allowedRoles: ['admin', 'manager'],
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'YYYY-MM-DD' },
+        startTime: { type: 'string', description: 'HH:MM' },
+        endTime: { type: 'string', description: 'HH:MM' },
+        durationMinutes: { type: 'number' },
+        participantIds: { type: 'array', items: { type: 'string' } },
+        timeZone: { type: 'string' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext }) {
       const matched = resolveMultipleEmployees(promptText, data.employees, memoryContext);
       const date = args.date || resolveDateISO(promptText, { defaultOffsetDays: 1 }).date;
@@ -469,20 +546,24 @@ function registerMeetingAndAlertTools(registry) {
         args: {
           query: promptText,
           date,
+          ...(args.startTime ? { startTime: args.startTime } : {}),
+          ...(args.endTime ? { endTime: args.endTime } : {}),
+          ...(args.durationMinutes ? { durationMinutes: args.durationMinutes } : {}),
+          ...(args.timeZone ? { timeZone: args.timeZone } : {}),
           participantIds: args.participantIds || matched.map((e) => String(e.userId))
         }
       };
     },
     async execute({ args, user }) {
       const res = await meetingIntelligenceService.suggestMeetingSlots(args, user);
-      const slots = (res.suggestedSlots || res.slots || [])
+      const slots = (res.suggestedSlots || (res.slots || []).filter((s) => s.status !== 'conflict'))
         .slice(0, 5)
-        .map((s) => `- **${s.date || args.date} ${s.startTime}–${s.endTime}**${s.reason ? ` (${s.reason})` : ''}`)
+        .map((s) => `- **${s.date || args.date} ${s.startTime}–${s.endTime}** (${s.statusLabel || (s.available === true ? 'Available (Verified)' : 'Unknown / Not Verified')})`)
         .join('\n');
       return {
         recordType: 'meeting_slots',
         route: '/meetings',
-        message: `### Suggested Conflict-Free Meeting Slots (${args.date})\n${slots || 'No open slots returned.'}`,
+        message: `### Meeting Time Slots (${res.date || args.date} · Status: ${res.statusLabel || res.availabilityStatus})\n${slots || 'No open slots returned.'}\n\n_${res.note}_`,
         record: res
       };
     }
@@ -578,7 +659,7 @@ function registerMeetingAndAlertTools(registry) {
     name: 'create_incident',
     module: 'alerts',
     label: 'Report Operational Incident',
-    description: 'Create/escalate an Incident Report (INCIDENT_REPORT) and alert active staff.',
+    description: 'Create an Incident Report (INCIDENT_REPORT) with SLA deadlines, severity/priority, responsible manager, timeline, and notifications.',
     allowedRoles: ['admin', 'manager'],
     kind: 'mutation',
     requiresConfirmation: true,
@@ -588,26 +669,32 @@ function registerMeetingAndAlertTools(registry) {
       properties: {
         title: { type: 'string' },
         message: { type: 'string' },
-        severity: { type: 'string', enum: ['low', 'medium', 'high'] },
-        department: { type: 'string' }
+        severity: { type: 'string', enum: SEVERITY_LEVELS },
+        priority: { type: 'string', enum: SEVERITY_LEVELS },
+        category: { type: 'string' },
+        department: { type: 'string' },
+        assignedTo: { type: 'string' },
+        responsibleManagerId: { type: 'string' }
       },
       required: ['title', 'message']
     },
     async prepare({ promptText, args, data, ClarificationError }) {
       const lower = String(promptText || '').toLowerCase();
       const severity =
-        args.severity && ['low', 'medium', 'high'].includes(args.severity)
-          ? args.severity
-          : /\blow\b/.test(lower)
-            ? 'low'
-            : /\bmedium\b/.test(lower)
-              ? 'medium'
-              : 'high';
+        args.severity && SEVERITY_LEVELS.includes(String(args.severity).toLowerCase())
+          ? String(args.severity).toLowerCase()
+          : /\bcritical\b/.test(lower)
+            ? 'critical'
+            : /\blow\b/.test(lower)
+              ? 'low'
+              : /\bmedium\b/.test(lower)
+                ? 'medium'
+                : 'high';
 
       const { title, message } = extractAlertTitleAndMessage(
         promptText,
         args,
-        /^(please\s+)?(create|report|log|open|raise|escalate|file)\s+(an?\s+)?(high[- ]severity\s+|medium[- ]severity\s+|low[- ]severity\s+|critical\s+|urgent\s+)?(operational\s+)?incident(\s+report)?\s*(about|for|on|that|:)?\s*/i
+        /^(please\s+)?(create|report|log|open|raise|file)\s+(an?\s+)?(high[- ]severity\s+|medium[- ]severity\s+|low[- ]severity\s+|critical\s+|urgent\s+)?(operational\s+)?incident(\s+report)?\s*(about|for|on|that|:)?\s*/i
       );
 
       if (!message) {
@@ -621,36 +708,42 @@ function registerMeetingAndAlertTools(registry) {
 
       return {
         actionLabel: 'Report Operational Incident',
-        summary: `Log ${severity}-severity incident **"${title.slice(0, 90)}"** (${department}) and notify active staff.`,
-        reasoning: 'Prepared INCIDENT_REPORT via alertService.',
-        warnings: ['Broadcasts an active incident notification across CentralOps.'],
+        summary: `Log ${severity}-severity incident **"${title.slice(0, 90)}"** (${department}) with SLA tracking and notify responsible owners.`,
+        reasoning: 'Prepared INCIDENT_REPORT via incidentService with SLA deadlines and ownership.',
+        warnings: ['Notifies responsible managers/assignees and initializes incident SLA tracking.'],
         args: {
           type: 'INCIDENT_REPORT',
-          title: title.slice(0, 100),
+          title: title.slice(0, 120),
           message,
           severity,
-          department
+          priority: args.priority || severity,
+          category: args.category || 'operations',
+          department,
+          ...(args.assignedTo ? { assignedTo: String(args.assignedTo) } : {}),
+          ...(args.responsibleManagerId ? { responsibleManagerId: String(args.responsibleManagerId) } : {})
         }
       };
     },
     async execute({ args, user }) {
-      const incident = await alertService.createAlert({
-        type: 'INCIDENT_REPORT',
-        title: args.title,
-        message: args.message,
-        severity: args.severity || 'high',
-        priority: args.severity || 'high',
-        department: args.department || 'Operations',
-        createdBy: user.id,
-        createdByName: user.name,
-        createdByRole: user.role,
-        metadata: { source: 'ai-operator' }
-      });
+      const incident = await incidentService.createIncident(
+        {
+          title: args.title,
+          message: args.message,
+          severity: args.severity || 'high',
+          priority: args.priority || args.severity || 'high',
+          category: args.category || 'operations',
+          department: args.department || 'Operations',
+          assignedTo: args.assignedTo || null,
+          responsibleManagerId: args.responsibleManagerId || null,
+          metadata: { source: 'ai-operator' }
+        },
+        user
+      );
       return {
         recordType: 'incident',
         recordId: incident.id,
         route: '/alerts',
-        message: `Incident #${incident.id} ("${incident.title}") logged at **${incident.severity}** severity.`,
+        message: `Incident #${incident.id} ("${incident.title}") logged at **${incident.severity}** severity (Resolution SLA: ${incident.sla?.resolutionRemainingHuman || 'tracked'}).`,
         record: incident
       };
     }
@@ -754,6 +847,17 @@ function registerMeetingAndAlertTools(registry) {
       };
     },
     async execute({ args, user }) {
+      const existing = await incidentService.getIncidentById(String(args.alertId), user);
+      if (user?.role === 'employee') {
+        const uid = String(user.id);
+        const owner = existing.assignedTo || existing.userId || null;
+        if (owner && String(owner) !== uid) {
+          const err = new Error('You do not have authorization to acknowledge an incident assigned to another user.');
+          err.statusCode = 403;
+          err.isAuthorizationDenied = true;
+          throw err;
+        }
+      }
       const updated = await alertService.acknowledgeAlert(String(args.alertId), user.id);
       return {
         recordType: 'alert',
@@ -792,7 +896,8 @@ function registerMeetingAndAlertTools(registry) {
         args: { alertId: String(target.id), alertTitle: target.title }
       };
     },
-    async execute({ args }) {
+    async execute({ args, user }) {
+      await incidentService.getIncidentById(String(args.alertId), user);
       const updated = await alertService.resolveAlert(String(args.alertId));
       return {
         recordType: 'alert',

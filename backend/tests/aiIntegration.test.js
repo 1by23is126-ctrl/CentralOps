@@ -417,6 +417,10 @@ test('Conversation management, SSE streaming, input validation, and intelligence
   assert.ok(streamRes.raw.includes('event: done'));
 
   // Priority queue, BI, ask, reports, predictive alerts, command search, meeting prep
+  const currentMeetings = JSON.parse(fs.readFileSync(path.join(tempDataDir, 'meetings.json'), 'utf8'));
+  const sampleMeetingId = currentMeetings[0]?.id;
+  assert.ok(sampleMeetingId, 'Expected at least one meeting record for prep and intelligence checks');
+
   const [pq, bi, ask, rep, pred, cmd, prep] = await Promise.all([
     apiReq('GET', '/ai/priority-queue', { token: adminToken }),
     apiReq('GET', '/ai/analytics/bi', { token: adminToken }),
@@ -424,7 +428,7 @@ test('Conversation management, SSE streaming, input validation, and intelligence
     apiReq('POST', '/ai/reports/generate', { token: adminToken, body: { reportType: 'project_status' } }),
     apiReq('GET', '/ai/alerts/predictive', { token: adminToken }),
     apiReq('GET', '/ai/command-search?q=Engineering', { token: adminToken }),
-    apiReq('GET', '/ai/meetings/1/prep', { token: adminToken })
+    apiReq('GET', `/ai/meetings/${sampleMeetingId}/prep`, { token: adminToken })
   ]);
 
   assert.equal(pq.status, 200);
@@ -439,7 +443,7 @@ test('Conversation management, SSE streaming, input validation, and intelligence
     apiReq('POST', '/ai/draft-brief', { token: managerToken, body: { briefType: 'standup' } }),
     apiReq('POST', '/ai/tasks/recommend-assignee', { token: managerToken, body: { title: 'Fix API timeout', department: 'Engineering' } }),
     apiReq('POST', '/ai/tasks/breakdown', { token: managerToken, body: { title: 'Migrate Auth Service', estimatedHours: 16 } }),
-    apiReq('POST', '/ai/meetings/1/intelligence', {
+    apiReq('POST', `/ai/meetings/${sampleMeetingId}/intelligence`, {
       token: adminToken,
       body: { transcriptText: 'Ananya Menon will fix OAuth refresh by Friday. Action: verify staging logs.', saveToMeeting: false }
     })

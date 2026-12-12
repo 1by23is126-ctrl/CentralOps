@@ -288,4 +288,102 @@ describe('Meetings Google Meet Integration UI', () => {
     expect(generateCheckbox.checked).toBe(true);
     expect(generateCheckbox.disabled).toBe(false);
   });
+
+  test('displays Unknown / Not Verified and Verified Available availability statuses cleanly in Meetings UI', async () => {
+    mockApiGet.mockImplementation((url) => {
+      if (url === '/meetings') return Promise.resolve({ data: { data: { meetings: [] } } });
+      if (url.startsWith('/meetings/google/status')) {
+        return Promise.resolve({
+          data: {
+            data: {
+              googleCalendar: {
+                configured: true,
+                connected: true,
+                needsReauthorization: true,
+                freeBusyAuthorized: false,
+                calendarId: 'primary',
+                defaultTimeZone: 'Asia/Kolkata',
+              },
+            },
+          },
+        });
+      }
+      if (url === '/meetings/invitees') {
+        return Promise.resolve({
+          data: { data: { employees: [{ userId: '3', id: '3', name: 'Ananya Menon', email: 'ananya.menon@nexoratech.in' }] } },
+        });
+      }
+      return Promise.resolve({ data: { data: {} } });
+    });
+
+    mockApiPost.mockResolvedValueOnce({
+      data: {
+        data: {
+          availabilityStatus: 'unknown_not_verified',
+          statusLabel: 'Unknown / Not Verified',
+          needsReauthorization: true,
+          note: 'Google Calendar requires re-authorization for calendar.events.freebusy.',
+          participantStatuses: [
+            { userId: '3', name: 'Ananya Menon', status: 'unknown_not_verified', statusLabel: 'Unknown / Not Verified' },
+          ],
+          slots: [
+            { date: '2026-12-22', startTime: '09:30', endTime: '10:30', available: null, status: 'unknown_not_verified' },
+            { date: '2026-12-22', startTime: '11:00', endTime: '12:00', available: false, status: 'conflict' },
+            { date: '2026-12-22', startTime: '14:00', endTime: '15:00', available: true, status: 'verified_available' },
+          ],
+        },
+      },
+    });
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <Meetings />
+        </MemoryRouter>
+      );
+    });
+    await flush();
+
+    // Re-authorize FreeBusy button shown in Calendar settings modal
+    const calendarSettingsBtn = Array.from(document.querySelectorAll('button')).find((b) =>
+      /Google Calendar|Calendar Settings/i.test(b.textContent || '')
+    );
+    expect(calendarSettingsBtn).toBeTruthy();
+    await act(async () => {
+      calendarSettingsBtn.click();
+    });
+    await flush();
+    expect(document.body.textContent).toMatch(/Re-authorize FreeBusy/i);
+
+    const closeModalBtn = Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').trim() === 'Close');
+    if (closeModalBtn) {
+      await act(async () => {
+        closeModalBtn.click();
+      });
+      await flush();
+    }
+
+    // Open scheduling modal and check availability slots UI
+    await act(async () => {
+      document.querySelector('[data-testid="create-meeting-btn"]').click();
+    });
+    await flush();
+
+    const suggestBtn = Array.from(document.querySelectorAll('button')).find((b) =>
+      /Suggest available slots/i.test(b.textContent || '')
+    );
+    expect(suggestBtn).toBeTruthy();
+    await act(async () => {
+      suggestBtn.click();
+    });
+    await flush();
+
+    const panel = document.querySelector('[data-testid="slot-advice-panel"]');
+    expect(panel).not.toBeNull();
+    expect(panel.textContent).toMatch(/Unknown \/ Not Verified/i);
+    expect(panel.textContent).toMatch(/Ananya Menon: Unknown \/ Not Verified/i);
+    expect(panel.textContent).toMatch(/09:30–10:30\s*\(Unverified\)/i);
+    expect(panel.textContent).toMatch(/11:00–12:00\s*\(Conflict\)/i);
+    expect(panel.textContent).toMatch(/14:00–15:00\s*\(Verified\)/i);
+  });
 });

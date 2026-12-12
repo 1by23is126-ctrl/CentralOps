@@ -8,6 +8,7 @@ const predictiveAlertService = require('../services/ai/predictiveAlertService');
 const meetingIntelligenceService = require('../services/ai/meetingIntelligenceService');
 const reportService = require('../services/ai/reportService');
 const aiToolService = require('../services/ai/aiToolService');
+const systemConfigService = require('../services/systemConfigService');
 
 class AIController {
   async getConfig(req, res, next) {
@@ -15,6 +16,7 @@ class AIController {
       const legacy = aiService.getConfig(req.user);
       const providerConfig = aiProvider.getConfig();
       const tools = aiToolService.listAuthorizedTools(req.user);
+      const sysCfg = await systemConfigService.getConfig();
       res.status(200).json({
         status: 'success',
         data: {
@@ -25,9 +27,41 @@ class AIController {
             voiceInputSupported: true,
             voiceOutputEnabled: false,
             operatorMode: 'unified-voice-text-operator',
-            operatorToolsCount: tools.length
+            operatorToolsCount: tools.length,
+            aiEnabled: sysCfg.aiEnabled,
+            automationEnabled: sysCfg.automationEnabled,
+            killSwitchReason: sysCfg.killSwitchReason
           }
         }
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getKillSwitch(_req, res, next) {
+    try {
+      const config = await systemConfigService.getConfig();
+      res.status(200).json({
+        status: 'success',
+        data: { killSwitch: config }
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateKillSwitch(req, res, next) {
+    try {
+      const { aiEnabled, automationEnabled, reason } = req.body || {};
+      const updated = await systemConfigService.setKillSwitch(
+        { aiEnabled, automationEnabled, reason },
+        req.user
+      );
+      res.status(200).json({
+        status: 'success',
+        message: 'System AI & automation kill switch updated',
+        data: { killSwitch: updated }
       });
     } catch (error) {
       next(error);
@@ -57,6 +91,7 @@ class AIController {
         });
       }
 
+      await systemConfigService.assertAIEnabled();
       const result = await aiService.answerQuery(req.body.query, req.user);
       res.status(200).json({
         status: 'success',
@@ -78,6 +113,7 @@ class AIController {
         });
       }
 
+      await systemConfigService.assertAIEnabled();
       const brief = await aiService.draftOperationalBrief(req.body.briefType || 'standup', req.user);
       res.status(200).json({
         status: 'success',
@@ -90,6 +126,7 @@ class AIController {
 
   async runScan(req, res, next) {
     try {
+      await systemConfigService.assertAIEnabled();
       const result = await aiService.runOperationsScan(req.user);
       res.status(200).json({
         status: 'success',
@@ -153,8 +190,9 @@ class AIController {
       if (!errors.isEmpty()) {
         return res.status(400).json({ status: 'error', message: errors.array()[0]?.msg || 'Invalid chat request', errors: errors.array() });
       }
+      const idempotencyKey = req.headers['idempotency-key'] || req.body?.idempotencyKey || null;
       const result = await chatOrchestrator.processChat(
-        { conversationId: req.body.conversationId, message: req.body.message },
+        { conversationId: req.body.conversationId, message: req.body.message, idempotencyKey },
         req.user
       );
       res.status(200).json({ status: 'success', data: result });
@@ -189,11 +227,13 @@ class AIController {
         }
       };
 
+      const idempotencyKey = req.headers['idempotency-key'] || req.body?.idempotencyKey || null;
       const result = await chatOrchestrator.processChat(
-        { conversationId: req.body.conversationId, message: req.body.message },
+        { conversationId: req.body.conversationId, message: req.body.message, idempotencyKey },
         req.user,
         {
           onChunk: (delta) => sendEvent('chunk', { delta }),
+          onProgress: (status) => sendEvent('status', status),
           signal: abortController.signal
         }
       );
@@ -285,6 +325,7 @@ class AIController {
       if (!errors.isEmpty()) {
         return res.status(400).json({ status: 'error', message: errors.array()[0]?.msg || 'Question is required' });
       }
+      await systemConfigService.assertAIEnabled();
       const answer = await intelligenceService.answerAnalyticsQuestion(req.body.question, req.user);
       res.status(200).json({ status: 'success', data: answer });
     } catch (error) {
@@ -369,6 +410,7 @@ class AIController {
 
   async generateReport(req, res, next) {
     try {
+      await systemConfigService.assertAIEnabled();
       const report = await reportService.generateReport(req.body || {}, req.user);
       res.status(200).json({ status: 'success', data: { report } });
     } catch (error) {

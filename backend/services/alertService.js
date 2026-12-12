@@ -42,7 +42,7 @@ class AlertService {
     const recipientIds = users.filter((u) => u.isActive).map((u) => u.id);
 
     await notificationService.createNotificationsForUsers(recipientIds, {
-      type: alert.severity === 'high' ? 'warning' : 'info',
+      type: alert.severity === 'high' || alert.severity === 'critical' ? 'warning' : 'info',
       title: alert.title || 'Operational Alert',
       message: alert.message,
       category: 'alerts',
@@ -95,10 +95,35 @@ class AlertService {
         throw error;
       }
 
+      const nowIso = new Date().toISOString();
+      const timeline = Array.isArray(alert.timeline) ? [...alert.timeline] : [];
+      if (alert.type === 'INCIDENT_REPORT' || alert.lifecycleStatus) {
+        timeline.push({
+          id: `tl-ack-${Date.now()}`,
+          type: 'status_change',
+          timestamp: nowIso,
+          actorId: String(acknowledgedBy),
+          actorName: null,
+          actorRole: null,
+          summary: 'Acknowledged via Alert Center.',
+          details: { to: 'acknowledged' }
+        });
+      }
+
       const updatedAlert = await dbService.update(COLLECTION, alertId, {
         acknowledged: true,
         acknowledgedBy,
-        acknowledgedAt: new Date().toISOString()
+        acknowledgedAt: nowIso,
+        ...(alert.type === 'INCIDENT_REPORT' || alert.lifecycleStatus
+          ? {
+              lifecycleStatus:
+                ['investigating', 'in-progress', 'resolved', 'closed'].includes(alert.lifecycleStatus)
+                  ? alert.lifecycleStatus
+                  : 'acknowledged',
+              firstRespondedAt: alert.firstRespondedAt || nowIso,
+              timeline
+            }
+          : {})
       });
 
       return updatedAlert;
@@ -117,8 +142,11 @@ class AlertService {
         throw error;
       }
 
+      const nowIso = new Date().toISOString();
       const updatedAlert = await dbService.update(COLLECTION, alertId, {
-        status: 'resolved'
+        status: 'resolved',
+        resolvedAt: alert.resolvedAt || nowIso,
+        ...(alert.type === 'INCIDENT_REPORT' || alert.lifecycleStatus ? { lifecycleStatus: 'resolved' } : {})
       });
 
       return updatedAlert;
@@ -151,6 +179,7 @@ class AlertService {
       active: alerts.filter(a => a.status === 'active').length,
       resolved: alerts.filter(a => a.status === 'resolved').length,
       bySeverity: {
+        critical: alerts.filter(a => a.severity === 'critical' && a.status === 'active').length,
         high: alerts.filter(a => a.severity === 'high' && a.status === 'active').length,
         medium: alerts.filter(a => a.severity === 'medium' && a.status === 'active').length,
         low: alerts.filter(a => a.severity === 'low' && a.status === 'active').length

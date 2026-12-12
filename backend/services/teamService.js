@@ -70,19 +70,25 @@ const getAllTeams = async (user) => {
   return enrichTeams(teams.filter(t => t.members.some(m => String(m.userId) === String(user.id))));
 };
 
+const createHttpError = (message, statusCode) => {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+};
+
 const getTeamById = async (id, user) => {
   const teams = await dbService.read('teams.json') || [];
-  const team = teams.find(t => t.id === id);
+  const team = teams.find(t => String(t.id) === String(id));
   
   if (!team) {
-    throw new Error('Team not found');
+    throw createHttpError('Team not found', 404);
   }
   
   // Check access rights
   if (user.role !== 'admin' && 
       String(team.managerId) !== String(user.id) && 
       !team.members.some(m => String(m.userId) === String(user.id))) {
-    throw new Error('Access denied');
+    throw createHttpError('Access denied', 403);
   }
   
   const [enriched] = await enrichTeams([team]);
@@ -91,17 +97,17 @@ const getTeamById = async (id, user) => {
 
 const updateTeam = async (id, data, user) => {
   const teams = await dbService.read('teams.json') || [];
-  const index = teams.findIndex(t => t.id === id);
+  const index = teams.findIndex(t => String(t.id) === String(id));
   
   if (index === -1) {
-    throw new Error('Team not found');
+    throw createHttpError('Team not found', 404);
   }
   
   const team = teams[index];
   
   // Only manager or admin can update
-  if (user.role !== 'admin' && team.managerId !== user.id) {
-    throw new Error('Access denied');
+  if (user.role !== 'admin' && String(team.managerId) !== String(user.id)) {
+    throw createHttpError('Access denied', 403);
   }
   
   teams[index] = {
@@ -118,38 +124,38 @@ const updateTeam = async (id, data, user) => {
 
 const deleteTeam = async (id, user) => {
   const teams = await dbService.read('teams.json') || [];
-  const team = teams.find(t => t.id === id);
+  const team = teams.find(t => String(t.id) === String(id));
   
   if (!team) {
-    throw new Error('Team not found');
+    throw createHttpError('Team not found', 404);
   }
   
-  if (user.role !== 'admin' && team.managerId !== user.id) {
-    throw new Error('Access denied');
+  if (user.role !== 'admin' && String(team.managerId) !== String(user.id)) {
+    throw createHttpError('Access denied', 403);
   }
   
-  const filtered = teams.filter(t => t.id !== id);
+  const filtered = teams.filter(t => String(t.id) !== String(id));
   await dbService.write('teams.json', filtered);
 };
 
 const addTeamMember = async (id, data, user) => {
   const { userId, role = 'member' } = data;
   const teams = await dbService.read('teams.json') || [];
-  const index = teams.findIndex(t => t.id === id);
+  const index = teams.findIndex(t => String(t.id) === String(id));
   
   if (index === -1) {
-    throw new Error('Team not found');
+    throw createHttpError('Team not found', 404);
   }
   
   const team = teams[index];
   
-  if (user.role !== 'admin' && team.managerId !== user.id) {
-    throw new Error('Access denied');
+  if (user.role !== 'admin' && String(team.managerId) !== String(user.id)) {
+    throw createHttpError('Access denied', 403);
   }
   
   // Check if member already exists
-  if (team.members.some(m => m.userId === userId)) {
-    throw new Error('User is already a team member');
+  if (team.members.some(m => String(m.userId) === String(userId))) {
+    throw createHttpError('User is already a team member', 400);
   }
   
   team.members.push({
@@ -176,19 +182,19 @@ const addTeamMember = async (id, data, user) => {
 
 const removeTeamMember = async (id, memberId, user) => {
   const teams = await dbService.read('teams.json') || [];
-  const index = teams.findIndex(t => t.id === id);
+  const index = teams.findIndex(t => String(t.id) === String(id));
   
   if (index === -1) {
-    throw new Error('Team not found');
+    throw createHttpError('Team not found', 404);
   }
   
   const team = teams[index];
   
-  if (user.role !== 'admin' && team.managerId !== user.id) {
-    throw new Error('Access denied');
+  if (user.role !== 'admin' && String(team.managerId) !== String(user.id)) {
+    throw createHttpError('Access denied', 403);
   }
   
-  team.members = team.members.filter(m => m.userId !== memberId);
+  team.members = team.members.filter(m => String(m.userId) !== String(memberId));
   team.updatedAt = new Date().toISOString();
   teams[index] = team;
   

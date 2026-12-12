@@ -85,6 +85,8 @@ class ReportService {
       title = `Monthly Performance Report — ${dateLabel}`;
       supportingData = {
         completionTrends: m.completionTrends,
+        monthOverMonth: m.monthOverMonth,
+        teamProductivity: m.teamProductivity,
         departments: m.departmentPerformance,
         employees: m.employeeProductivity.slice(0, 10)
       };
@@ -92,6 +94,9 @@ class ReportService {
       title = `Executive Operations Summary — ${dateLabel}`;
       supportingData = {
         departments: m.departmentPerformance,
+        teamProductivity: m.teamProductivity,
+        incidentAnalytics: m.incidentAnalytics,
+        operationalRisks: m.operationalRisks,
         projects: m.projectProgress,
         meetingsCount: data.meetings.length
       };

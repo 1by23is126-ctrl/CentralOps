@@ -2,9 +2,31 @@ const { v4: uuidv4 } = require('uuid');
 const auditService = require('../auditService');
 
 const CONFIRMATION_TTL_MS = 15 * 60 * 1000;
+const DEFAULT_TOOL_TIMEOUT_MS = Number(process.env.AI_TOOL_TIMEOUT_MS) || 15000;
+
+function getDefaultToolTimeoutMs() {
+  const configured = Number(process.env.AI_TOOL_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured >= 50 ? configured : DEFAULT_TOOL_TIMEOUT_MS;
+}
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function withTimeout(promise, timeoutMs, toolLabel) {
+  const ms = Number(timeoutMs) || getDefaultToolTimeoutMs();
+  let timerId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      const err = new Error(`Execution of "${toolLabel}" timed out after ${ms}ms.`);
+      err.statusCode = 504;
+      err.code = 'EXECUTION_TIMEOUT';
+      reject(err);
+    }, ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timerId) clearTimeout(timerId);
+  });
 }
 
 class ClarificationError extends Error {
@@ -107,6 +129,7 @@ class ActionRegistry {
         ? definition.allowedRoles
         : ['admin', 'manager', 'employee'],
       kind,
+      timeoutMs: Number(definition.timeoutMs) || null,
       idempotent:
         definition.idempotent !== undefined
           ? Boolean(definition.idempotent)
@@ -256,7 +279,7 @@ class ActionRegistry {
    */
   async prepareStep(
     toolName,
-    { promptText = '', args = {}, user, data, memoryContext = {}, priorPreparedSteps = [] }
+    { promptText = '', args = {}, user, data, memoryContext = {}, priorPreparedSteps = [], priorImmediateOutputs = [] }
   ) {
     const tool = this.assertAuthorized(toolName, user);
 
@@ -269,6 +292,7 @@ class ActionRegistry {
         data,
         memoryContext,
         priorPreparedSteps,
+        priorImmediateOutputs,
         ClarificationError
       });
     } else {
@@ -292,6 +316,8 @@ class ActionRegistry {
           ? Boolean(prepared.requiresConfirmation)
           : tool.requiresConfirmation,
       riskLevel: prepared.riskLevel || tool.riskLevel,
+      isBulk: Boolean(prepared.isBulk),
+      affectedCount: Number(prepared.affectedCount) || 1,
       actionLabel: prepared.actionLabel || tool.label,
       summary: prepared.summary || tool.label,
       reasoning: prepared.reasoning || `Authorized for ${String(user.role).toUpperCase()} scope.`,
@@ -309,10 +335,14 @@ class ActionRegistry {
 
     if (steps.length === 1) {
       const s = steps[0];
+      const requiresElevatedAuth = s.riskLevel === 'destructive' || Boolean(s.isBulk && (s.affectedCount || 1) > 1);
       return {
         confirmationId: uuidv4(),
         status: 'pending',
         isMultiStep: false,
+        isBulk: Boolean(s.isBulk),
+        affectedCount: Number(s.affectedCount) || 1,
+        requiresElevatedAuth,
         toolName: s.toolName,
         module: s.module,
         riskLevel: s.riskLevel,
@@ -332,11 +362,16 @@ class ActionRegistry {
       : steps.some((s) => s.riskLevel === 'sensitive')
         ? 'sensitive'
         : 'standard';
+    const hasBulk = steps.some((s) => s.isBulk && (s.affectedCount || 1) > 1);
+    const totalAffected = steps.reduce((sum, s) => sum + (Number(s.affectedCount) || 1), 0);
 
     return {
       confirmationId: uuidv4(),
       status: 'pending',
       isMultiStep: true,
+      isBulk: hasBulk,
+      affectedCount: totalAffected,
+      requiresElevatedAuth: highestRisk === 'destructive' || hasBulk,
       toolName: steps[0].toolName,
       module: 'multi_step',
       riskLevel: highestRisk,
@@ -367,12 +402,16 @@ class ActionRegistry {
     while (attempt < maxAttempts) {
       attempt += 1;
       try {
-        const result = await tool.execute({
-          args: validatedArgs,
-          user,
-          data,
-          previousResults
-        });
+        const result = await withTimeout(
+          tool.execute({
+            args: validatedArgs,
+            user,
+            data,
+            previousResults
+          }),
+          tool.timeoutMs,
+          tool.label
+        );
 
         const normalizedResult = {
           status: 'succeeded',
@@ -427,12 +466,16 @@ class ActionRegistry {
           recoveryNote = `Recovered from invalid time zone by normalizing to "${fallbackTz}".`;
           // Safe to retry once because validateTimeZone throws synchronously before any DB write
           try {
-            const healedResult = await tool.execute({
-              args: validatedArgs,
-              user,
-              data,
-              previousResults
-            });
+            const healedResult = await withTimeout(
+              tool.execute({
+                args: validatedArgs,
+                user,
+                data,
+                previousResults
+              }),
+              tool.timeoutMs,
+              tool.label
+            );
             return {
               status: 'succeeded',
               toolName: tool.name,

@@ -94,6 +94,8 @@ app.use('/api/interviews', interviewRoutes);
 app.use('/api/compliance', complianceRoutes);
 app.use('/api/audits', auditRoutes);
 app.use('/api/alerts', alertRoutes);
+app.use('/api/incidents', require('./routes/incidentRoutes'));
+app.use('/api/automations', require('./routes/automationRoutes'));
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/teams', require('./routes/teamRoutes'));
 app.use('/api/profile', require('./routes/profileRoutes'));
@@ -137,11 +139,22 @@ app.use(errorHandler);
 
 // Start server when run directly
 if (require.main === module) {
+  const automationScheduler = require('./services/automation/automationScheduler');
   const server = app.listen(PORT, () => {
     console.log(`🚀 CentralOps Backend running on port ${PORT}`);
     console.log(`📅 Started at: ${new Date().toISOString()}`);
     console.log(`🌍 Environment: ${process.env.NODE_ENV}`);
+    automationScheduler.start().catch((err) => {
+      console.error('Automation scheduler failed to start:', err.message);
+    });
   });
+
+  const gracefulShutdown = () => {
+    automationScheduler.stop();
+    server.close(() => process.exit(0));
+  };
+  process.on('SIGINT', gracefulShutdown);
+  process.on('SIGTERM', gracefulShutdown);
 
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {

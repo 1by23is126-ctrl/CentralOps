@@ -241,7 +241,7 @@ class MeetingIntelligenceService {
     return items[idx];
   }
 
-  async suggestMeetingSlots({ query = '', date = '', participantIds = [] }, user) {
+  async suggestMeetingSlots({ query = '', date = '', startTime = '10:00', endTime = '11:00', durationMinutes = null, participantIds = [], timeZone = null }, user) {
     if (user.role === 'employee') {
       const error = new Error('Only managers and administrators can run team scheduling assistance');
       error.statusCode = 403;
@@ -268,45 +268,50 @@ class MeetingIntelligenceService {
         return d.toISOString().split('T')[0];
       })();
 
-    const allMeetings = await dbService.findAll('meetings');
-    const participantIdSet = new Set([String(user.id), ...targetParticipants.map((p) => String(p.userId))]);
-
-    const dayMeetings = allMeetings.filter(
-      (m) =>
-        m.status !== 'cancelled' &&
-        String(m.date).startsWith(targetDate) &&
-        (participantIdSet.has(String(m.organizer)) || (m.participants || []).some((p) => participantIdSet.has(String(p))))
+    const availability = await meetingService.checkParticipantAvailability(
+      {
+        date: targetDate,
+        startTime,
+        endTime,
+        durationMinutes,
+        timeZone,
+        participantIds: targetParticipants.map((p) => String(p.userId))
+      },
+      user
     );
 
-    const candidateWindows = [
-      { startTime: '09:30', endTime: '10:30' },
-      { startTime: '11:00', endTime: '12:00' },
-      { startTime: '14:00', endTime: '15:00' },
-      { startTime: '16:00', endTime: '17:00' }
-    ];
+    const openSlots = (availability.slots || []).filter((s) => s.status !== 'conflict');
+    const suggestedSlots =
+      openSlots.length > 0 ? openSlots : (availability.suggestedAlternatives || []);
 
-    const slots = candidateWindows.map((win) => {
-      const conflicts = dayMeetings.filter((m) => m.startTime < win.endTime && m.endTime > win.startTime);
-      return {
-        date: targetDate,
-        startTime: win.startTime,
-        endTime: win.endTime,
-        available: conflicts.length === 0,
-        conflicts: conflicts.map((c) => ({ id: c.id, title: c.title, startTime: c.startTime, endTime: c.endTime }))
-      };
-    });
-
-    const googleStatus = await googleCalendarService.getConnectionStatus(user.id);
+    let note = 'Slots checked against CentralOps scheduled meetings and verified via live Google Calendar FreeBusy.';
+    if (availability.googleFreeBusy.needsReauthorization) {
+      note = 'Google Calendar requires re-authorization for calendar.events.freebusy; candidate slots with no CentralOps conflicts are marked Unknown / Not Verified externally.';
+    } else if (!availability.googleFreeBusy.queried || availability.availabilityStatus === 'unknown_not_verified') {
+      note = 'Google Calendar FreeBusy could not verify all participants; slots with no CentralOps conflicts are marked Unknown / Not Verified.';
+    }
 
     return {
       suggestedTitle: query ? query.slice(0, 90) : 'Team Project Review',
-      date: targetDate,
-      participants: targetParticipants.map((p) => ({ userId: p.userId, name: p.name, email: p.email, department: p.department })),
-      slots,
-      googleCalendarConnected: googleStatus.connected,
-      note: googleStatus.connected
-        ? 'Slots checked against CentralOps scheduled meetings. Confirming will create the meeting and sync to your Google Calendar.'
-        : 'Slots checked against CentralOps scheduled meetings. Your Google Calendar is currently disconnected, so external calendar availability was not queried.'
+      date: availability.date,
+      timeZone: availability.timeZone,
+      availabilityStatus: availability.availabilityStatus,
+      statusLabel: availability.statusLabel,
+      participants: targetParticipants.map((p) => ({
+        userId: p.userId,
+        name: p.name,
+        email: p.email,
+        department: p.department
+      })),
+      participantStatuses: availability.participantStatuses,
+      slots: availability.slots,
+      suggestedSlots,
+      suggestedAlternatives: availability.suggestedAlternatives,
+      googleCalendarConnected: availability.googleFreeBusy.connected,
+      googleFreeBusyQueried: availability.googleFreeBusy.queried,
+      needsReauthorization: availability.googleFreeBusy.needsReauthorization,
+      warnings: availability.warnings,
+      note
     };
   }
 }

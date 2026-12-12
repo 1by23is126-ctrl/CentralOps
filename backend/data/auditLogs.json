@@ -1102,5 +1102,52 @@
     "id": "114",
     "createdAt": "2026-12-11T16:44:22.213Z",
     "updatedAt": "2026-12-11T16:44:22.214Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-12T08:41:27.078Z",
+    "id": "115",
+    "createdAt": "2026-12-12T08:41:27.082Z",
+    "updatedAt": "2026-12-12T08:41:27.082Z"
+  },
+  {
+    "action": "MEETING_DELETED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "1",
+    "details": {
+      "title": "Weekly Executive & Management Review",
+      "googleEventId": null
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-12T08:43:00.722Z",
+    "id": "116",
+    "createdAt": "2026-12-12T08:43:00.723Z",
+    "updatedAt": "2026-12-12T08:43:00.723Z"
+  },
+  {
+    "action": "MEETING_DELETED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "2",
+    "details": {
+      "title": "Engineering Architecture & Incident Postmortem",
+      "googleEventId": null
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-12T08:43:04.716Z",
+    "id": "117",
+    "createdAt": "2026-12-12T08:43:04.717Z",
+    "updatedAt": "2026-12-12T08:43:04.717Z"
   }
 ]

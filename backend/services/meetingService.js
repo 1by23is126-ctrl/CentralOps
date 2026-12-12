@@ -176,6 +176,485 @@ class MeetingService {
     return { activeParticipantIds, attendees, participantDetails, warnings };
   }
 
+  formatAvailabilityConflictMessage(availability) {
+    if (!availability || !availability.conflicts?.length) return '';
+    const conflictSummary = availability.conflicts
+      .slice(0, 2)
+      .map((c) => {
+        const range = c.startTime
+          ? `${c.startTime}–${c.endTime}`
+          : `${c.localStart || googleCalendarService.formatIsoToHHMM(c.start, availability.timeZone)}–${c.localEnd || googleCalendarService.formatIsoToHHMM(c.end, availability.timeZone)}`;
+        return `${c.title} (${range} ${availability.timeZone || ''})`.trim();
+      })
+      .join('; ');
+    const altSummary = availability.suggestedAlternatives?.[0]
+      ? ` Suggested alternative: ${availability.suggestedAlternatives[0].date} ${availability.suggestedAlternatives[0].startTime}–${availability.suggestedAlternatives[0].endTime}.`
+      : '';
+    return `Scheduling conflict detected: ${conflictSummary}.${altSummary}`;
+  }
+
+  /**
+   * Checks both CentralOps scheduled meetings AND live Google Calendar FreeBusy API
+   * (when connected) for the acting user and all requested participants, returning
+   * conflict details plus alternative conflict-free candidate windows.
+   */
+  async checkParticipantAvailability(
+    { date, startTime = '10:00', endTime = '11:00', participantIds = [], timeZone = null, excludeMeetingId = null, durationMinutes = null },
+    actingUser
+  ) {
+    const normalizedDate = this.normalizeDate(date);
+    if (!normalizedDate || !/^\d{4}-\d{2}-\d{2}$/.test(normalizedDate)) {
+      const error = new Error('A valid target date (YYYY-MM-DD) is required to check availability');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    this.validateTimeRange(startTime, endTime);
+    const tz = googleCalendarService.validateTimeZone(timeZone);
+
+    if (actingUser && typeof actingUser === 'object') {
+      await this.enforceManagerParticipantScope(participantIds || [], actingUser);
+    }
+
+    const { activeParticipantIds, attendees, participantDetails, warnings } = await this.resolveParticipantAttendees(
+      participantIds || []
+    );
+
+    const [employees, users, allMeetings] = await Promise.all([
+      dbService.findAll('employees'),
+      dbService.findAll('users'),
+      dbService.findAll(COLLECTION)
+    ]);
+
+    const employeeByUserId = new Map(employees.map((e) => [String(e.userId), e]));
+    const userById = new Map(users.map((u) => [String(u.id), u]));
+
+    const actorId = actingUser && typeof actingUser === 'object' ? String(actingUser.id) : actingUser ? String(actingUser) : null;
+    const actorEmp = actorId ? employeeByUserId.get(actorId) : null;
+    const actorUser = actorId ? userById.get(actorId) : null;
+    const actorEmail = (actorEmp?.email || actorUser?.email || '').trim().toLowerCase();
+
+    const emailToParticipant = new Map();
+    for (const p of participantDetails) {
+      if (p.email) emailToParticipant.set(p.email.toLowerCase(), p);
+    }
+    if (EMAIL_REGEX.test(actorEmail) && !emailToParticipant.has(actorEmail)) {
+      emailToParticipant.set(actorEmail, {
+        userId: actorId,
+        name: actorEmp?.name || actorUser?.name || actingUser?.name || `User ${actorId}`,
+        email: actorEmail
+      });
+    }
+
+    const participantIdSet = new Set([actorId, ...activeParticipantIds].filter(Boolean));
+    const allQueryEmails = Array.from(emailToParticipant.keys());
+
+    // 1. CentralOps internal meeting conflicts for `normalizedDate`
+    const internalDayMeetings = allMeetings.filter(
+      (m) =>
+        m.status !== 'cancelled' &&
+        String(m.id) !== String(excludeMeetingId || '') &&
+        this.normalizeDate(m.date) === normalizedDate &&
+        (participantIdSet.has(String(m.organizer)) ||
+          (m.participants || []).some((pid) => participantIdSet.has(String(pid))))
+    );
+
+    const conflicts = [];
+    for (const m of internalDayMeetings) {
+      if (m.startTime < endTime && m.endTime > startTime) {
+        const overlappingIds = [
+          String(m.organizer),
+          ...(m.participants || []).map(String)
+        ].filter((id) => participantIdSet.has(id));
+        const overlappingNames = Array.from(new Set(overlappingIds)).map(
+          (id) => employeeByUserId.get(id)?.name || userById.get(id)?.name || `User ${id}`
+        );
+        conflicts.push({
+          source: 'centralops',
+          meetingId: m.id,
+          title: m.title,
+          date: normalizedDate,
+          startTime: m.startTime,
+          endTime: m.endTime,
+          participants: overlappingNames
+        });
+      }
+    }
+
+    // 2. Live Google Calendar FreeBusy check for organizer + participant emails
+    const dayStartIso = googleCalendarService.localDateTimeToIso(normalizedDate, '00:00', tz);
+    const dayEndIso = googleCalendarService.localDateTimeToIso(normalizedDate, '23:59', tz);
+    const reqStartMs = Date.parse(googleCalendarService.localDateTimeToIso(normalizedDate, startTime, tz));
+    const reqEndMs = Date.parse(googleCalendarService.localDateTimeToIso(normalizedDate, endTime, tz));
+
+    let googleFreeBusy = {
+      queried: false,
+      connected: false,
+      timeZone: tz,
+      calendars: {},
+      calendarErrors: {},
+      reason: null
+    };
+
+    if (actorId && typeof googleCalendarService.queryFreeBusy === 'function') {
+      try {
+        const fbRes = await googleCalendarService.queryFreeBusy(actorId, {
+          timeMin: dayStartIso,
+          timeMax: dayEndIso,
+          emails: allQueryEmails,
+          timeZone: tz
+        });
+        googleFreeBusy = fbRes;
+        if (fbRes.needsReauthorization || fbRes.status === 'insufficient_permissions') {
+          warnings.push(
+            fbRes.reason ||
+              'Google Calendar FreeBusy permission (calendar.events.freebusy) is missing. Re-authorize Google Calendar to verify participant availability.'
+          );
+        } else if (!fbRes.queried && fbRes.reason) {
+          warnings.push(`Google Calendar FreeBusy unavailable (${fbRes.reason}); participant availability is Unknown / Not Verified.`);
+        }
+        if (fbRes.queried && fbRes.calendarErrors && Object.keys(fbRes.calendarErrors).length > 0) {
+          for (const [calKey, errs] of Object.entries(fbRes.calendarErrors)) {
+            const owner = emailToParticipant.get(calKey.toLowerCase());
+            warnings.push(
+              `Google Calendar FreeBusy could not verify ${owner?.name || calKey} (${errs.join(', ')}) — status set to Unknown / Not Verified.`
+            );
+          }
+        }
+      } catch (err) {
+        googleFreeBusy = {
+          queried: false,
+          connected: true,
+          freeBusyAuthorized: false,
+          needsReauthorization: false,
+          status: 'failed',
+          timeZone: tz,
+          calendars: {},
+          calendarErrors: {},
+          reason: err.message || 'Google Calendar FreeBusy lookup failed'
+        };
+        warnings.push(`Google Calendar FreeBusy unavailable (${googleFreeBusy.reason}); participant availability is Unknown / Not Verified.`);
+      }
+    } else if (actorId) {
+      warnings.push('Google Calendar FreeBusy check unavailable; participant availability is Unknown / Not Verified.');
+    }
+
+    const busyRanges = [];
+    if (googleFreeBusy.queried && googleFreeBusy.calendars) {
+      for (const [calKey, intervals] of Object.entries(googleFreeBusy.calendars)) {
+        const owner =
+          emailToParticipant.get(calKey.toLowerCase()) ||
+          (calKey === (googleFreeBusy.calendarId || 'primary')
+            ? {
+                userId: actorId,
+                name: actorEmp?.name || actorUser?.name || actingUser?.name || 'Organizer',
+                email: actorEmail || calKey
+              }
+            : { name: calKey, email: calKey });
+
+        for (const interval of intervals || []) {
+          const bStartMs = Date.parse(interval.start);
+          const bEndMs = Date.parse(interval.end);
+          if (Number.isNaN(bStartMs) || Number.isNaN(bEndMs)) continue;
+          busyRanges.push({ ...interval, startMs: bStartMs, endMs: bEndMs, owner, calKey });
+
+          if (bStartMs < reqEndMs && bEndMs > reqStartMs) {
+            conflicts.push({
+              source: 'google_calendar',
+              calendarId: calKey,
+              participantName: owner.name,
+              participantEmail: owner.email || null,
+              date: normalizedDate,
+              start: interval.start,
+              end: interval.end,
+              localStart: googleCalendarService.formatIsoToHHMM(interval.start, tz),
+              localEnd: googleCalendarService.formatIsoToHHMM(interval.end, tz),
+              title: `Google Calendar busy (${owner.name})`
+            });
+          }
+        }
+      }
+    }
+
+    const calErrors = googleFreeBusy.calendarErrors || {};
+    const calErrorsLower = new Map(Object.entries(calErrors).map(([k, v]) => [k.toLowerCase(), v]));
+    const participantListForStatus = [
+      ...(actorId && !participantDetails.some((p) => String(p.userId) === String(actorId))
+        ? [{
+            userId: actorId,
+            name: actorEmp?.name || actorUser?.name || actingUser?.name || `User ${actorId}`,
+            email: EMAIL_REGEX.test(actorEmail) ? actorEmail : null,
+            role: 'organizer'
+          }]
+        : []),
+      ...participantDetails.map((p) => ({
+        ...p,
+        role: String(p.userId) === String(actorId) ? 'organizer' : 'participant'
+      }))
+    ];
+
+    const participantStatuses = participantListForStatus.map((person) => {
+      const pid = String(person.userId);
+      const emailLower = person.email ? person.email.toLowerCase() : null;
+      const internalOverlap = internalDayMeetings.some(
+        (m) =>
+          m.startTime < endTime &&
+          m.endTime > startTime &&
+          (String(m.organizer) === pid || (m.participants || []).map(String).includes(pid))
+      );
+      const googleOverlap = busyRanges.some(
+        (b) =>
+          b.startMs < reqEndMs &&
+          b.endMs > reqStartMs &&
+          ((emailLower && b.calKey.toLowerCase() === emailLower) ||
+            (person.role === 'organizer' && b.calKey === (googleFreeBusy.calendarId || 'primary')))
+      );
+
+      if (internalOverlap || googleOverlap) {
+        return {
+          userId: pid,
+          name: person.name,
+          email: person.email,
+          role: person.role,
+          available: false,
+          status: 'conflict',
+          statusLabel: 'Conflict Detected',
+          verificationReason: googleOverlap
+            ? 'Google Calendar FreeBusy reported a busy interval.'
+            : 'CentralOps scheduled meeting overlap.'
+        };
+      }
+
+      if (!emailLower) {
+        return {
+          userId: pid,
+          name: person.name,
+          email: null,
+          role: person.role,
+          available: null,
+          status: 'unknown_not_verified',
+          statusLabel: 'Unknown / Not Verified',
+          verificationReason: 'No valid email address on profile for FreeBusy lookup.'
+        };
+      }
+
+      if (!googleFreeBusy.connected) {
+        return {
+          userId: pid,
+          name: person.name,
+          email: person.email,
+          role: person.role,
+          available: null,
+          status: 'unknown_not_verified',
+          statusLabel: 'Unknown / Not Verified',
+          verificationReason: googleFreeBusy.reason || 'Organizer Google Calendar account is not connected.'
+        };
+      }
+
+      if (googleFreeBusy.needsReauthorization) {
+        return {
+          userId: pid,
+          name: person.name,
+          email: person.email,
+          role: person.role,
+          available: null,
+          status: 'unknown_not_verified',
+          statusLabel: 'Unknown / Not Verified',
+          verificationReason: 'Google Calendar requires re-authorization for FreeBusy permission (calendar.events.freebusy).'
+        };
+      }
+
+      if (!googleFreeBusy.queried) {
+        return {
+          userId: pid,
+          name: person.name,
+          email: person.email,
+          role: person.role,
+          available: null,
+          status: 'unknown_not_verified',
+          statusLabel: 'Unknown / Not Verified',
+          verificationReason: googleFreeBusy.reason || 'Google Calendar FreeBusy could not be queried.'
+        };
+      }
+
+      const emailErr = calErrorsLower.get(emailLower) || (person.role === 'organizer' ? calErrorsLower.get(String(googleFreeBusy.calendarId || 'primary').toLowerCase()) : null);
+      if (emailErr) {
+        return {
+          userId: pid,
+          name: person.name,
+          email: person.email,
+          role: person.role,
+          available: null,
+          status: 'unknown_not_verified',
+          statusLabel: 'Unknown / Not Verified',
+          verificationReason: `Google Calendar error: ${emailErr.join(', ')}`
+        };
+      }
+
+      return {
+        userId: pid,
+        name: person.name,
+        email: person.email,
+        role: person.role,
+        available: true,
+        status: 'verified_available',
+        statusLabel: 'Available (Verified)',
+        verificationReason: 'Verified free via CentralOps and Google Calendar FreeBusy.'
+      };
+    });
+
+    const unverifiedCount = participantStatuses.filter((p) => p.status === 'unknown_not_verified').length;
+    const allExternalVerified = Boolean(googleFreeBusy.queried) && unverifiedCount === 0;
+
+    // 3. Suggest conflict-free alternative slots using both CentralOps + Google FreeBusy
+    const [sh, sm] = String(startTime).split(':').map(Number);
+    const [eh, em] = String(endTime).split(':').map(Number);
+    const computedDuration = Math.max(15, Math.min(240, Number(durationMinutes) || ((eh * 60 + em) - (sh * 60 + sm)) || 60));
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const buildWindow = (startMin) => {
+      const endMin = startMin + computedDuration;
+      return {
+        startTime: `${pad2(Math.floor(startMin / 60))}:${pad2(startMin % 60)}`,
+        endTime: `${pad2(Math.floor(endMin / 60))}:${pad2(endMin % 60)}`
+      };
+    };
+
+    const candidateStartMins = [9 * 60 + 30, 11 * 60, 14 * 60, 15 * 60 + 30, 16 * 60 + 30].filter(
+      (m) => m + computedDuration <= 18 * 60 + 30
+    );
+
+    const evaluateDayWindows = (dayDate, dayMeetingsList, dayBusyList, dayVerified) =>
+      candidateStartMins.map((startMin) => {
+        const win = buildWindow(startMin);
+        const wStartMs = Date.parse(googleCalendarService.localDateTimeToIso(dayDate, win.startTime, tz));
+        const wEndMs = Date.parse(googleCalendarService.localDateTimeToIso(dayDate, win.endTime, tz));
+        const internalHits = dayMeetingsList.filter((m) => m.startTime < win.endTime && m.endTime > win.startTime);
+        const externalHits = dayBusyList.filter((b) => b.startMs < wEndMs && b.endMs > wStartMs);
+        const hasConflicts = internalHits.length > 0 || externalHits.length > 0;
+        const slotStatus = hasConflicts
+          ? 'conflict'
+          : dayVerified
+            ? 'verified_available'
+            : 'unknown_not_verified';
+        return {
+          date: dayDate,
+          startTime: win.startTime,
+          endTime: win.endTime,
+          timeZone: tz,
+          available: hasConflicts ? false : dayVerified ? true : null,
+          verified: dayVerified,
+          status: slotStatus,
+          statusLabel:
+            slotStatus === 'conflict'
+              ? 'Conflict Detected'
+              : slotStatus === 'verified_available'
+                ? 'Available (Verified)'
+                : 'Unknown / Not Verified (No CentralOps conflict; Google Calendar unverified)',
+          conflicts: [
+            ...internalHits.map((c) => ({ source: 'centralops', id: c.id, title: c.title, startTime: c.startTime, endTime: c.endTime })),
+            ...externalHits.map((b) => ({ source: 'google_calendar', participantName: b.owner.name, start: b.start, end: b.end }))
+          ]
+        };
+      });
+
+    const evaluatedSameDay = evaluateDayWindows(normalizedDate, internalDayMeetings, busyRanges, allExternalVerified);
+    let suggestedAlternatives = evaluatedSameDay
+      .filter((w) => w.status !== 'conflict' && !(w.startTime === startTime && w.endTime === endTime))
+      .slice(0, 4);
+
+    if (suggestedAlternatives.length === 0) {
+      const nextDateObj = new Date(`${normalizedDate}T00:00:00Z`);
+      nextDateObj.setUTCDate(nextDateObj.getUTCDate() + 1);
+      const nextDate = nextDateObj.toISOString().split('T')[0];
+      const nextDayInternal = allMeetings.filter(
+        (m) =>
+          m.status !== 'cancelled' &&
+          String(m.id) !== String(excludeMeetingId || '') &&
+          this.normalizeDate(m.date) === nextDate &&
+          (participantIdSet.has(String(m.organizer)) ||
+            (m.participants || []).some((pid) => participantIdSet.has(String(pid))))
+      );
+      let nextDayBusy = [];
+      let nextDayVerified = false;
+      if (actorId && googleFreeBusy.queried && typeof googleCalendarService.queryFreeBusy === 'function') {
+        try {
+          const nextFb = await googleCalendarService.queryFreeBusy(actorId, {
+            timeMin: googleCalendarService.localDateTimeToIso(nextDate, '00:00', tz),
+            timeMax: googleCalendarService.localDateTimeToIso(nextDate, '23:59', tz),
+            emails: allQueryEmails,
+            timeZone: tz
+          });
+          if (nextFb.queried && nextFb.calendars) {
+            const nextErrs = Object.keys(nextFb.calendarErrors || {}).length;
+            nextDayVerified = nextErrs === 0 && participantListForStatus.every((p) => Boolean(p.email));
+            for (const [calKey, intervals] of Object.entries(nextFb.calendars)) {
+              const owner = emailToParticipant.get(calKey.toLowerCase()) || { name: calKey, email: calKey };
+              for (const interval of intervals || []) {
+                const bStartMs = Date.parse(interval.start);
+                const bEndMs = Date.parse(interval.end);
+                if (!Number.isNaN(bStartMs) && !Number.isNaN(bEndMs)) {
+                  nextDayBusy.push({ ...interval, startMs: bStartMs, endMs: bEndMs, owner, calKey });
+                }
+              }
+            }
+          }
+        } catch {
+          // Non-fatal on fallback day lookup
+        }
+      }
+      suggestedAlternatives = evaluateDayWindows(nextDate, nextDayInternal, nextDayBusy, nextDayVerified)
+        .filter((w) => w.status !== 'conflict')
+        .slice(0, 3);
+    }
+
+    const overallStatus =
+      conflicts.length > 0
+        ? 'conflict'
+        : allExternalVerified
+          ? 'verified_available'
+          : 'unknown_not_verified';
+
+    const overallAvailable =
+      overallStatus === 'conflict' ? false : overallStatus === 'verified_available' ? true : null;
+
+    const statusLabel =
+      overallStatus === 'conflict'
+        ? 'Conflict Detected'
+        : overallStatus === 'verified_available'
+          ? 'Available (Verified via CentralOps + Google Calendar FreeBusy)'
+          : 'Unknown / Not Verified';
+
+    return {
+      available: overallAvailable,
+      availabilityStatus: overallStatus,
+      statusLabel,
+      noLocalConflicts: conflicts.length === 0,
+      date: normalizedDate,
+      startTime,
+      endTime,
+      timeZone: tz,
+      participants: participantDetails,
+      participantStatuses,
+      attendeesQueried: allQueryEmails,
+      conflicts,
+      slots: evaluatedSameDay,
+      suggestedAlternatives,
+      googleFreeBusy: {
+        connected: Boolean(googleFreeBusy.connected),
+        queried: Boolean(googleFreeBusy.queried),
+        freeBusyAuthorized: Boolean(googleFreeBusy.freeBusyAuthorized ?? googleFreeBusy.queried),
+        needsReauthorization: Boolean(googleFreeBusy.needsReauthorization),
+        status: googleFreeBusy.status || (googleFreeBusy.queried ? 'queried' : 'unknown'),
+        missingScopes: googleFreeBusy.missingScopes || [],
+        reauthorizationUrl: googleFreeBusy.needsReauthorization ? '/api/meetings/google/oauth/url' : null,
+        calendarErrors: calErrors,
+        reason: googleFreeBusy.reason || null
+      },
+      warnings
+    };
+  }
+
   async enrichMeetingsWithDetails(meetings) {
     const [employees, users] = await Promise.all([
       dbService.findAll('employees'),
@@ -217,6 +696,33 @@ class MeetingService {
     const { activeParticipantIds, attendees, warnings } = await this.resolveParticipantAttendees(
       meetingData.participants || []
     );
+
+    let availability = null;
+    if (meetingData.checkAvailability !== false) {
+      availability = await this.checkParticipantAvailability(
+        {
+          date: normalizedDate,
+          startTime: meetingData.startTime,
+          endTime: meetingData.endTime,
+          participantIds: activeParticipantIds,
+          timeZone
+        },
+        creatorUser
+      );
+      if (!availability.available) {
+        const conflictMsg = this.formatAvailabilityConflictMessage(availability);
+        if (meetingData.rejectOnConflict === true) {
+          const error = new Error(conflictMsg);
+          error.statusCode = 409;
+          error.data = {
+            conflicts: availability.conflicts,
+            suggestedAlternatives: availability.suggestedAlternatives
+          };
+          throw error;
+        }
+        warnings.push(conflictMsg);
+      }
+    }
 
     const syncRequested = meetingData.syncWithGoogle !== false;
     const generateMeet = meetingData.generateMeet !== false;
@@ -307,7 +813,7 @@ class MeetingService {
     });
 
     const [enriched] = await this.enrichMeetingsWithDetails([createdMeeting]);
-    return { meeting: enriched, warnings };
+    return { meeting: enriched, warnings, ...(availability ? { availability } : {}) };
   }
 
   async getAllMeetings(filters = {}, requestingUser = null) {
@@ -503,15 +1009,20 @@ class MeetingService {
 
     const warnings = [];
     const safeUpdates = { ...updates };
+    const checkAvailabilityFlag = safeUpdates.checkAvailability !== false;
+    const rejectOnConflictFlag = safeUpdates.rejectOnConflict === true;
 
     delete safeUpdates.id;
     delete safeUpdates.createdAt;
     delete safeUpdates.organizer;
     delete safeUpdates.googleOwnerUserId;
+    delete safeUpdates.checkAvailability;
+    delete safeUpdates.rejectOnConflict;
 
     if (safeUpdates.date !== undefined) {
       safeUpdates.date = this.normalizeDate(safeUpdates.date);
     }
+    const nextDate = safeUpdates.date ?? this.normalizeDate(existing.date);
     const nextStart = safeUpdates.startTime ?? existing.startTime;
     const nextEnd = safeUpdates.endTime ?? existing.endTime;
     this.validateTimeRange(nextStart, nextEnd);
@@ -519,18 +1030,56 @@ class MeetingService {
     if (safeUpdates.timeZone !== undefined) {
       safeUpdates.timeZone = googleCalendarService.validateTimeZone(safeUpdates.timeZone);
     }
+    const nextTimeZone = safeUpdates.timeZone || existing.timeZone || googleCalendarService.getOAuthConfig().defaultTimeZone || 'UTC';
 
     let attendees = [];
+    let effectiveParticipantIds = existing.participants || [];
     if (safeUpdates.participants !== undefined) {
       await this.enforceManagerParticipantScope(safeUpdates.participants, actingUser);
       const resolved = await this.resolveParticipantAttendees(safeUpdates.participants);
       safeUpdates.participants = resolved.activeParticipantIds;
+      effectiveParticipantIds = resolved.activeParticipantIds;
       attendees = resolved.attendees;
       warnings.push(...resolved.warnings);
     } else {
       const resolved = await this.resolveParticipantAttendees(existing.participants || []);
+      effectiveParticipantIds = resolved.activeParticipantIds;
       attendees = resolved.attendees;
       warnings.push(...resolved.warnings);
+    }
+
+    const scheduleChanged =
+      safeUpdates.status !== 'cancelled' &&
+      (safeUpdates.date !== undefined ||
+        safeUpdates.startTime !== undefined ||
+        safeUpdates.endTime !== undefined ||
+        safeUpdates.participants !== undefined);
+
+    if (scheduleChanged && checkAvailabilityFlag) {
+      const availability = await this.checkParticipantAvailability(
+        {
+          date: nextDate,
+          startTime: nextStart,
+          endTime: nextEnd,
+          participantIds: effectiveParticipantIds,
+          timeZone: nextTimeZone,
+          excludeMeetingId: id
+        },
+        actingUser
+      );
+      if (!availability.available) {
+        const conflictMsg = this.formatAvailabilityConflictMessage(availability);
+        if (rejectOnConflictFlag) {
+          const error = new Error(conflictMsg);
+          error.statusCode = 409;
+          error.data = {
+            conflicts: availability.conflicts,
+            suggestedAlternatives: availability.suggestedAlternatives
+          };
+          throw error;
+        }
+        warnings.push(conflictMsg);
+      }
     }
 
     let updatedMeeting = await dbService.update(COLLECTION, id, safeUpdates);

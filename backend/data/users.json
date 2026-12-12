@@ -8,10 +8,10 @@
     "isActive": true,
     "failedLoginAttempts": 0,
     "lockedUntil": null,
-    "lastLogin": "2026-12-11T16:44:22.199Z",
+    "lastLogin": "2026-12-12T08:41:27.065Z",
     "seedSource": "nexora-v2",
     "createdAt": "2022-03-14T00:00:00.000Z",
-    "updatedAt": "2026-12-11T16:44:22.200Z"
+    "updatedAt": "2026-12-12T08:41:27.067Z"
   },
   {
     "id": "2",

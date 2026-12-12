@@ -9,7 +9,7 @@ const createTeam = async (req, res) => {
       data: { team }
     });
   } catch (error) {
-    res.status(400).json({
+    res.status(error.statusCode || 400).json({
       status: 'error',
       message: error.message
     });
@@ -24,7 +24,7 @@ const getAllTeams = async (req, res) => {
       data: { teams }
     });
   } catch (error) {
-    res.status(400).json({
+    res.status(error.statusCode || 400).json({
       status: 'error',
       message: error.message
     });
@@ -39,7 +39,7 @@ const getTeamById = async (req, res) => {
       data: { team }
     });
   } catch (error) {
-    res.status(404).json({
+    res.status(error.statusCode || 404).json({
       status: 'error',
       message: error.message
     });
@@ -55,7 +55,7 @@ const updateTeam = async (req, res) => {
       data: { team }
     });
   } catch (error) {
-    res.status(400).json({
+    res.status(error.statusCode || 400).json({
       status: 'error',
       message: error.message
     });
@@ -70,7 +70,7 @@ const deleteTeam = async (req, res) => {
       message: 'Team deleted successfully'
     });
   } catch (error) {
-    res.status(400).json({
+    res.status(error.statusCode || 400).json({
       status: 'error',
       message: error.message
     });
@@ -86,7 +86,7 @@ const addTeamMember = async (req, res) => {
       data: { team }
     });
   } catch (error) {
-    res.status(400).json({
+    res.status(error.statusCode || 400).json({
       status: 'error',
       message: error.message
     });
@@ -102,7 +102,7 @@ const removeTeamMember = async (req, res) => {
       data: { team }
     });
   } catch (error) {
-    res.status(400).json({
+    res.status(error.statusCode || 400).json({
       status: 'error',
       message: error.message
     });
@@ -117,7 +117,7 @@ const getTeamProgress = async (req, res) => {
       data: { progress }
     });
   } catch (error) {
-    res.status(400).json({
+    res.status(error.statusCode || 400).json({
       status: 'error',
       message: error.message
     });
@@ -132,7 +132,7 @@ const getMyTeam = async (req, res) => {
       data: { team }
     });
   } catch (error) {
-    res.status(404).json({
+    res.status(error.statusCode || 404).json({
       status: 'error',
       message: error.message
     });

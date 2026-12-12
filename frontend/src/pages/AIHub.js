@@ -10,17 +10,15 @@ import {
   LoadingState,
   ErrorBanner,
   EmptyState,
-  OpsTabs,
-  CircularProgress
+  OpsTabs
 } from '../components/OpsUI';
 import { AIMessageRenderer, MarkdownBlock } from '../components/AIMessageRenderer';
+import AcousticCommandBar from '../components/ai/AcousticCommandBar';
+import QuietWorkbenchSheet from '../components/ai/QuietWorkbenchSheet';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { MOTION_DURATION, MOTION_EASE } from '../lib/motion';
 import {
   SparklesIcon,
-  PaperAirplaneIcon,
-  MicrophoneIcon,
-  StopIcon,
   ArrowPathIcon,
   ClipboardDocumentIcon,
   CheckIcon,
@@ -39,6 +37,7 @@ import {
   ChartBarIcon,
   ShieldCheckIcon,
   ChatBubbleLeftRightIcon,
+  QueueListIcon,
 } from '@heroicons/react/24/outline';
 
 const BRIEF_OPTIONS = [
@@ -58,16 +57,6 @@ const extractAIError = (err, fallback) => {
   return err.response.data?.message || fallback;
 };
 
-const HealthGauge = ({ value = 0, label = '' }) => (
-  <div className="flex items-center gap-4 px-5 py-4">
-    <CircularProgress value={value} size={84} strokeWidth={7} />
-    <div>
-      <p className="text-xs font-semibold text-primary">{label || 'Healthy'}</p>
-      <p className="text-[11px] text-muted mt-0.5">Weighted operational health index out of 100</p>
-    </div>
-  </div>
-);
-
 const AIHub = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -85,9 +74,22 @@ const AIHub = () => {
     activeConversation,
     sending,
     streamingContent,
+    executionPhase,
+    liveProgress,
     chatError,
     canRetry,
     actionBusyId,
+    canManageAutomations,
+    automationRules,
+    automationRuns,
+    killSwitch,
+    automationBusyId,
+    automationError,
+    refreshAutomations,
+    toggleAutomationRule,
+    runAutomationRuleNow,
+    decideAutomationApproval,
+    updateKillSwitch,
     selectConversation,
     startNewConversation,
     clearCurrentConversation,
@@ -101,9 +103,11 @@ const AIHub = () => {
   const [historyOpen, setHistoryOpen] = useState(true);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [threadSearch, setThreadSearch] = useState('');
-  const [insightsOpen, setInsightsOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetTab, setSheetTab] = useState('plan');
   const [showScrollDown, setShowScrollDown] = useState(false);
   const initialQueryHandled = useRef(false);
+  const sheetDismissedForTurnRef = useRef(false);
   const scrollContainerRef = useRef(null);
   const chatEndRef = useRef(null);
   const textareaRef = useRef(null);
@@ -116,6 +120,8 @@ const AIHub = () => {
   const {
     isSupported: voiceSupported,
     isListening,
+    interimTranscript,
+    isTranscribing,
     voiceError,
     clearVoiceError,
     stopListening,
@@ -126,6 +132,38 @@ const AIHub = () => {
       setQueryInput(spokenText);
     }
   });
+
+  useEffect(() => {
+    if (sending && !sheetDismissedForTurnRef.current) {
+      setSheetTab('plan');
+      setSheetOpen(true);
+    } else if (executionPhase === 'awaiting_confirmation' && !sheetDismissedForTurnRef.current) {
+      setSheetTab('plan');
+      setSheetOpen(true);
+    }
+  }, [sending, executionPhase]);
+
+  useEffect(() => {
+    sheetDismissedForTurnRef.current = false;
+  }, [activeConversation?.id]);
+
+  const toggleSheetTab = useCallback(
+    (tabId) => {
+      if (sheetOpen && sheetTab === tabId) {
+        if (tabId === 'plan') sheetDismissedForTurnRef.current = true;
+        setSheetOpen(false);
+      } else {
+        setSheetTab(tabId);
+        setSheetOpen(true);
+      }
+    },
+    [sheetOpen, sheetTab]
+  );
+
+  const pendingApprovalsCount = useMemo(
+    () => (automationRuns || []).filter((r) => r.status === 'awaiting_approval').length,
+    [automationRuns]
+  );
 
   const [scanning, setScanning] = useState(false);
   const [scanNotice, setScanNotice] = useState('');
@@ -161,6 +199,7 @@ const AIHub = () => {
         stopListening();
       }
       clearVoiceError();
+      sheetDismissedForTurnRef.current = false;
       setQueryInput('');
       queryInputRef.current = '';
       if (textareaRef.current) {
@@ -421,7 +460,7 @@ const AIHub = () => {
         <button
           type="button"
           onClick={() => {
-            setInsightsOpen((p) => !p);
+            toggleSheetTab('insights');
             if (isMobile) setMobileHistoryOpen(false);
           }}
           className="shrink-0 p-3 border-t app-border flex items-center justify-between gap-2.5 hover-surface transition-colors text-left"
@@ -433,7 +472,7 @@ const AIHub = () => {
             </p>
           </div>
           <span className="text-[11px] text-secondary flex-shrink-0">
-            {insightsOpen ? 'Hide' : 'View'}
+            {sheetOpen && sheetTab === 'insights' ? 'Hide' : 'View'}
           </span>
         </button>
       )}
@@ -509,7 +548,7 @@ const AIHub = () => {
       )}
 
       {activeTab === 'copilot' && (
-        <div className="flex-1 min-h-0 luxury-card-featured rounded-2xl flex overflow-hidden relative">
+        <div className="flex-1 min-h-0 luxury-card-featured rounded-2xl flex flex-col md:flex-row overflow-hidden relative">
           {/* Desktop Collapsible Conversation Sidebar */}
           <aside
             aria-label="Conversation history"
@@ -595,13 +634,46 @@ const AIHub = () => {
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  data-testid="toggle-plan-sheet-btn"
+                  onClick={() => toggleSheetTab('plan')}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-colors ${
+                    sheetOpen && sheetTab === 'plan'
+                      ? 'bg-[color:var(--gold-soft)] border-[color:var(--border-strong)] text-[color:var(--gold-champagne)]'
+                      : 'app-border text-secondary hover:text-primary hover-surface'
+                  }`}
+                >
+                  <QueueListIcon className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Live Plan</span>
+                </button>
+                {canManageAutomations && (
+                  <button
+                    type="button"
+                    data-testid="toggle-automations-sheet-btn"
+                    onClick={() => toggleSheetTab('automations')}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-colors ${
+                      sheetOpen && sheetTab === 'automations'
+                        ? 'bg-[color:var(--gold-soft)] border-[color:var(--border-strong)] text-[color:var(--gold-champagne)]'
+                        : 'app-border text-secondary hover:text-primary hover-surface'
+                    }`}
+                  >
+                    <BoltIcon className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Automations</span>
+                    {pendingApprovalsCount > 0 && (
+                      <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 border border-amber-500/40 text-[10px] text-amber-300 font-semibold tabular-nums">
+                        {pendingApprovalsCount}
+                      </span>
+                    )}
+                  </button>
+                )}
                 {overview && (
                   <button
                     type="button"
-                    onClick={() => setInsightsOpen((p) => !p)}
+                    onClick={() => toggleSheetTab('insights')}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-colors ${
-                      insightsOpen
+                      sheetOpen && sheetTab === 'insights'
                         ? 'bg-[color:var(--gold-soft)] border-[color:var(--border-strong)] text-[color:var(--gold-champagne)]'
                         : 'app-border text-secondary hover:text-primary hover-surface'
                     }`}
@@ -689,14 +761,16 @@ const AIHub = () => {
                     })}
 
                     {streamingContent && (
-                      <div className="w-full flex items-start gap-3.5">
-                        <div className="hidden sm:flex w-8 h-8 rounded-xl bg-[#d4af37]/12 border border-[#d4af37]/30 items-center justify-center flex-shrink-0 mt-0.5">
-                          <SparklesIcon className="w-4 h-4 text-[#e8cf88]" />
+                      <div className="w-full flex items-start gap-3.5 min-h-[76px]">
+                        <div className="hidden sm:flex w-7 h-7 rounded-lg bg-[#d4af37]/10 border border-[#d4af37]/25 items-center justify-center flex-shrink-0 mt-1">
+                          <SparklesIcon className="w-3.5 h-3.5 text-[#e8cf88]" />
                         </div>
-                        <div className="flex-1 min-w-0 rounded-2xl muted-bg/85 border app-border px-5 py-4 space-y-2">
+                        <div className="flex-1 min-w-0 border-l-2 border-[#d4af37]/50 pl-4 sm:pl-5 py-1 space-y-2">
                           <div className="flex items-center gap-2 text-xs">
-                            <span className="font-semibold text-primary">CentralOps AI</span>
-                            <span className="text-[11px] text-[#e8cf88]">Streaming</span>
+                            <span className="font-semibold tracking-tight text-primary">CentralOps AI</span>
+                            <span className="text-[11px] font-mono text-[#e8cf88]">
+                              {liveProgress?.label || 'Streaming response'}
+                            </span>
                           </div>
                           <MarkdownBlock content={streamingContent} spacious />
                           <span className="inline-block w-2 h-4 bg-[#e8cf88] animate-pulse rounded-sm align-middle" />
@@ -705,17 +779,17 @@ const AIHub = () => {
                     )}
 
                     {sending && !streamingContent && (
-                      <div className="flex items-center gap-3.5">
-                        <div className="hidden sm:flex w-8 h-8 rounded-xl bg-[#d4af37]/12 border border-[#d4af37]/30 items-center justify-center flex-shrink-0">
-                          <SparklesIcon className="w-4 h-4 text-[#e8cf88]" />
+                      <div className="flex items-center gap-3.5 min-h-[76px]">
+                        <div className="hidden sm:flex w-7 h-7 rounded-lg bg-[#d4af37]/10 border border-[#d4af37]/25 items-center justify-center flex-shrink-0">
+                          <SparklesIcon className="w-3.5 h-3.5 text-[#e8cf88]" />
                         </div>
-                        <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl muted-bg/80 border app-border text-sm text-secondary">
+                        <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl surface-bg border app-border text-sm text-secondary">
                           <div className="flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-[#e8cf88] animate-pulse" />
                             <span className="w-1.5 h-1.5 rounded-full bg-[#e8cf88] animate-pulse [animation-delay:150ms]" />
                             <span className="w-1.5 h-1.5 rounded-full bg-[#e8cf88] animate-pulse [animation-delay:300ms]" />
                           </div>
-                          <span>Analyzing live workspace records...</span>
+                          <span>{liveProgress?.label || 'Analyzing live workspace records...'}</span>
                         </div>
                       </div>
                     )}
@@ -744,206 +818,64 @@ const AIHub = () => {
               )}
             </AnimatePresence>
 
-            {/* Prominent Pinned Bottom Composer */}
+            {/* Quiet Workbench Acoustic & Text Command Bar */}
             <div className="shrink-0 px-4 sm:px-8 pb-4 pt-2 bg-gradient-to-t from-[color:var(--bg-surface)] via-[color:var(--bg-surface)]/95 to-transparent">
-              <div className="max-w-3xl lg:max-w-4xl mx-auto w-full space-y-2">
-                {voiceError && (
-                  <div
-                    role="alert"
-                    data-testid="ai-voice-error"
-                    className="px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-300 flex items-center justify-between gap-2"
-                  >
-                    <span>{voiceError}</span>
-                    <button
-                      type="button"
-                      onClick={clearVoiceError}
-                      className="text-amber-200 hover:underline flex-shrink-0"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                )}
-
-                {chatError && (
-                  <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300 flex items-center justify-between gap-2">
-                    <span>{chatError}</span>
-                    {canRetry && (
-                      <button
-                        type="button"
-                        onClick={retryLastMessage}
-                        disabled={sending}
-                        data-testid="ai-retry-btn"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 font-medium flex-shrink-0"
-                      >
-                        <ArrowPathIcon className="w-3.5 h-3.5" /> Retry
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    sendQuery(queryInput);
-                  }}
-                  className="rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--input-bg)] shadow-[0_8px_28px_rgba(0,0,0,0.28)] focus-within:border-[#d4af37]/65 focus-within:shadow-[0_0_0_3px_rgba(212,175,55,0.12),0_12px_32px_rgba(0,0,0,0.4)] transition-all"
-                >
-                  <textarea
-                    ref={textareaRef}
-                    rows={1}
-                    value={queryInput}
-                    maxLength={8000}
-                    onChange={(e) => setQueryInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        sendQuery(queryInput);
-                      }
-                    }}
-                    placeholder={
-                      isListening
-                        ? 'Listening... speak your command, then edit or press Send'
-                        : 'Type or speak a command (e.g., schedule a meeting, create a task, report an incident, open analytics)...'
-                    }
-                    aria-label="Ask CentralOps AI Assistant"
-                    data-testid="ai-query-input"
-                    className="w-full bg-transparent border-0 focus:outline-none focus:ring-0 resize-none px-4 pt-3.5 pb-1.5 text-sm sm:text-[15px] text-primary placeholder:text-muted leading-relaxed max-h-40 overflow-y-auto"
-                  />
-
-                  <div className="px-3 pb-2.5 pt-1 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-[11px] text-muted min-w-0">
-                      {isListening ? (
-                        <span
-                          data-testid="ai-voice-listening-indicator"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/35 text-rose-300 font-medium"
-                        >
-                          <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
-                          Listening — review text above, then press Send
-                        </span>
-                      ) : (
-                        <>
-                          <span className="truncate">Enter to send · Shift+Enter for new line · Mic for voice</span>
-                          {queryInput.length > 0 && (
-                            <span className="hidden sm:inline text-secondary/75">
-                              · {queryInput.length}/8000
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={toggleListening}
-                        disabled={sending}
-                        aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-                        aria-pressed={isListening}
-                        title={
-                          voiceSupported
-                            ? isListening
-                              ? 'Stop voice capture'
-                              : 'Speak command into composer'
-                            : 'Speech recognition unavailable in this browser'
-                        }
-                        data-testid="ai-voice-mic-btn"
-                        className={`p-2 rounded-xl border transition-all flex items-center justify-center ${
-                          isListening
-                            ? 'bg-rose-500/20 border-rose-500/50 text-rose-300 shadow-[0_0_0_3px_rgba(244,63,94,0.16)]'
-                            : 'ops-btn-secondary text-secondary hover:text-primary'
-                        } disabled:opacity-50`}
-                      >
-                        {isListening ? (
-                          <StopIcon className="w-4 h-4" />
-                        ) : (
-                          <MicrophoneIcon className="w-4 h-4" />
-                        )}
-                      </button>
-
-                      <button
-                        type="submit"
-                        disabled={sending || !queryInput.trim()}
-                        data-testid="ai-query-submit"
-                        className="px-4 py-2 rounded-xl ops-btn-primary flex items-center gap-1.5 text-[13px] shrink-0"
-                      >
-                        {sending ? (
-                          <ArrowPathIcon className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <PaperAirplaneIcon className="w-4 h-4" />
-                        )}
-                        <span>{sending ? 'Sending' : 'Send'}</span>
-                      </button>
-                    </div>
-                  </div>
-                </form>
+              <div className="max-w-3xl lg:max-w-4xl mx-auto w-full">
+                <AcousticCommandBar
+                  textareaRef={textareaRef}
+                  value={queryInput}
+                  onChange={setQueryInput}
+                  onSubmit={() => sendQuery(queryInput)}
+                  onToggleListening={toggleListening}
+                  onStopListening={stopListening}
+                  isListening={isListening}
+                  isTranscribing={isTranscribing}
+                  interimTranscript={interimTranscript}
+                  voiceSupported={voiceSupported}
+                  voiceError={voiceError}
+                  onClearVoiceError={clearVoiceError}
+                  sending={sending}
+                  executionPhase={executionPhase}
+                  liveProgress={liveProgress}
+                  chatError={chatError}
+                  canRetry={canRetry}
+                  onRetry={retryLastMessage}
+                />
               </div>
             </div>
           </div>
 
-          {/* Toggleable Workspace Insights Panel */}
-          <AnimatePresence>
-            {insightsOpen && overview && (
-              <motion.aside
-                initial={{ opacity: 0, width: 0 }}
-                animate={{ opacity: 1, width: 'auto' }}
-                exit={{ opacity: 0, width: 0 }}
-                transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE }}
-                className="w-full md:w-80 shrink-0 border-t md:border-t-0 md:border-l app-border inset-bg overflow-y-auto p-4 space-y-4 max-h-72 md:max-h-none"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#e8cf88]">
-                    Workspace Insights
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setInsightsOpen(false)}
-                    aria-label="Close insights panel"
-                    className="p-1 rounded-lg text-muted hover:text-primary hover-surface"
-                  >
-                    <XMarkIcon className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {overview.health && (
-                  <SectionCard title="Workspace Health" subtitle="Live operational score">
-                    <HealthGauge value={overview.health.overall} label={overview.health.healthLabel} />
-                    <div className="divide-y app-border border-t app-border text-xs">
-                      {overview.health.factors.map((f) => (
-                        <div key={f.label} className="px-4 py-2.5 flex items-center justify-between gap-2">
-                          <span className="text-secondary truncate">{f.label}</span>
-                          <span className="font-semibold text-primary kpi-number">{f.score}%</span>
-                        </div>
-                      ))}
-                    </div>
-                  </SectionCard>
-                )}
-
-                <SectionCard title="AI Recommendations" subtitle="Ranked by operational impact">
-                  {!overview?.recommendations?.length ? (
-                    <p className="px-4 py-5 text-xs text-muted">No active recommendations.</p>
-                  ) : (
-                    <div className="divide-y app-border">
-                      {overview.recommendations.slice(0, 4).map((rec) => (
-                        <div key={rec.id} className="px-4 py-3 space-y-1 hover-surface">
-                          <p className="text-xs font-medium text-primary">{rec.title}</p>
-                          <p className="text-xs text-secondary leading-relaxed">{rec.description}</p>
-                          {rec.route && (
-                            <button
-                              type="button"
-                              onClick={() => navigate(rec.route)}
-                              className="text-xs font-medium text-[#e8cf88] hover:underline"
-                            >
-                              {rec.actionLabel || 'Open'} →
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </SectionCard>
-              </motion.aside>
-            )}
-          </AnimatePresence>
+          {/* Quiet Workbench Dismissible Context Sheet (Live Plan · Automations · Insights) */}
+          <QuietWorkbenchSheet
+            open={sheetOpen}
+            activeTab={sheetTab}
+            onTabChange={setSheetTab}
+            onClose={() => {
+              sheetDismissedForTurnRef.current = true;
+              setSheetOpen(false);
+            }}
+            userRole={user?.role}
+            sending={sending}
+            liveProgress={liveProgress}
+            activeConversation={activeConversation}
+            chatError={chatError}
+            canRetry={canRetry}
+            onRetry={retryLastMessage}
+            canManageAutomations={canManageAutomations}
+            automationRules={automationRules}
+            automationRuns={automationRuns}
+            killSwitch={killSwitch}
+            automationBusyId={automationBusyId}
+            automationError={automationError}
+            onToggleRule={toggleAutomationRule}
+            onRunRuleNow={runAutomationRuleNow}
+            onDecideApproval={decideAutomationApproval}
+            onUpdateKillSwitch={updateKillSwitch}
+            onRefreshAutomations={refreshAutomations}
+            onPromptCommand={(cmd) => sendQuery(cmd)}
+            overview={overview}
+            onNavigate={navigate}
+          />
         </div>
       )}
 

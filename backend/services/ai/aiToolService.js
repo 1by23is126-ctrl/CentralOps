@@ -9,12 +9,22 @@ const {
   registerWorkforceAndTaskTools,
   resolveAssigneeFromPromptOrArgs
 } = require('./tools/workforceAndTaskTools');
+const { registerWorkforceTaskExtendedTools } = require('./tools/workforceTaskExtendedTools');
 const { registerMeetingAndAlertTools } = require('./tools/meetingAndAlertTools');
+const { registerMeetingAlertExtendedTools } = require('./tools/meetingAlertExtendedTools');
 const { registerOperationsAndPlatformTools } = require('./tools/operationsAndPlatformTools');
+const { registerPlatformExtendedTools } = require('./tools/platformExtendedTools');
+const { registerIncidentAndIntelligenceTools } = require('./tools/incidentAndIntelligenceTools');
+const { registerAutomationTools } = require('./tools/automationTools');
 
 registerWorkforceAndTaskTools(actionRegistry);
+registerWorkforceTaskExtendedTools(actionRegistry);
 registerMeetingAndAlertTools(actionRegistry);
+registerMeetingAlertExtendedTools(actionRegistry);
 registerOperationsAndPlatformTools(actionRegistry);
+registerPlatformExtendedTools(actionRegistry);
+registerIncidentAndIntelligenceTools(actionRegistry);
+registerAutomationTools(actionRegistry);
 
 class AIToolService {
   get registry() {
@@ -67,11 +77,26 @@ class AIToolService {
    * Prepares an ordered multi-step operator plan with cross-step context passing
    * (`priorPreparedSteps`) and preserves queued downstream steps if a step requires clarification.
    */
-  async prepareOperatorPlan(plannedSteps = [], user, memoryContext = {}, preloadedData = null) {
+  async prepareOperatorPlan(
+    plannedSteps = [],
+    user,
+    memoryContext = {},
+    preloadedData = null,
+    { executeImmediateBeforeMutations = false } = {}
+  ) {
     const data = preloadedData || (await scopedContextService.loadScopedWorkspaceData(user));
+    for (const rawStep of plannedSteps) {
+      actionRegistry.assertAuthorized(rawStep.toolName, user);
+    }
+
     const immediateSteps = [];
+    const immediateOutputs = [];
     const confirmableSteps = [];
     const allPrepared = [];
+    const hasMixedQueryAndMutation =
+      executeImmediateBeforeMutations &&
+      plannedSteps.some((s) => !actionRegistry.getTool(s.toolName)?.requiresConfirmation) &&
+      plannedSteps.some((s) => actionRegistry.getTool(s.toolName)?.requiresConfirmation);
 
     for (let idx = 0; idx < plannedSteps.length; idx += 1) {
       const rawStep = plannedSteps[idx];
@@ -82,13 +107,21 @@ class AIToolService {
           user,
           data,
           memoryContext,
-          priorPreparedSteps: allPrepared
+          priorPreparedSteps: allPrepared,
+          priorImmediateOutputs: immediateOutputs
         });
+        if (prepared.skipConfirmationProposal) {
+          continue;
+        }
         allPrepared.push(prepared);
         if (prepared.requiresConfirmation) {
           confirmableSteps.push(prepared);
         } else {
           immediateSteps.push(prepared);
+          if (hasMixedQueryAndMutation) {
+            const out = await this.executeImmediateStep(prepared, user, data, immediateOutputs);
+            immediateOutputs.push(out);
+          }
         }
       } catch (err) {
         if (err.isClarificationNeeded) {
@@ -102,6 +135,8 @@ class AIToolService {
       data,
       allPrepared,
       immediateSteps,
+      immediateOutputs,
+      executedImmediateCount: immediateOutputs.length,
       confirmableSteps,
       pendingAction: confirmableSteps.length > 0 ? actionRegistry.buildPendingAction(confirmableSteps) : null
     };

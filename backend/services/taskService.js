@@ -3,6 +3,7 @@ const auditService = require('./auditService');
 const alertService = require('./alertService');
 const employeeService = require('./employeeService');
 const notificationService = require('./notificationService');
+const automationOutbox = require('./automation/automationOutbox');
 
 const COLLECTION = 'tasks';
 
@@ -51,6 +52,14 @@ class TaskService {
         targetId: createdTask.id,
         details: { title: task.title, assignedTo: task.assignedTo }
       });
+
+      await automationOutbox
+        .enqueueEvent(
+          'task.created',
+          { taskId: String(createdTask.id), assignedTo: task.assignedTo, priority: task.priority, deadline: task.deadline },
+          { eventKey: `task.created:${createdTask.id}` }
+        )
+        .catch(() => {});
 
       return createdTask;
     } catch (error) {
@@ -128,6 +137,15 @@ class TaskService {
         targetId: id,
         details: { updates }
       });
+
+      const evtName = updates.status === 'completed' && oldStatus !== 'completed' ? 'task.completed' : 'task.updated';
+      await automationOutbox
+        .enqueueEvent(
+          evtName,
+          { taskId: String(id), status: updatedTask.status, assignedTo: updatedTask.assignedTo, priority: updatedTask.priority },
+          { eventKey: `${evtName}:${id}:${updatedTask.updatedAt}` }
+        )
+        .catch(() => {});
 
       return updatedTask;
     } catch (error) {
@@ -392,36 +410,37 @@ class TaskService {
     }
   }
 
+  computeStatsFromTasks(tasks = []) {
+    return {
+      total: tasks.length,
+      byStatus: {
+        pending: tasks.filter(t => t.status === 'pending').length,
+        inProgress: tasks.filter(t => t.status === 'in-progress').length,
+        inReview: tasks.filter(t => t.status === 'in-review').length,
+        blocked: tasks.filter(t => t.status === 'blocked').length,
+        overdue: tasks.filter(t => t.status === 'overdue').length,
+        completed: tasks.filter(t => t.status === 'completed').length,
+        cancelled: tasks.filter(t => t.status === 'cancelled').length
+      },
+      byPriority: {
+        critical: tasks.filter(t => t.priority === 'critical').length,
+        high: tasks.filter(t => t.priority === 'high').length,
+        medium: tasks.filter(t => t.priority === 'medium').length,
+        low: tasks.filter(t => t.priority === 'low').length
+      },
+      delayRisk: {
+        critical: tasks.filter(t => t.delayRisk === 'critical').length,
+        high: tasks.filter(t => t.delayRisk === 'high').length,
+        medium: tasks.filter(t => t.delayRisk === 'medium').length,
+        none: tasks.filter(t => t.delayRisk === 'none').length
+      }
+    };
+  }
+
   async getTaskStats(filters = {}) {
     try {
-      let tasks = await this.getAllTasks(filters);
-
-      const stats = {
-        total: tasks.length,
-        byStatus: {
-          pending: tasks.filter(t => t.status === 'pending').length,
-          inProgress: tasks.filter(t => t.status === 'in-progress').length,
-          inReview: tasks.filter(t => t.status === 'in-review').length,
-          blocked: tasks.filter(t => t.status === 'blocked').length,
-          overdue: tasks.filter(t => t.status === 'overdue').length,
-          completed: tasks.filter(t => t.status === 'completed').length,
-          cancelled: tasks.filter(t => t.status === 'cancelled').length
-        },
-        byPriority: {
-          critical: tasks.filter(t => t.priority === 'critical').length,
-          high: tasks.filter(t => t.priority === 'high').length,
-          medium: tasks.filter(t => t.priority === 'medium').length,
-          low: tasks.filter(t => t.priority === 'low').length
-        },
-        delayRisk: {
-          critical: tasks.filter(t => t.delayRisk === 'critical').length,
-          high: tasks.filter(t => t.delayRisk === 'high').length,
-          medium: tasks.filter(t => t.delayRisk === 'medium').length,
-          none: tasks.filter(t => t.delayRisk === 'none').length
-        }
-      };
-
-      return stats;
+      const tasks = await this.getAllTasks(filters);
+      return this.computeStatsFromTasks(tasks);
     } catch (error) {
       throw error;
     }

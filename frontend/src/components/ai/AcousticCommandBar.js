@@ -1,0 +1,249 @@
+import React from 'react';
+import {
+  MicrophoneIcon,
+  StopIcon,
+  PaperAirplaneIcon,
+  ArrowPathIcon
+} from '@heroicons/react/24/outline';
+
+const STATE_CONFIG = {
+  idle: { label: 'Ready', badgeClass: 'text-muted border-[color:var(--border-color)] subtle-bg' },
+  listening: { label: 'Listening', badgeClass: 'text-rose-300 border-rose-500/40 bg-rose-500/12' },
+  transcribing: { label: 'Live Transcription', badgeClass: 'text-[#e8cf88] border-[#d4af37]/40 bg-[#d4af37]/12' },
+  processing: { label: 'Processing', badgeClass: 'text-sky-300 border-sky-500/35 bg-sky-500/12' },
+  executing: { label: 'Executing', badgeClass: 'text-[#e8cf88] border-[#d4af37]/40 bg-[#d4af37]/12' },
+  awaiting_confirmation: { label: 'Awaiting Confirmation', badgeClass: 'text-amber-300 border-amber-500/35 bg-amber-500/12' },
+  completed: { label: 'Completed', badgeClass: 'text-emerald-300 border-emerald-500/35 bg-emerald-500/12' },
+  failed: { label: 'Failed', badgeClass: 'text-rose-300 border-rose-500/40 bg-rose-500/12' }
+};
+
+export function resolveUnifiedCommandState({ isListening, isTranscribing, sending, executionPhase, chatError }) {
+  if (isTranscribing) return 'transcribing';
+  if (isListening) return 'listening';
+  if (sending) {
+    return executionPhase === 'executing' ? 'executing' : 'processing';
+  }
+  if (chatError || executionPhase === 'failed') return 'failed';
+  if (executionPhase === 'awaiting_confirmation') return 'awaiting_confirmation';
+  if (executionPhase === 'completed') return 'completed';
+  return 'idle';
+}
+
+const WAVE_HEIGHTS = [0.38, 0.72, 1, 0.56, 0.9, 0.44, 0.78, 0.5];
+
+const AcousticCommandBar = ({
+  textareaRef,
+  value,
+  onChange,
+  onSubmit,
+  onToggleListening,
+  onStopListening,
+  isListening,
+  isTranscribing,
+  interimTranscript,
+  voiceSupported,
+  voiceError,
+  onClearVoiceError,
+  sending,
+  executionPhase,
+  liveProgress,
+  chatError,
+  canRetry,
+  onRetry
+}) => {
+  const commandState = resolveUnifiedCommandState({
+    isListening,
+    isTranscribing,
+    sending,
+    executionPhase,
+    chatError
+  });
+  const meta = STATE_CONFIG[commandState] || STATE_CONFIG.idle;
+  const isAcousticActive = commandState === 'listening' || commandState === 'transcribing';
+
+  return (
+    <div className="space-y-2">
+      {voiceError && (
+        <div
+          role="alert"
+          data-testid="ai-voice-error"
+          className="px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-300 flex items-center justify-between gap-2"
+        >
+          <span>{voiceError}</span>
+          <button type="button" onClick={onClearVoiceError} className="text-amber-200 hover:underline flex-shrink-0">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {chatError && (
+        <div
+          role="alert"
+          className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300 flex items-center justify-between gap-2"
+        >
+          <span>{chatError}</span>
+          {canRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={sending}
+              data-testid="ai-retry-btn"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 font-medium flex-shrink-0"
+            >
+              <ArrowPathIcon className="w-3.5 h-3.5" /> Retry
+            </button>
+          )}
+        </div>
+      )}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit(value);
+        }}
+        className={`rounded-2xl border bg-[color:var(--input-bg)] transition-colors ${
+          isAcousticActive
+            ? 'border-[#d4af37]/60'
+            : 'border-[color:var(--border-color)] focus-within:border-[#d4af37]/55'
+        }`}
+      >
+        {/* Subtle Top Acoustic & Execution Status Strip */}
+        <div className="px-3.5 pt-2.5 pb-1 flex items-center justify-between gap-2 flex-wrap border-b app-border/50">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              data-testid="ai-command-state-badge"
+              data-command-state={commandState}
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-mono ${meta.badgeClass}`}
+            >
+              {isAcousticActive && <span className="w-1.5 h-1.5 rounded-full bg-current animate-ping" />}
+              <span>{meta.label}</span>
+            </span>
+
+            {/* Restrained 8-bar acoustic hairline waveform */}
+            <div className="flex items-center gap-0.5 h-3.5 px-1" aria-hidden="true">
+              {WAVE_HEIGHTS.map((ratio, idx) => (
+                <span
+                  key={idx}
+                  className={`w-[2px] rounded-full transition-all duration-150 ${
+                    isAcousticActive
+                      ? 'bg-[#e8cf88] animate-pulse'
+                      : commandState === 'executing'
+                        ? 'bg-[#d4af37]/75'
+                        : 'bg-[color:var(--border-color)]'
+                  }`}
+                  style={{
+                    height: isAcousticActive ? `${Math.round(ratio * 14)}px` : '4px',
+                    animationDelay: `${idx * 75}ms`
+                  }}
+                />
+              ))}
+            </div>
+
+            {liveProgress?.label && sending && (
+              <span className="text-[11px] text-secondary truncate">{liveProgress.label}</span>
+            )}
+          </div>
+
+          <span className="text-[11px] text-muted hidden sm:inline">
+            {isListening ? 'Esc to stop listening · Enter to send' : 'Enter to send · Shift+Enter newline · Mic for voice'}
+          </span>
+        </div>
+
+        {/* Live Interim Transcription Preview (strictly real interim speech, never TTS) */}
+        {isListening && (
+          <div
+            data-testid="ai-voice-listening-indicator"
+            className="mx-3.5 mt-2 px-2.5 py-1.5 rounded-lg bg-[#d4af37]/8 border border-[#d4af37]/25 text-xs flex items-center justify-between gap-2"
+          >
+            <div className="min-w-0 truncate">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#e8cf88] mr-2">
+                {isTranscribing ? 'Live:' : 'Mic Active:'}
+              </span>
+              <span className="text-secondary">
+                {interimTranscript || 'Speak English command — edit text below before sending'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onStopListening}
+              className="text-[11px] text-rose-300 hover:underline flex-shrink-0"
+            >
+              Interrupt
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-end gap-2 px-3.5 py-2.5">
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={value}
+            maxLength={8000}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && isListening) {
+                e.preventDefault();
+                onStopListening();
+                return;
+              }
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                onSubmit(value);
+              }
+            }}
+            placeholder={
+              isListening
+                ? 'Listening... speak your command, then edit or press Send'
+                : 'Type or speak a command across tasks, incidents, meetings, analytics, or automations...'
+            }
+            aria-label="Ask CentralOps AI Assistant"
+            data-testid="ai-query-input"
+            className="flex-1 bg-transparent border-0 focus:outline-none focus:ring-0 resize-none py-1 text-sm sm:text-[15px] text-primary placeholder:text-muted leading-relaxed max-h-36 overflow-y-auto"
+          />
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {value.length > 0 && (
+              <span className="hidden md:inline text-[11px] text-muted tabular mr-1">
+                {value.length}/8000
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onToggleListening}
+              disabled={sending}
+              aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
+              aria-pressed={isListening}
+              title={
+                voiceSupported
+                  ? isListening
+                    ? 'Stop voice capture'
+                    : 'Speak command into composer'
+                  : 'Speech recognition unavailable in this browser'
+              }
+              data-testid="ai-voice-mic-btn"
+              className={`p-2 rounded-xl border transition-colors flex items-center justify-center ${
+                isListening
+                  ? 'bg-rose-500/20 border-rose-500/50 text-rose-300'
+                  : 'ops-btn-secondary text-secondary hover:text-primary'
+              } disabled:opacity-50`}
+            >
+              {isListening ? <StopIcon className="w-4 h-4" /> : <MicrophoneIcon className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="submit"
+              disabled={sending || !value.trim()}
+              data-testid="ai-query-submit"
+              className="px-3.5 py-2 rounded-xl ops-btn-primary flex items-center gap-1.5 text-[13px] shrink-0"
+            >
+              {sending ? <ArrowPathIcon className="w-4 h-4 animate-spin" /> : <PaperAirplaneIcon className="w-4 h-4" />}
+              <span>{sending ? 'Running' : 'Send'}</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+export default AcousticCommandBar;
