@@ -69,6 +69,24 @@ const resendSummon = async (req, res) => {
   }
 };
 
+const updateSummon = async (req, res) => {
+  try {
+    const summon = await summonService.updateSummon(req.params.id, req.user, req.body || {});
+    res.status(200).json({ status: 'success', data: { summon } });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ status: 'error', message: error.message });
+  }
+};
+
+const cancelSummon = async (req, res) => {
+  try {
+    const summon = await summonService.cancelSummon(req.params.id, req.user, req.body?.reason || '');
+    res.status(200).json({ status: 'success', data: { summon } });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ status: 'error', message: error.message });
+  }
+};
+
 module.exports = {
   createSummon,
   getSentSummons,
@@ -76,5 +94,7 @@ module.exports = {
   getActiveSummons,
   markSeen,
   respondToSummon,
-  resendSummon
+  resendSummon,
+  updateSummon,
+  cancelSummon
 };

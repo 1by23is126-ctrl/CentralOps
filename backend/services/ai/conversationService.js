@@ -73,7 +73,14 @@ class ConversationService {
         lastProjectNames: [],
         lastDepartment: null,
         lastTopic: null,
-        pendingClarification: null
+        pendingClarification: null,
+        workingState: {
+          activeIntent: null,
+          draftEntities: {},
+          tone: 'professional',
+          lastReferencedEntity: null
+        },
+        conversationSummary: ''
       },
       pendingAction: null,
       createdAt: now,
@@ -101,9 +108,22 @@ class ConversationService {
       }
     }
 
+    const prevMem = conv.memoryContext || {};
+    const incomingMem = updates.memoryContext || {};
+    const mergedWorkingState = incomingMem.workingState
+      ? {
+          ...(prevMem.workingState || {}),
+          ...incomingMem.workingState,
+          draftEntities: {
+            ...(prevMem.workingState?.draftEntities || {}),
+            ...(incomingMem.workingState?.draftEntities || {})
+          }
+        }
+      : prevMem.workingState || { activeIntent: null, draftEntities: {}, tone: 'professional', lastReferencedEntity: null };
+
     const nextMemory = updates.memoryContext
-      ? { ...(conv.memoryContext || {}), ...updates.memoryContext }
-      : conv.memoryContext;
+      ? { ...prevMem, ...incomingMem, workingState: mergedWorkingState }
+      : prevMem;
 
     const patch = {
       title,
@@ -137,7 +157,14 @@ class ConversationService {
         lastProjectNames: [],
         lastDepartment: null,
         lastTopic: null,
-        pendingClarification: null
+        pendingClarification: null,
+        workingState: {
+          activeIntent: null,
+          draftEntities: {},
+          tone: 'professional',
+          lastReferencedEntity: null
+        },
+        conversationSummary: ''
       }
     });
   }

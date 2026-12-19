@@ -4,26 +4,35 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAIAssistant } from '../context/AIAssistantContext';
 import { useNotifications } from '../context/NotificationContext';
+import useDismissiblePopover from '../hooks/useDismissiblePopover';
+import { dropdownVariants } from '../lib/motion';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
 import BrandLogo from './BrandLogo';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  MagnifyingGlassIcon,
-  BellIcon,
-  PlusIcon,
+  Menu,
+  Search,
+  Sun,
+  Moon,
+  Plus,
+  BellRing,
+  CalendarDays,
+  ListChecks,
+  Megaphone,
+  Clock,
+  ShieldAlert,
+  Check,
+  Trash2,
+  ArrowUpRight
+} from 'lucide-react';
+import {
   ArrowRightOnRectangleIcon,
   UserCircleIcon,
   Cog6ToothIcon,
-  CheckIcon,
-  TrashIcon,
   SparklesIcon,
   ExclamationCircleIcon,
-  InformationCircleIcon,
   CheckCircleIcon,
-  SunIcon,
-  MoonIcon,
-  Bars3Icon,
   ArrowRightIcon,
   XMarkIcon,
   ArrowPathIcon,
@@ -36,10 +45,10 @@ import {
 } from '@heroicons/react/24/outline';
 
 const dropdownMotion = {
-  initial: { opacity: 0, y: -6, scale: 0.97 },
-  animate: { opacity: 1, y: 0, scale: 1 },
-  exit: { opacity: 0, y: -6, scale: 0.97 },
-  transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+  variants: dropdownVariants,
+  initial: 'initial',
+  animate: 'animate',
+  exit: 'exit',
 };
 
 const SEARCH_DESTINATIONS = [
@@ -69,9 +78,7 @@ const Navbar = ({ onMenuClick }) => {
   const [searchFocused, setSearchFocused] = useState(false);
   const [commandResults, setCommandResults] = useState(null);
   const [commandLoading, setCommandLoading] = useState(false);
-  const [showQuickActions, setShowQuickActions] = useState(false);
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [showNotifs, setShowNotifs] = useState(false);
+  const [activePopover, setActivePopover] = useState(null); // null | 'quickActions' | 'notifications' | 'profile'
   const [showActionModal, setShowActionModal] = useState(false);
   const [actionContext, setActionContext] = useState(null);
   const [submittingAction, setSubmittingAction] = useState(false);
@@ -89,22 +96,53 @@ const Navbar = ({ onMenuClick }) => {
     deleteNotification: deleteNotif
   } = useNotifications();
   const searchInputRef = useRef(null);
+  const quickActionsTriggerRef = useRef(null);
+  const quickActionsPopoverRef = useRef(null);
+  const notifsTriggerRef = useRef(null);
+  const notifsPopoverRef = useRef(null);
+  const profileTriggerRef = useRef(null);
+  const profilePopoverRef = useRef(null);
   const submittingActionRef = useRef(false);
   const busyActionRef = useRef(null);
   const feedbackTimerRef = useRef(null);
+
+  const closeActivePopover = useCallback(() => {
+    setActivePopover(null);
+  }, []);
+
+  const activeTriggerRef =
+    activePopover === 'quickActions'
+      ? quickActionsTriggerRef
+      : activePopover === 'notifications'
+      ? notifsTriggerRef
+      : activePopover === 'profile'
+      ? profileTriggerRef
+      : null;
+
+  const activePopoverRef =
+    activePopover === 'quickActions'
+      ? quickActionsPopoverRef
+      : activePopover === 'notifications'
+      ? notifsPopoverRef
+      : activePopover === 'profile'
+      ? profilePopoverRef
+      : null;
+
+  useDismissiblePopover({
+    isOpen: Boolean(activePopover),
+    onClose: closeActivePopover,
+    popoverRef: activePopoverRef,
+    triggerRef: activeTriggerRef
+  });
 
   useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setShowQuickActions(false);
-        setShowNotifs(false);
-        setShowProfileMenu(false);
+        setActivePopover(null);
         searchInputRef.current?.focus();
       } else if (e.key === 'Escape') {
-        setShowQuickActions(false);
-        setShowNotifs(false);
-        setShowProfileMenu(false);
+        setActivePopover(null);
         setSearchFocused(false);
         if (showActionModal && !submittingActionRef.current) {
           setShowActionModal(false);
@@ -201,9 +239,7 @@ const Navbar = ({ onMenuClick }) => {
       department: 'all'
     });
     setShowActionModal(true);
-    setShowQuickActions(false);
-    setShowNotifs(false);
-    setShowProfileMenu(false);
+    setActivePopover(null);
     setSearchFocused(false);
   };
 
@@ -256,7 +292,7 @@ const Navbar = ({ onMenuClick }) => {
         throw new Error(`No ${label.toLowerCase()} data returned by server.`);
       }
       downloadJson(`${filenamePrefix}-${Date.now()}.json`, payload);
-      setShowQuickActions(false);
+      setActivePopover(null);
       showFeedback('success', `${label} exported successfully.`);
     } catch (err) {
       const msg = err.response?.data?.message || err.message || `Failed to export ${label.toLowerCase()}.`;
@@ -274,7 +310,7 @@ const Navbar = ({ onMenuClick }) => {
       icon: SparklesIcon,
       roles: ['admin', 'manager', 'employee'],
       action: () => {
-        setShowQuickActions(false);
+        setActivePopover(null);
         navigate('/ai-assistant');
       }
     },
@@ -338,7 +374,7 @@ const Navbar = ({ onMenuClick }) => {
       icon: UserGroupIcon,
       roles: ['admin', 'manager', 'employee'],
       action: () => {
-        setShowQuickActions(false);
+        setActivePopover(null);
         navigate('/teams');
       }
     },
@@ -348,7 +384,7 @@ const Navbar = ({ onMenuClick }) => {
       icon: ChartBarIcon,
       roles: ['admin', 'manager', 'employee'],
       action: () => {
-        setShowQuickActions(false);
+        setActivePopover(null);
         navigate('/dashboard', { state: { refreshAt: Date.now() } });
       }
     },
@@ -367,18 +403,18 @@ const Navbar = ({ onMenuClick }) => {
   ];
 
   const filteredActions = quickActions.filter((a) => a.roles.includes(user?.role));
-  const iconBtnClass = "p-2 rounded-lg border app-border text-secondary hover:text-primary hover:bg-[color:var(--bg-muted)] transition-all";
+  const iconBtnClass = "w-8 h-8 glass-icon-btn";
 
   return (
-    <nav className="h-14 rail-bg backdrop-blur-md border-b app-border px-4 sm:px-6 flex items-center justify-between gap-3 relative z-30">
+    <nav className="h-14 lg:mx-3 lg:mt-3 lg:rounded-2xl liquid-glass-surface px-4 sm:px-5 flex items-center justify-between gap-3 relative z-30">
       <div className="flex items-center gap-2.5 flex-1 min-w-0">
         <button
           type="button"
           onClick={onMenuClick}
           aria-label="Open navigation menu"
-          className="p-2 rounded-lg border app-border text-secondary hover:text-primary lg:hidden flex-shrink-0"
+          className="p-2 rounded-full liquid-glass-pill text-secondary hover:text-primary lg:hidden flex-shrink-0"
         >
-          <Bars3Icon className="w-5 h-5" />
+          <Menu className="w-[18px] h-[18px]" strokeWidth={1.75} />
         </button>
 
         <Link
@@ -392,7 +428,7 @@ const Navbar = ({ onMenuClick }) => {
         {/* Global Search & AI Quick Jump */}
         <div className="flex-1 max-w-md relative">
           <div className="relative group">
-            <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted group-focus-within:text-[#d4af37] transition-colors" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[15px] h-[15px] text-muted group-focus-within:text-primary transition-colors" strokeWidth={1.75} />
             <input
               ref={searchInputRef}
               type="text"
@@ -402,7 +438,7 @@ const Navbar = ({ onMenuClick }) => {
               onFocus={() => setSearchFocused(true)}
               onChange={(e) => { setSearchQuery(e.target.value); setSearchFocused(true); }}
               onKeyDown={handleSearchKeyDown}
-              className="w-full pl-9 pr-14 py-1.5 sm:py-2 ops-input text-xs sm:text-sm"
+              className="w-full pl-9 pr-14 py-1.5 sm:py-2 ops-input !rounded-full text-xs sm:text-sm"
             />
             <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium text-muted muted-bg border app-border rounded absolute right-2.5 top-1/2 -translate-y-1/2">
               Ctrl+K
@@ -548,70 +584,67 @@ const Navbar = ({ onMenuClick }) => {
       <div className="flex items-center gap-2">
         {/* Theme Toggle */}
         <button type="button" onClick={toggleTheme} className={iconBtnClass} aria-label="Toggle theme" title="Toggle theme">
-          {isDark ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
+          {isDark ? <Sun className="w-[16px] h-[16px]" strokeWidth={1.75} /> : <Moon className="w-[16px] h-[16px]" strokeWidth={1.75} />}
         </button>
 
         {/* Quick Actions */}
         {filteredActions.length > 0 && (
           <div className="relative">
             <button
+              ref={quickActionsTriggerRef}
               type="button"
               data-testid="quick-actions-btn"
-              aria-expanded={showQuickActions}
+              aria-expanded={activePopover === 'quickActions'}
               aria-haspopup="menu"
               onClick={() => {
-                setShowQuickActions((prev) => !prev);
-                setShowNotifs(false);
-                setShowProfileMenu(false);
+                setActivePopover((prev) => (prev === 'quickActions' ? null : 'quickActions'));
                 setSearchFocused(false);
               }}
-              className="flex items-center gap-1.5 px-3 py-2 ops-btn-primary rounded-lg text-xs"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 ops-btn-primary !rounded-full text-xs"
             >
               {busyActionId ? (
                 <ArrowPathIcon className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <PlusIcon className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" strokeWidth={2} />
               )}
               <span className="hidden sm:inline">Quick Actions</span>
             </button>
 
             <AnimatePresence>
-              {showQuickActions && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => !busyActionId && setShowQuickActions(false)} />
-                  <motion.div
-                    {...dropdownMotion}
-                    role="menu"
-                    data-testid="quick-actions-menu"
-                    className="absolute right-0 mt-2 w-60 surface-bg rounded-xl shadow-xl border app-border p-1.5 z-20"
-                  >
-                    <div className="space-y-0.5">
-                      {filteredActions.map((action) => {
-                        const ActionIcon = action.icon;
-                        const isBusy = busyActionId === action.id;
-                        return (
-                          <button
-                            key={action.id}
-                            type="button"
-                            role="menuitem"
-                            data-testid={`quick-action-${action.id}`}
-                            disabled={Boolean(busyActionId)}
-                            onClick={() => action.action()}
-                            className="w-full flex items-center justify-between gap-2 text-left px-3 py-2 text-xs text-secondary rounded-lg hover:text-primary hover:bg-[color:var(--bg-muted)] disabled:opacity-55 transition-colors"
-                          >
-                            <span className="flex items-center gap-2 min-w-0">
-                              {ActionIcon && (
-                                <ActionIcon className="w-3.5 h-3.5 text-[color:var(--gold-champagne)] flex-shrink-0" />
-                              )}
-                              <span className="truncate">{action.label}</span>
-                            </span>
-                            {isBusy && <ArrowPathIcon className="w-3.5 h-3.5 animate-spin text-[color:var(--gold-champagne)] flex-shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </motion.div>
-                </>
+              {activePopover === 'quickActions' && (
+                <motion.div
+                  ref={quickActionsPopoverRef}
+                  {...dropdownMotion}
+                  role="menu"
+                  data-testid="quick-actions-menu"
+                  className="absolute right-0 mt-2.5 w-60 liquid-glass-surface rounded-2xl shadow-2xl p-1.5 z-40"
+                >
+                  <div className="space-y-0.5">
+                    {filteredActions.map((action) => {
+                      const ActionIcon = action.icon;
+                      const isBusy = busyActionId === action.id;
+                      return (
+                        <button
+                          key={action.id}
+                          type="button"
+                          role="menuitem"
+                          data-testid={`quick-action-${action.id}`}
+                          disabled={Boolean(busyActionId)}
+                          onClick={() => action.action()}
+                          className="w-full flex items-center justify-between gap-2 text-left px-3 py-2 text-xs text-secondary liquid-glass-pill hover:text-primary disabled:opacity-55"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            {ActionIcon && (
+                              <ActionIcon className="w-3.5 h-3.5 text-[color:var(--gold-champagne)] flex-shrink-0" />
+                            )}
+                            <span className="truncate">{action.label}</span>
+                          </span>
+                          {isBusy && <ArrowPathIcon className="w-3.5 h-3.5 animate-spin text-[color:var(--gold-champagne)] flex-shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
               )}
             </AnimatePresence>
           </div>
@@ -620,14 +653,20 @@ const Navbar = ({ onMenuClick }) => {
         {/* Notifications */}
         <div className="relative">
           <button
+            ref={notifsTriggerRef}
             type="button"
             data-testid="notifications-bell"
             aria-label="Notifications"
+            aria-expanded={activePopover === 'notifications'}
+            aria-haspopup="dialog"
             title={realtimeConnected ? 'Notifications (Live Connected)' : 'Notifications (Reconnecting...)'}
-            onClick={() => setShowNotifs(!showNotifs)}
+            onClick={() => {
+              setActivePopover((prev) => (prev === 'notifications' ? null : 'notifications'));
+              setSearchFocused(false);
+            }}
             className={`${iconBtnClass} relative`}
           >
-            <BellIcon className="w-4 h-4" />
+            <BellRing className="w-[16px] h-[16px]" strokeWidth={1.75} />
             {realtimeConnected && (
               <span className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-400" />
             )}
@@ -639,18 +678,24 @@ const Navbar = ({ onMenuClick }) => {
           </button>
 
           <AnimatePresence>
-            {showNotifs && (
-              <>
-                <div className="fixed inset-0 z-10" onClick={() => setShowNotifs(false)} />
-                <NotificationsDropdown
-                  notifications={notifications}
-                  unreadCount={unreadCount}
-                  onMarkRead={markAsRead}
-                  onMarkAllRead={markAllRead}
-                  onDelete={deleteNotif}
-                  onNavigate={() => { setShowNotifs(false); navigate('/alerts'); }}
-                />
-              </>
+            {activePopover === 'notifications' && (
+              <NotificationsDropdown
+                ref={notifsPopoverRef}
+                notifications={notifications}
+                unreadCount={unreadCount}
+                onMarkRead={markAsRead}
+                onMarkAllRead={markAllRead}
+                onDelete={deleteNotif}
+                onItemClick={(notif) => {
+                  if (!notif.read) markAsRead(notif.id);
+                  setActivePopover(null);
+                  navigate(notif.actionUrl || '/alerts');
+                }}
+                onNavigate={() => {
+                  setActivePopover(null);
+                  navigate('/alerts');
+                }}
+              />
             )}
           </AnimatePresence>
         </div>
@@ -658,11 +703,17 @@ const Navbar = ({ onMenuClick }) => {
         {/* Profile Menu */}
         <div className="relative">
           <button
+            ref={profileTriggerRef}
             type="button"
             data-testid="profile-menu-btn"
             aria-label="Account menu"
-            onClick={() => setShowProfileMenu(!showProfileMenu)}
-            className="flex items-center gap-2 pl-1 pr-2 sm:pr-3 py-1 hover:bg-[color:var(--bg-surface)] rounded-lg transition-all border border-transparent hover:border-[color:var(--border-color)]"
+            aria-expanded={activePopover === 'profile'}
+            aria-haspopup="menu"
+            onClick={() => {
+              setActivePopover((prev) => (prev === 'profile' ? null : 'profile'));
+              setSearchFocused(false);
+            }}
+            className="flex items-center gap-2 pl-1 pr-2 sm:pr-3 py-1 liquid-glass-pill border border-transparent hover:border-[color:var(--glass-border)]"
           >
             <div className="w-7 h-7 rounded-full avatar-navy flex items-center justify-center">
               <span className="font-semibold text-[11px]">{user?.name?.charAt(0).toUpperCase()}</span>
@@ -671,52 +722,55 @@ const Navbar = ({ onMenuClick }) => {
           </button>
 
           <AnimatePresence>
-            {showProfileMenu && (
-              <>
-                <div className="fixed inset-0 z-10" onClick={() => setShowProfileMenu(false)} />
-                <motion.div
-                  {...dropdownMotion}
-                  className="absolute right-0 mt-2 w-56 surface-bg rounded-xl shadow-xl border app-border py-1.5 z-20"
-                >
-                  <div className="px-4 py-3 border-b app-border">
-                    <p className="text-xs font-semibold text-primary">{user?.name}</p>
-                    <p className="text-[11px] text-muted mt-0.5 truncate">{user?.email}</p>
-                    <span className="mt-1.5 inline-flex items-center px-2 py-0.5 rounded muted-bg border app-border text-[#d4af37] text-[10px] font-medium uppercase tracking-wider">
-                      {user?.role}
-                    </span>
-                  </div>
-                  <div className="py-1">
-                    <button
-                      type="button"
-                      data-testid="nav-profile-link"
-                      onClick={() => { setShowProfileMenu(false); navigate('/profile'); }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-secondary hover:text-primary hover:bg-[color:var(--bg-muted)] transition-all"
-                    >
-                      <UserCircleIcon className="w-4 h-4" />
-                      Profile
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setShowProfileMenu(false); navigate('/settings'); }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-secondary hover:text-primary hover:bg-[color:var(--bg-muted)] transition-all"
-                    >
-                      <Cog6ToothIcon className="w-4 h-4" />
-                      Settings
-                    </button>
-                  </div>
-                  <div className="border-t app-border py-1">
-                    <button
-                      type="button"
-                      data-testid="logout-btn"
-                      onClick={handleLogout}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-red-400 hover:bg-red-500/10 transition-all"
-                    >
-                      <ArrowRightOnRectangleIcon className="w-4 h-4" />
-                      Sign Out
-                    </button>
-                  </div>
-                </motion.div>
-              </>
+            {activePopover === 'profile' && (
+              <motion.div
+                ref={profilePopoverRef}
+                {...dropdownMotion}
+                role="menu"
+                data-testid="profile-menu-popover"
+                className="absolute right-0 mt-2.5 w-56 liquid-glass-surface rounded-2xl shadow-2xl py-1.5 z-40"
+              >
+                <div className="px-4 py-3 border-b border-[color:var(--glass-border-subtle)]">
+                  <p className="text-xs font-semibold text-primary">{user?.name}</p>
+                  <p className="text-[11px] text-muted mt-0.5 truncate">{user?.email}</p>
+                  <span className="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-full muted-bg border app-border text-[color:var(--gold-champagne)] text-[10px] font-medium uppercase tracking-wider">
+                    {user?.role}
+                  </span>
+                </div>
+                <div className="p-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="nav-profile-link"
+                    onClick={() => { setActivePopover(null); navigate('/profile'); }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-secondary hover:text-primary liquid-glass-pill"
+                  >
+                    <UserCircleIcon className="w-4 h-4" />
+                    Profile
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { setActivePopover(null); navigate('/settings'); }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-secondary hover:text-primary liquid-glass-pill"
+                  >
+                    <Cog6ToothIcon className="w-4 h-4" />
+                    Settings
+                  </button>
+                </div>
+                <div className="border-t border-[color:var(--glass-border-subtle)] p-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="logout-btn"
+                    onClick={() => { setActivePopover(null); handleLogout(); }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-rose-400 hover:bg-rose-500/10 rounded-full transition-colors"
+                  >
+                    <ArrowRightOnRectangleIcon className="w-4 h-4" />
+                    Sign Out
+                  </button>
+                </div>
+              </motion.div>
             )}
           </AnimatePresence>
         </div>
@@ -919,73 +973,166 @@ const QuickActionModal = ({ context, form, setForm, error, onClose, onSubmit, lo
   return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };
 
-const NotificationsDropdown = ({ notifications, unreadCount, onMarkRead, onMarkAllRead, onDelete, onNavigate }) => (
-  <motion.div
-    {...dropdownMotion}
-    data-testid="notifications-dropdown"
-    className="absolute right-0 mt-2 w-80 surface-bg rounded-xl shadow-xl border app-border z-20 overflow-hidden"
-  >
-    <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-[#d4af37]/50 to-transparent" />
-    <div className="flex items-center justify-between px-4 py-3 border-b app-border">
-      <div>
-        <h3 className="text-xs font-semibold text-primary">Notifications</h3>
-        <p className="text-[10px] text-muted mt-0.5">{unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}</p>
-      </div>
-      {unreadCount > 0 && (
-        <button type="button" data-testid="mark-all-read-btn" onClick={onMarkAllRead} className="text-[11px] text-[#d4af37] hover:opacity-80 font-medium transition-colors">
-          Mark all read
-        </button>
-      )}
-    </div>
-    <div className="max-h-80 overflow-y-auto">
-      {notifications.length === 0 ? (
-        <div className="p-6 text-center">
-          <SparklesIcon className="w-8 h-8 text-muted mx-auto mb-2" />
-          <p className="text-xs text-muted">No notifications yet</p>
+function formatPopoverTime(iso) {
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 45) return 'Just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function getNotifIcon(category) {
+  switch (category) {
+    case 'summon':
+      return BellRing;
+    case 'meeting':
+    case 'meeting_reminder':
+      return CalendarDays;
+    case 'task':
+      return ListChecks;
+    case 'announcement':
+      return Megaphone;
+    case 'reminder':
+      return Clock;
+    default:
+      return ShieldAlert;
+  }
+}
+
+const NotificationsDropdown = React.forwardRef(
+  ({ notifications, unreadCount, onMarkRead, onMarkAllRead, onDelete, onItemClick, onNavigate }, ref) => (
+    <motion.div
+      ref={ref}
+      {...dropdownMotion}
+      role="dialog"
+      aria-label="Notifications"
+      data-testid="notifications-dropdown"
+      className="absolute right-0 mt-2.5 w-[356px] sm:w-[392px] max-w-[calc(100vw-1.5rem)] liquid-glass-surface rounded-2xl shadow-2xl z-40 overflow-hidden"
+    >
+      <div className="h-[1px] w-full bg-gradient-to-r from-transparent via-[color:var(--gold)]/60 to-transparent" />
+      <div className="flex items-center justify-between px-4 py-3.5 border-b border-[color:var(--glass-border-subtle)]">
+        <div className="flex items-center gap-2.5">
+          <h3 className="text-[13px] font-semibold text-primary tracking-tight">Notifications</h3>
+          <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[color:var(--glass-icon-bg)] border border-[color:var(--glass-border-subtle)] text-secondary">
+            {unreadCount > 0 ? `${unreadCount} unread` : 'Caught up'}
+          </span>
         </div>
-      ) : (
-        notifications.slice(0, 10).map((n) => (
-          <NotificationItem key={n.id} notif={n} onMarkRead={onMarkRead} onDelete={onDelete} />
-        ))
-      )}
-    </div>
-    <div className="border-t app-border p-2">
-      <button type="button" onClick={onNavigate} className="w-full text-center py-2 text-[11px] font-medium text-[#d4af37] hover:bg-[#d4af37]/8 rounded-lg transition-colors">
-        View all in Alerts Center
-      </button>
-    </div>
-  </motion.div>
+        {unreadCount > 0 && (
+          <button
+            type="button"
+            data-testid="mark-all-read-btn"
+            onClick={onMarkAllRead}
+            className="px-2.5 py-1 rounded-full glass-btn-ghost text-[11px] font-medium text-[color:var(--gold-champagne)] hover:text-primary"
+          >
+            Mark all read
+          </button>
+        )}
+      </div>
+
+      <div className="max-h-[340px] overflow-y-auto divide-y divide-[color:var(--glass-border-subtle)]">
+        {notifications.length === 0 ? (
+          <div className="py-10 px-6 text-center">
+            <div className="w-9 h-9 rounded-full glass-icon-btn mx-auto mb-2.5">
+              <BellRing className="w-4 h-4 text-muted" strokeWidth={1.65} />
+            </div>
+            <p className="text-xs font-medium text-primary">All caught up</p>
+            <p className="text-[11px] text-muted mt-0.5">No recent notifications in your feed.</p>
+          </div>
+        ) : (
+          notifications.slice(0, 10).map((n) => (
+            <NotificationItem
+              key={n.id}
+              notif={n}
+              onMarkRead={onMarkRead}
+              onDelete={onDelete}
+              onClick={() => onItemClick?.(n)}
+            />
+          ))
+        )}
+      </div>
+
+      <div className="border-t border-[color:var(--glass-border-subtle)] p-2">
+        <button
+          type="button"
+          onClick={onNavigate}
+          className="w-full flex items-center justify-center gap-1.5 py-2 rounded-full glass-btn-ghost text-[11.5px] font-medium text-[color:var(--gold-champagne)] hover:text-primary"
+        >
+          <span>Open Notification Centre</span>
+          <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+        </button>
+      </div>
+    </motion.div>
+  )
 );
+NotificationsDropdown.displayName = 'NotificationsDropdown';
 
-const typeIcon = { info: InformationCircleIcon, success: CheckCircleIcon, warning: ExclamationCircleIcon, error: ExclamationCircleIcon };
-const typeColor = { info: 'text-blue-400', success: 'text-green-400', warning: 'text-orange-400', error: 'text-red-400' };
+const NotificationItem = ({ notif, onMarkRead, onDelete, onClick }) => {
+  const Icon = getNotifIcon(notif.category);
+  const isUnread = !notif.read;
+  const isUrgent = notif.priority === 'critical' || notif.priority === 'high' || notif.category === 'summon';
 
-const NotificationItem = ({ notif, onMarkRead, onDelete }) => {
-  const Icon = typeIcon[notif.type] || InformationCircleIcon;
-  const color = typeColor[notif.type] || 'text-muted';
   return (
     <div
       data-testid={`notif-${notif.id}`}
-      className={`group p-3 border-b app-border last:border-b-0 transition-all ${notif.read ? 'opacity-60' : 'bg-[#d4af37]/4'} hover:bg-[color:var(--bg-muted)]`}
+      onClick={onClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
+      className={`group px-4 py-3 cursor-pointer transition-colors duration-150 hover:bg-[color:var(--glass-pill-hover)] focus:outline-none focus-visible:bg-[color:var(--glass-pill-hover)] ${
+        isUnread ? 'bg-[color:var(--gold-soft)]/35' : 'opacity-75 hover:opacity-100'
+      }`}
     >
-      <div className="flex items-start gap-2.5">
-        <Icon className={`w-4 h-4 flex-shrink-0 mt-0.5 ${color}`} />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-0.5">
-            <p className="text-xs font-medium text-primary truncate">{notif.title}</p>
-            {!notif.read && <span className="w-1.5 h-1.5 rounded-full bg-[#d4af37] flex-shrink-0" />}
-          </div>
-          <p className="text-[11px] text-muted line-clamp-2">{notif.message}</p>
-          <p className="text-[10px] text-muted/70 mt-1">{new Date(notif.createdAt).toLocaleString()}</p>
+      <div className="flex items-start gap-3">
+        <div className="w-7 h-7 rounded-full glass-icon-btn flex-shrink-0 mt-0.5">
+          <Icon
+            className={`w-3.5 h-3.5 ${isUrgent ? 'text-[color:var(--gold-champagne)]' : 'text-secondary'}`}
+            strokeWidth={1.75}
+          />
         </div>
-        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          {!notif.read && (
-            <button type="button" data-testid={`mark-read-${notif.id}`} onClick={() => onMarkRead(notif.id)} className="p-1 text-muted hover:text-[#d4af37] rounded transition-colors" title="Mark as read">
-              <CheckIcon className="w-3 h-3" />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2 mb-0.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              {isUnread && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--gold-champagne)] flex-shrink-0" />
+              )}
+              <p className="text-xs font-semibold text-primary truncate">{notif.title}</p>
+            </div>
+            <span className="text-[10.5px] text-muted flex-shrink-0">
+              {formatPopoverTime(notif.createdAt)}
+            </span>
+          </div>
+          <p className="text-[11.5px] text-secondary leading-relaxed line-clamp-2">{notif.message}</p>
+        </div>
+        <div
+          className="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex-shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {isUnread && (
+            <button
+              type="button"
+              data-testid={`mark-read-${notif.id}`}
+              onClick={() => onMarkRead(notif.id)}
+              className="w-6 h-6 rounded-full glass-icon-btn text-muted hover:text-[color:var(--gold-champagne)]"
+              title="Mark as read"
+              aria-label="Mark as read"
+            >
+              <Check className="w-3 h-3" strokeWidth={2} />
             </button>
           )}
-          <button type="button" data-testid={`delete-notif-${notif.id}`} onClick={() => onDelete(notif.id)} className="p-1 text-muted hover:text-red-400 rounded transition-colors" title="Delete">
-            <TrashIcon className="w-3 h-3" />
+          <button
+            type="button"
+            data-testid={`delete-notif-${notif.id}`}
+            onClick={() => onDelete(notif.id)}
+            className="w-6 h-6 rounded-full glass-icon-btn text-muted hover:text-rose-400"
+            title="Delete"
+            aria-label="Delete notification"
+          >
+            <Trash2 className="w-3 h-3" strokeWidth={1.75} />
           </button>
         </div>
       </div>

@@ -17,6 +17,21 @@ function getSocketBaseUrl() {
   return window.location.origin;
 }
 
+function isInQuietHours(quietHours) {
+  if (!quietHours?.enabled || !quietHours.start || !quietHours.end) return false;
+  const now = new Date();
+  const curMin = now.getHours() * 60 + now.getMinutes();
+  const [sh, sm] = String(quietHours.start).split(':').map(Number);
+  const [eh, em] = String(quietHours.end).split(':').map(Number);
+  if (!Number.isFinite(sh) || !Number.isFinite(eh)) return false;
+  const startMin = sh * 60 + (sm || 0);
+  const endMin = eh * 60 + (em || 0);
+  if (startMin <= endMin) {
+    return curMin >= startMin && curMin < endMin;
+  }
+  return curMin >= startMin || curMin < endMin;
+}
+
 export const NotificationProvider = ({ children }) => {
   const { user, isAuthenticated } = useAuth();
   const [connected, setConnected] = useState(false);
@@ -26,6 +41,10 @@ export const NotificationProvider = ({ children }) => {
     soundEnabled: true,
     desktopPushEnabled: true,
     toastEnabled: true,
+    popupCategories: ['summon', 'alert', 'meeting_reminder', 'meeting'],
+    quietHours: { enabled: false, start: '22:00', end: '08:00' },
+    groupRelated: true,
+    popupDurationMs: 5500,
     mutedCategories: []
   });
   const [activeSummons, setActiveSummons] = useState([]);
@@ -43,73 +62,111 @@ export const NotificationProvider = ({ children }) => {
     setToastQueue((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const handleIncomingNotification = useCallback((notif, { isRecovery = false } = {}) => {
-    if (!notif || !notif.id) return;
+  const shouldShowPopup = useCallback((notif, prefs) => {
+    if (!notif || notif.read || notif.acknowledged) return false;
+    const priority = String(notif.priority || 'normal').toLowerCase();
+    const category = String(notif.category || 'general').toLowerCase();
 
-    setNotifications((prev) => {
-      const exists = prev.some((n) => n.id === notif.id);
-      if (exists) {
-        return prev.map((n) => (n.id === notif.id ? notif : n));
-      }
-      return [notif, ...prev];
-    });
+    // Background / informational events NEVER interrupt with popups
+    if (priority === 'informational' || priority === 'background') return false;
+    if (prefs.toastEnabled === false) return false;
+    if (isInQuietHours(prefs.quietHours)) return false;
 
-    if (!notif.read) {
-      setUnreadCount((prev) => (seenIdsRef.current.has(notif.id) ? prev : prev + 1));
-    }
+    const muted = Array.isArray(prefs.mutedCategories) ? prefs.mutedCategories : [];
+    if (muted.includes(category)) return false;
 
-    const alreadyProcessed = seenIdsRef.current.has(notif.id);
-    seenIdsRef.current.add(notif.id);
+    if (priority === 'high') return true;
+    // Normal priority only pops up if user enabled popups for that category
+    const allowedCats = Array.isArray(prefs.popupCategories)
+      ? prefs.popupCategories
+      : ['summon', 'alert', 'meeting_reminder', 'meeting'];
+    return allowedCats.includes(category);
+  }, []);
 
-    if (socketRef.current?.connected) {
-      socketRef.current.emit('notification:delivered', { notificationId: notif.id });
-    }
+  const handleIncomingNotification = useCallback(
+    (notif, { isRecovery = false } = {}) => {
+      if (!notif || !notif.id) return;
 
-    if (alreadyProcessed && !isRecovery) return;
-
-    const prefs = prefsRef.current;
-    const isMuted =
-      Array.isArray(prefs.mutedCategories) &&
-      prefs.mutedCategories.includes(notif.category) &&
-      notif.priority !== 'critical' &&
-      notif.category !== 'summon';
-
-    if (!isMuted && (prefs.soundEnabled !== false || notif.priority === 'critical' || notif.category === 'summon')) {
-      soundEngine.playForNotification(notif);
-    }
-
-    if (!isMuted) {
-      showFallbackDesktopNotification(notif);
-    }
-
-    // Route to appropriate presentation layer
-    if (notif.category === 'summon' && notif.metadata?.summonId && !notif.acknowledged) {
-      // Summon overlay is handled by activeSummons
-      return;
-    }
-
-    if (notif.priority === 'critical' && !notif.acknowledged) {
-      setCriticalQueue((prev) => (prev.some((c) => c.id === notif.id) ? prev : [...prev, notif]));
-      if (socketRef.current?.connected) {
-        socketRef.current.emit('notification:seen', { notificationId: notif.id });
-      }
-      return;
-    }
-
-    if (!isMuted && prefs.toastEnabled !== false && !notif.read) {
-      setToastQueue((prev) => {
-        if (prev.some((t) => t.id === notif.id)) return prev;
-        return [notif, ...prev].slice(0, 5);
+      setNotifications((prev) => {
+        const exists = prev.some((n) => n.id === notif.id);
+        if (exists) {
+          return prev.map((n) => (n.id === notif.id ? notif : n));
+        }
+        return [notif, ...prev];
       });
 
-      if (notif.priority !== 'high') {
-        const duration = notif.priority === 'informational' ? 4500 : 6500;
+      if (!notif.read) {
+        setUnreadCount((prev) => (seenIdsRef.current.has(notif.id) ? prev : prev + 1));
+      }
+
+      const alreadyProcessed = seenIdsRef.current.has(notif.id);
+      seenIdsRef.current.add(notif.id);
+
+      if (socketRef.current?.connected) {
+        socketRef.current.emit('notification:delivered', { notificationId: notif.id });
+      }
+
+      if (alreadyProcessed && !isRecovery) return;
+
+      const prefs = prefsRef.current;
+      const isMandatory = notif.priority === 'critical' || notif.category === 'summon';
+      const quiet = isInQuietHours(prefs.quietHours);
+      const isMuted =
+        !isMandatory &&
+        Array.isArray(prefs.mutedCategories) &&
+        prefs.mutedCategories.includes(notif.category);
+
+      if (!isMuted && (!quiet || isMandatory) && (prefs.soundEnabled !== false || isMandatory)) {
+        if (isMandatory || notif.priority === 'high') {
+          soundEngine.playForNotification(notif);
+        }
+      }
+
+      if (!isMuted && (!quiet || isMandatory)) {
+        showFallbackDesktopNotification(notif);
+      }
+
+      // Summons are handled by activeSummons overlay
+      if (notif.category === 'summon' && notif.metadata?.summonId && !notif.acknowledged) {
+        return;
+      }
+
+      // Critical notifications remain persistent until acknowledged
+      if (notif.priority === 'critical' && !notif.acknowledged) {
+        setCriticalQueue((prev) => (prev.some((c) => c.id === notif.id) ? prev : [...prev, notif]));
+        if (socketRef.current?.connected) {
+          socketRef.current.emit('notification:seen', { notificationId: notif.id });
+        }
+        return;
+      }
+
+      // Never re-pop non-critical toasts on reconnect recovery
+      if (isRecovery) return;
+
+      if (shouldShowPopup(notif, prefs)) {
+        setToastQueue((prev) => {
+          if (prev.some((t) => t.id === notif.id)) return prev;
+          // Group related notifications if enabled
+          if (prefs.groupRelated !== false && notif.groupKey) {
+            const idx = prev.findIndex((t) => t.groupKey === notif.groupKey);
+            if (idx !== -1) {
+              const next = [...prev];
+              next[idx] = notif;
+              return next;
+            }
+          }
+          // Cap at 2 simultaneous popups to prevent screen clutter
+          return [notif, ...prev].slice(0, 2);
+        });
+
+        const duration = Math.min(12000, Math.max(3000, Number(prefs.popupDurationMs) || 5500));
         setTimeout(() => {
           setToastQueue((prev) => prev.filter((t) => t.id !== notif.id));
-        }, duration);
+        }, notif.priority === 'high' ? Math.max(duration, 7500) : duration);
       }
-    }
-  }, []);
+    },
+    [shouldShowPopup]
+  );
 
   const fetchInitialData = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -127,13 +184,12 @@ export const NotificationProvider = ({ children }) => {
       setUnreadCount(countRes.data?.data?.count ?? list.filter((n) => !n.read).length);
 
       if (prefRes.data?.data?.preferences) {
-        setPreferences(prefRes.data.data.preferences);
+        setPreferences((prev) => ({ ...prev, ...prefRes.data.data.preferences }));
       }
 
       const activeSums = activeSumRes.data?.data?.summons || [];
       setActiveSummons(activeSums);
 
-      // Surface any unacknowledged critical notifications on load
       const unackCritical = list.filter((n) => n.priority === 'critical' && !n.acknowledged && !n.archived);
       if (unackCritical.length > 0) {
         setCriticalQueue(unackCritical);
@@ -181,13 +237,8 @@ export const NotificationProvider = ({ children }) => {
     });
     socketRef.current = socket;
 
-    socket.on('connect', () => {
-      setConnected(true);
-    });
-
-    socket.on('disconnect', () => {
-      setConnected(false);
-    });
+    socket.on('connect', () => setConnected(true));
+    socket.on('disconnect', () => setConnected(false));
 
     socket.on('notification:new', (notif) => {
       handleIncomingNotification(notif);
@@ -223,11 +274,13 @@ export const NotificationProvider = ({ children }) => {
       setCriticalQueue((prev) => prev.filter((c) => c.id !== id));
     });
 
+    socket.on('notification:cleared', ({ removedIds = [] }) => {
+      const removed = new Set(removedIds.map(String));
+      setNotifications((prev) => prev.filter((n) => !removed.has(String(n.id))));
+    });
+
     socket.on('summon:incoming', (summon) => {
-      setActiveSummons((prev) => {
-        const filtered = prev.filter((s) => s.id !== summon.id);
-        return [summon, ...filtered];
-      });
+      setActiveSummons((prev) => [summon, ...prev.filter((s) => s.id !== summon.id)]);
       soundEngine.playForNotification({ category: 'summon', priority: summon.priority });
       socket.emit('summon:seen', { summonId: summon.id });
     });
@@ -303,6 +356,12 @@ export const NotificationProvider = ({ children }) => {
     setCriticalQueue((prev) => prev.filter((c) => c.id !== id));
   }, []);
 
+  const clearHistory = useCallback(async ({ onlyRead = true } = {}) => {
+    const res = await api.delete(`/notifications/clear?onlyRead=${onlyRead}`);
+    await fetchInitialData();
+    return res.data?.data;
+  }, [fetchInitialData]);
+
   const respondToSummon = useCallback(async (summonId, status, note = '') => {
     const res = await api.put(`/summons/${summonId}/respond`, { status, note });
     const updated = res.data?.data?.summon;
@@ -329,7 +388,7 @@ export const NotificationProvider = ({ children }) => {
   const updatePreferences = useCallback(async (patch) => {
     const res = await api.put('/notifications/preferences', patch);
     const prefs = res.data?.data?.preferences;
-    if (prefs) setPreferences(prefs);
+    if (prefs) setPreferences((prev) => ({ ...prev, ...prefs }));
     return prefs;
   }, []);
 
@@ -349,6 +408,7 @@ export const NotificationProvider = ({ children }) => {
     acknowledgeNotification,
     archiveNotification,
     deleteNotification,
+    clearHistory,
     respondToSummon,
     sendSummon,
     resendSummon,

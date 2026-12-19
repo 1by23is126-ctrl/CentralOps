@@ -100,13 +100,13 @@
     "avatarInitials": "AM",
     "performance": {
       "rating": 5,
-      "completedTasks": 0,
-      "pendingTasks": 8,
+      "completedTasks": 7,
+      "pendingTasks": 1,
       "overdueTasks": 1
     },
     "seedSource": "nexora-v2",
     "createdAt": "2022-09-12T00:00:00.000Z",
-    "updatedAt": "2026-12-08T05:50:56.615Z"
+    "updatedAt": "2026-12-19T14:52:10.585Z"
   },
   {
     "id": "4",

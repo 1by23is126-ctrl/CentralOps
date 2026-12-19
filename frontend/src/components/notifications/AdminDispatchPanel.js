@@ -1,8 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { SectionCard, StatusPill } from '../OpsUI';
-import { MegaphoneIcon, ShieldCheckIcon } from '@heroicons/react/24/outline';
+import { SectionCard } from '../OpsUI';
+import { GlassSelect } from '../ui/LiquidGlass';
+import { Megaphone, ShieldCheck, Clock } from 'lucide-react';
+
+const PRIORITY_OPTIONS = [
+  { value: 'informational', label: 'Informational' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'high', label: 'High Priority' },
+  { value: 'critical', label: 'Critical (Requires Ack)' }
+];
+
+const CATEGORY_OPTIONS = [
+  { value: 'announcement', label: 'Announcement' },
+  { value: 'alert', label: 'Urgent Alert' },
+  { value: 'reminder', label: 'Operational Reminder' },
+  { value: 'system', label: 'System Notice' }
+];
 
 export default function AdminDispatchPanel() {
   const { user } = useAuth();
@@ -39,12 +54,46 @@ export default function AdminDispatchPanel() {
     loadPanelData();
   }, []);
 
-  const departments = Array.from(new Set(employees.map((e) => e.department).filter(Boolean)));
+  const departments = useMemo(
+    () => Array.from(new Set(employees.map((e) => e.department).filter(Boolean))),
+    [employees]
+  );
+
+  const scopeOptions = useMemo(
+    () => [
+      ...(isAdmin ? [{ value: 'organization', label: 'Organization-wide' }] : []),
+      { value: 'department', label: 'Department' },
+      { value: 'individual', label: 'Individual Employee' }
+    ],
+    [isAdmin]
+  );
+
+  const departmentOptions = useMemo(
+    () => departments.map((d) => ({ value: d, label: d })),
+    [departments]
+  );
+
+  const employeeOptions = useMemo(
+    () =>
+      employees.map((emp) => ({
+        value: String(emp.userId),
+        label: `${emp.name} · ${emp.department || 'General'}`
+      })),
+    [employees]
+  );
 
   const handleDispatch = async (e) => {
     e.preventDefault();
     setError('');
     setFeedback('');
+    if (targetType === 'department' && !department) {
+      setError('Please select a target department.');
+      return;
+    }
+    if (targetType === 'individual' && !targetIds[0]) {
+      setError('Please select a recipient employee.');
+      return;
+    }
     setSending(true);
     try {
       const res = await api.post('/notifications/send', {
@@ -69,198 +118,211 @@ export default function AdminDispatchPanel() {
 
   return (
     <div className="space-y-6">
-      {/* Delivery & Acknowledgement Statistics */}
+      {/* Monochromatic Enterprise Delivery Telemetry */}
       {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl border border-[var(--border-color)] bg-[var(--surface-card)]">
-            <p className="text-xs text-secondary">Total Tracked</p>
-            <p className="text-2xl font-bold text-primary mt-1">{stats.total}</p>
-          </div>
-          <div className="p-4 rounded-xl border border-[var(--border-color)] bg-[var(--surface-card)]">
-            <p className="text-xs text-secondary">Delivered / Seen</p>
-            <p className="text-2xl font-bold text-sky-400 mt-1">
-              {(stats.byStatus?.delivered || 0) + (stats.byStatus?.seen || 0)}
-            </p>
-          </div>
-          <div className="p-4 rounded-xl border border-[var(--border-color)] bg-[var(--surface-card)]">
-            <p className="text-xs text-secondary">Acknowledged</p>
-            <p className="text-2xl font-bold text-emerald-400 mt-1">{stats.acknowledgedCount}</p>
-          </div>
-          <div className="p-4 rounded-xl border border-[var(--border-color)] bg-[var(--surface-card)]">
-            <p className="text-xs text-secondary">Online Sessions</p>
-            <p className="text-2xl font-bold text-amber-400 mt-1">{stats.onlineUsersCount}</p>
-          </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {[
+            { label: 'Total Tracked', value: stats.total, sub: 'Persistent history' },
+            {
+              label: 'Delivered / Seen',
+              value: (stats.byStatus?.delivered || 0) + (stats.byStatus?.seen || 0),
+              sub: 'Active session receipts'
+            },
+            { label: 'Acknowledged', value: stats.acknowledgedCount, sub: 'Confirmed actions' },
+            { label: 'Online Sessions', value: stats.onlineUsersCount, sub: 'Connected sockets' }
+          ].map((m) => (
+            <div
+              key={m.label}
+              className="luxury-card rounded-xl p-4 flex flex-col justify-between"
+            >
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                {m.label}
+              </p>
+              <p className="text-2xl font-semibold text-primary kpi-number mt-2">{m.value}</p>
+              <p className="text-[11px] text-secondary mt-1">{m.sub}</p>
+            </div>
+          ))}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Broadcast / Targeted Notification Composer */}
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-6 flex flex-col">
           <SectionCard
             title="Notification Control Panel"
-            subtitle="Dispatch individual, department-wide, or organization-wide notifications"
+            subtitle="Dispatch individual, department-wide, or organization-wide announcements"
+            className="!overflow-visible flex-1"
           >
-            <form onSubmit={handleDispatch} className="space-y-4">
+            <form onSubmit={handleDispatch} className="p-5 space-y-4">
               {error && (
-                <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-400">
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300">
                   {error}
                 </div>
               )}
               {feedback && (
-                <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-400">
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-300">
                   {feedback}
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-secondary mb-1">Target Scope</label>
-                  <select
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    Target Scope
+                  </label>
+                  <GlassSelect
+                    testId="dispatch-scope-select"
+                    ariaLabel="Target scope"
                     value={targetType}
-                    onChange={(e) => setTargetType(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--surface-subtle)] text-sm text-primary"
-                  >
-                    {isAdmin && <option value="organization">Organization-wide</option>}
-                    <option value="department">Department</option>
-                    <option value="individual">Individual Employee</option>
-                  </select>
+                    onChange={setTargetType}
+                    options={scopeOptions}
+                  />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-secondary mb-1">Priority</label>
-                  <select
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    Priority
+                  </label>
+                  <GlassSelect
+                    testId="dispatch-priority-select"
+                    ariaLabel="Notification priority"
                     value={priority}
-                    onChange={(e) => setPriority(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--surface-subtle)] text-sm text-primary"
-                  >
-                    <option value="informational">Informational</option>
-                    <option value="normal">Normal</option>
-                    <option value="high">High</option>
-                    <option value="critical">Critical (Requires Ack)</option>
-                  </select>
+                    onChange={setPriority}
+                    options={PRIORITY_OPTIONS}
+                  />
                 </div>
               </div>
 
               {targetType === 'department' && (
-                <div>
-                  <label className="block text-xs font-medium text-secondary mb-1">Department</label>
-                  <select
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    Department
+                  </label>
+                  <GlassSelect
+                    testId="dispatch-department-select"
+                    ariaLabel="Target department"
+                    placeholder="Select Department"
                     value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    required
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--surface-subtle)] text-sm text-primary"
-                  >
-                    <option value="">-- Select Department --</option>
-                    {departments.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setDepartment}
+                    options={departmentOptions}
+                  />
                 </div>
               )}
 
               {targetType === 'individual' && (
-                <div>
-                  <label className="block text-xs font-medium text-secondary mb-1">Recipient</label>
-                  <select
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    Recipient
+                  </label>
+                  <GlassSelect
+                    testId="dispatch-recipient-select"
+                    ariaLabel="Target recipient"
+                    placeholder="Select Employee"
                     value={targetIds[0] || ''}
-                    onChange={(e) => setTargetIds(e.target.value ? [e.target.value] : [])}
-                    required
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--surface-subtle)] text-sm text-primary"
-                  >
-                    <option value="">-- Select Employee --</option>
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.userId}>
-                        {emp.name} ({emp.department || 'General'})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setTargetIds(val ? [val] : [])}
+                    options={employeeOptions}
+                  />
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-medium text-secondary mb-1">Category</label>
-                <select
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                  Category
+                </label>
+                <GlassSelect
+                  testId="dispatch-category-select"
+                  ariaLabel="Notification category"
                   value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--surface-subtle)] text-sm text-primary"
-                >
-                  <option value="announcement">Announcement</option>
-                  <option value="alert">Urgent Alert</option>
-                  <option value="reminder">Operational Reminder</option>
-                  <option value="system">System Notice</option>
-                </select>
+                  onChange={setCategory}
+                  options={CATEGORY_OPTIONS}
+                />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-secondary mb-1">Title</label>
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                  Title
+                </label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   required
                   placeholder="e.g. Scheduled Production Maintenance Tonight"
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--surface-subtle)] text-sm text-primary"
+                  className="w-full px-3.5 py-2 ops-input !rounded-xl text-xs sm:text-[13px]"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-secondary mb-1">Message</label>
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                  Message
+                </label>
                 <textarea
                   rows={3}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   required
                   placeholder="Provide clear operational details..."
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--surface-subtle)] text-sm text-primary"
+                  className="w-full px-3.5 py-2.5 ops-input !rounded-xl text-xs sm:text-[13px] leading-relaxed"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={sending}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#d4af37] hover:bg-[#c5a028] text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-50"
+                data-testid="dispatch-submit-btn"
+                className="w-full py-2.5 px-4 rounded-full ops-btn-primary text-xs sm:text-[13px] flex items-center justify-center gap-2"
               >
-                <MegaphoneIcon className="w-4 h-4" />
-                {sending ? 'Dispatching...' : 'Dispatch Notification'}
+                <Megaphone className="w-3.5 h-3.5" strokeWidth={1.9} />
+                <span>{sending ? 'Dispatching...' : 'Dispatch Notification'}</span>
               </button>
             </form>
           </SectionCard>
         </div>
 
         {/* Audit Trail */}
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-6 flex flex-col">
           <SectionCard
             title="Notification Audit Trail"
             subtitle="Traceable record of dispatches, summons, and escalations"
+            className="flex-1"
           >
-            <div className="space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
-              {auditLogs.length === 0 ? (
-                <p className="text-xs text-secondary py-6 text-center">No notification audit records yet.</p>
-              ) : (
-                auditLogs.map((log) => (
+            {auditLogs.length === 0 ? (
+              <div className="py-16 px-6 text-center">
+                <div className="w-10 h-10 rounded-full glass-icon-btn mx-auto mb-3">
+                  <ShieldCheck className="w-4 h-4 text-[color:var(--gold-champagne)]" strokeWidth={1.75} />
+                </div>
+                <p className="text-sm font-semibold text-primary">No audit records yet</p>
+                <p className="text-xs text-secondary mt-1 max-w-sm mx-auto leading-relaxed">
+                  Administrative dispatches, summons, and escalation events will be logged here automatically.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-[color:var(--glass-border-subtle)] max-h-[520px] overflow-y-auto">
+                {auditLogs.map((log) => (
                   <div
                     key={log.id}
-                    className="p-3 rounded-xl border border-[var(--border-color)] bg-[var(--surface-subtle)] text-xs space-y-1"
+                    className="px-5 py-3.5 text-xs space-y-1.5 hover:bg-[color:var(--glass-pill-hover)] transition-colors"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-primary flex items-center gap-1.5">
-                        <ShieldCheckIcon className="w-4 h-4 text-[#d4af37]" />
+                      <span className="font-semibold text-primary inline-flex items-center gap-2">
+                        <ShieldCheck className="w-3.5 h-3.5 text-[color:var(--gold-champagne)]" strokeWidth={1.75} />
                         {log.action}
                       </span>
-                      <StatusPill tone="neutral">{log.performedByName || log.performedBy}</StatusPill>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-[color:var(--glass-icon-bg)] border border-[color:var(--glass-border-subtle)] text-secondary">
+                        {log.performedByName || log.performedBy}
+                      </span>
                     </div>
-                    <p className="text-secondary">
+                    <p className="text-secondary leading-relaxed">
                       {log.details?.title || log.details?.message || `Target: ${log.targetId}`}
                     </p>
-                    <p className="text-[11px] text-muted">
+                    <p className="text-[11px] text-muted inline-flex items-center gap-1">
+                      <Clock className="w-3 h-3" strokeWidth={1.75} />
                       {new Date(log.timestamp || log.createdAt).toLocaleString()}
                     </p>
                   </div>
-                ))
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </SectionCard>
         </div>
       </div>

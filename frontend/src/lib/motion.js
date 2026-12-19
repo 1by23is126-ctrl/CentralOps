@@ -8,9 +8,11 @@ export const MOTION_DURATION = {
 export const MOTION_EASE = [0.22, 1, 0.36, 1];
 
 export const MOTION_SPRING = {
-  snappy: { type: 'spring', stiffness: 420, damping: 32, mass: 0.7 },
-  gentle: { type: 'spring', stiffness: 280, damping: 28, mass: 0.9 },
-  drawer: { type: 'spring', stiffness: 340, damping: 34, mass: 0.85 }
+  snappy: { type: 'spring', stiffness: 460, damping: 36, mass: 0.72 },
+  gentle: { type: 'spring', stiffness: 300, damping: 30, mass: 0.88 },
+  drawer: { type: 'spring', stiffness: 360, damping: 36, mass: 0.84 },
+  toggle: { type: 'spring', stiffness: 520, damping: 34, mass: 0.65 },
+  glass: { type: 'spring', stiffness: 380, damping: 34, mass: 0.8 }
 };
 
 export const pageTransitionVariants = {

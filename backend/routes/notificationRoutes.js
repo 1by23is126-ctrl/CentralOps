@@ -15,6 +15,7 @@ router.get('/audit', authorize('admin', 'manager'), notificationController.getAu
 router.post('/send', authorize('admin', 'manager'), notificationController.sendTargetedNotification);
 
 router.put('/mark-all-read', notificationController.markAllAsRead);
+router.delete('/clear', notificationController.clearHistory);
 router.put('/:id/read', notificationController.markAsRead);
 router.put('/:id/delivered', notificationController.markDelivered);
 router.put('/:id/seen', notificationController.markSeen);

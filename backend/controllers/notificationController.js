@@ -92,6 +92,16 @@ const deleteNotification = async (req, res) => {
   }
 };
 
+const clearHistory = async (req, res) => {
+  try {
+    const onlyRead = req.query.onlyRead !== 'false';
+    const result = await notificationService.clearHistory(req.user.id, { onlyRead });
+    res.status(200).json({ status: 'success', data: result });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ status: 'error', message: error.message });
+  }
+};
+
 const getPreferences = async (req, res) => {
   try {
     const preferences = await notificationService.getPreferences(req.user.id);
@@ -150,6 +160,7 @@ module.exports = {
   markAllAsRead,
   archiveNotification,
   deleteNotification,
+  clearHistory,
   getPreferences,
   updatePreferences,
   sendTargetedNotification,

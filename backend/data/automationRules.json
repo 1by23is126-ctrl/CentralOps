@@ -1,0 +1,76 @@
+[
+  {
+    "id": "43f7f0b5-3449-4abb-a64d-43825c97a3ce",
+    "name": "Notify Managers on Critical Incident Approaching SLA",
+    "description": "Notify responsible managers whenever a critical active incident enters approaching-SLA state.",
+    "enabled": true,
+    "scope": "organization",
+    "department": null,
+    "triggerType": "threshold",
+    "triggerConfig": {
+      "metric": "sla_approaching",
+      "pollIntervalMinutes": 5
+    },
+    "conditions": {
+      "severity": [
+        "critical"
+      ]
+    },
+    "actions": [
+      {
+        "type": "notify_managers",
+        "requiresApproval": false,
+        "config": {
+          "priority": "critical",
+          "title": "Critical Incident Approaching SLA Deadline",
+          "messagePrefix": "Immediate triage required —"
+        }
+      }
+    ],
+    "timezone": "Asia/Kolkata",
+    "approvalLevel": "auto",
+    "allowSelfApproval": false,
+    "dedupeWindowMinutes": 60,
+    "retryPolicy": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "maxDelayMs": 30000,
+      "timeoutMs": 10000
+    },
+    "source": "ai",
+    "nextRunAt": "2026-12-19T17:05:30.203Z",
+    "createdBy": "1",
+    "createdByName": "Arjun Rao",
+    "createdByRole": "admin",
+    "lastRunAt": null,
+    "lastStatus": null,
+    "modificationHistory": [
+      {
+        "at": "2026-12-19T17:00:20.647Z",
+        "by": "1",
+        "byName": "Arjun Rao",
+        "byRole": "admin",
+        "action": "created",
+        "summary": "Created threshold rule (organization)"
+      },
+      {
+        "at": "2026-12-19T17:00:28.866Z",
+        "by": "1",
+        "byName": "Arjun Rao",
+        "byRole": "admin",
+        "action": "disabled",
+        "summary": "Rule disabled by Arjun Rao"
+      },
+      {
+        "at": "2026-12-19T17:00:30.204Z",
+        "by": "1",
+        "byName": "Arjun Rao",
+        "byRole": "admin",
+        "action": "enabled",
+        "summary": "Rule enabled by Arjun Rao"
+      }
+    ],
+    "createdAt": "2026-12-19T17:00:20.653Z",
+    "updatedAt": "2026-12-19T17:00:30.236Z"
+  }
+]

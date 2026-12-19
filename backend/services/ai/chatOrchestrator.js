@@ -90,13 +90,17 @@ function extractMemoryPatchFromOutputs(outputs = []) {
   const empIds = [];
   const teamIds = [];
   const alertIds = [];
+  const summonIds = [];
   const policyIds = [];
   const interviewIds = [];
 
   for (const out of outputs || []) {
     if (!out) continue;
     const rec = out.record;
-    if (out.recordType === 'task' && out.recordId) taskIds.push(String(out.recordId));
+    if (out.recordType === 'task' && out.recordId) {
+      taskIds.push(String(out.recordId));
+      if (rec?.assignedTo) empIds.push(String(rec.assignedTo));
+    }
     if (out.recordType === 'tasks' && Array.isArray(rec)) {
       rec.slice(0, 15).forEach((t) => t?.id && taskIds.push(String(t.id)));
     }
@@ -120,6 +124,22 @@ function extractMemoryPatchFromOutputs(outputs = []) {
     if (out.recordType === 'incident_sla' && rec) {
       [...(rec.breached || []), ...(rec.approachingBreach || [])].slice(0, 10).forEach((a) => a?.id && alertIds.push(String(a.id)));
     }
+    if (out.recordType === 'summon' && out.recordId) {
+      summonIds.push(String(out.recordId));
+      if (rec?.recipientId) empIds.push(String(rec.recipientId));
+    }
+    if (Array.isArray(out.summons)) {
+      out.summons.slice(0, 10).forEach((s) => {
+        if (s?.id) summonIds.push(String(s.id));
+        if (s?.recipientId) empIds.push(String(s.recipientId));
+      });
+    }
+    if (out.recordType === 'summons' && Array.isArray(rec)) {
+      rec.slice(0, 10).forEach((s) => {
+        if (s?.id) summonIds.push(String(s.id));
+        if (s?.recipientId) empIds.push(String(s.recipientId));
+      });
+    }
     if (out.recordType === 'compliance_policy' && out.recordId) policyIds.push(String(out.recordId));
     if (out.recordType === 'interview' && out.recordId) interviewIds.push(String(out.recordId));
   }
@@ -129,6 +149,7 @@ function extractMemoryPatchFromOutputs(outputs = []) {
   if (empIds.length) patch.lastEmployeeIds = Array.from(new Set(empIds));
   if (teamIds.length) patch.lastTeamIds = Array.from(new Set(teamIds));
   if (alertIds.length) patch.lastAlertIds = Array.from(new Set(alertIds));
+  if (summonIds.length) patch.lastSummonIds = Array.from(new Set(summonIds));
   if (policyIds.length) patch.lastPolicyIds = Array.from(new Set(policyIds));
   if (interviewIds.length) patch.lastInterviewIds = Array.from(new Set(interviewIds));
 
@@ -978,7 +999,45 @@ class ChatOrchestrator {
     const cfg = aiProvider.getConfig();
     const data = await scopedContextService.loadScopedWorkspaceData(user);
     const activeClarification = conv.memoryContext?.pendingClarification || null;
-    const operatorPlan = planOperatorActions(trimmed, {
+    const semanticIntentService = require('./semanticIntentService');
+    const semanticAnalysis = await semanticIntentService.analyze({
+      message: trimmed,
+      history: conv.messages || [],
+      memoryContext: conv.memoryContext,
+      data,
+      user
+    });
+
+    if (semanticAnalysis.needsClarification && semanticAnalysis.clarificationQuestion && !activeClarification && !conv.pendingAction) {
+      const clarifText = semanticAnalysis.clarificationQuestion;
+      if (onChunk) onChunk(clarifText);
+      const assistantMsg = {
+        id: uuidv4(),
+        role: 'assistant',
+        content: clarifText,
+        intent: 'clarification_needed',
+        provider: semanticAnalysis.source || 'semantic-intent',
+        model: cfg.model,
+        createdAt: new Date().toISOString()
+      };
+      const updatedConv = await conversationService.appendMessages(
+        conv.id,
+        user.id,
+        [userMsg, assistantMsg],
+        {
+          memoryContext: {
+            workingState: {
+              activeIntent: semanticAnalysis.intent,
+              draftEntities: semanticAnalysis.entities || {}
+            }
+          }
+        }
+      );
+      return { conversation: updatedConv, message: assistantMsg };
+    }
+
+    const effectivePrompt = semanticAnalysis.normalizedText || trimmed;
+    const operatorPlan = planOperatorActions(effectivePrompt, {
       pendingClarification: activeClarification,
       pendingAction: conv.pendingAction,
       data,
@@ -1314,14 +1373,16 @@ class ChatOrchestrator {
           compliance: overview.complianceInsights
         };
 
-        const historySlice = (conv.messages || []).slice(-10).map((m) => ({
+        const historySlice = (conv.messages || []).slice(-16).map((m) => ({
           role: m.role === 'assistant' ? 'assistant' : 'user',
           content: String(m.content || '')
         }));
 
         const sysPrompt =
           aiProvider.buildSystemPrompt(user, `${data.scope} scope`) +
-          '\n' +
+          '\nConversational Memory & Working State:\n' +
+          sanitizeForPrompt(conv.memoryContext || {}) +
+          '\nWorkspace Data:\n' +
           sanitizeForPrompt(scopedPromptPayload);
 
         const llmMessages = [...historySlice, { role: 'user', content: trimmed }];
@@ -1644,8 +1705,12 @@ class ChatOrchestrator {
           message: err?.message
         });
 
-        // If user explicitly configured a specific external provider (not 'auto'), or already streamed partial chunks, surface the error cleanly
-        if (cfg.requestedProvider !== 'auto' || err?.streamedPartial) {
+        // Never silently fall back or pretend an operation succeeded on quota exhaustion, rate limit, or invalid API key
+        if (
+          cfg.requestedProvider !== 'auto' ||
+          err?.streamedPartial ||
+          ['QUOTA_EXHAUSTED', 'RATE_LIMITED', 'INVALID_API_KEY', 'MODEL_NOT_FOUND'].includes(err?.code)
+        ) {
           throw err;
         }
         providerWarning = `External AI provider unavailable (${err?.message || 'fallback active'}); answered using grounded local engine.`;

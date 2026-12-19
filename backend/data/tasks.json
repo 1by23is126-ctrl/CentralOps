@@ -234,7 +234,7 @@
     "assignedBy": "2",
     "department": "Engineering",
     "priority": "critical",
-    "status": "overdue",
+    "status": "completed",
     "startDate": "2026-11-24",
     "deadline": "2026-12-04",
     "estimatedHours": 8,
@@ -245,8 +245,8 @@
       "security"
     ],
     "dependencies": [],
-    "progress": 60,
-    "delayRisk": "critical",
+    "progress": 100,
+    "delayRisk": "none",
     "comments": [
       {
         "id": "CMT-8",
@@ -256,7 +256,7 @@
       }
     ],
     "createdAt": "2026-11-24T04:00:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.381Z"
+    "updatedAt": "2026-12-19T14:43:40.561Z"
   },
   {
     "id": "9",
@@ -291,7 +291,7 @@
       }
     ],
     "createdAt": "2026-11-26T04:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.396Z"
+    "updatedAt": "2026-12-19T17:01:56.141Z"
   },
   {
     "id": "10",
@@ -326,7 +326,7 @@
       }
     ],
     "createdAt": "2026-12-03T03:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.400Z"
+    "updatedAt": "2026-12-19T17:01:56.219Z"
   },
   {
     "id": "11",
@@ -337,7 +337,7 @@
     "assignedBy": "2",
     "department": "Engineering",
     "priority": "high",
-    "status": "blocked",
+    "status": "completed",
     "startDate": "2026-12-01",
     "deadline": "2026-12-10",
     "estimatedHours": 10,
@@ -349,8 +349,8 @@
     "dependencies": [
       "8"
     ],
-    "progress": 20,
-    "delayRisk": "critical",
+    "progress": 100,
+    "delayRisk": "none",
     "comments": [
       {
         "id": "CMT-11",
@@ -360,7 +360,7 @@
       }
     ],
     "createdAt": "2026-12-01T05:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.405Z"
+    "updatedAt": "2026-12-19T14:43:51.245Z"
   },
   {
     "id": "12",
@@ -371,7 +371,7 @@
     "assignedBy": "2",
     "department": "Engineering",
     "priority": "high",
-    "status": "in-progress",
+    "status": "completed",
     "startDate": "2026-12-02",
     "deadline": "2026-12-09",
     "estimatedHours": 8,
@@ -381,8 +381,8 @@
       "rbac"
     ],
     "dependencies": [],
-    "progress": 40,
-    "delayRisk": "critical",
+    "progress": 100,
+    "delayRisk": "none",
     "comments": [
       {
         "id": "CMT-12",
@@ -392,7 +392,7 @@
       }
     ],
     "createdAt": "2026-12-02T05:00:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.415Z"
+    "updatedAt": "2026-12-19T14:52:07.279Z"
   },
   {
     "id": "13",
@@ -403,7 +403,7 @@
     "assignedBy": "2",
     "department": "Engineering",
     "priority": "medium",
-    "status": "in-progress",
+    "status": "completed",
     "startDate": "2026-12-04",
     "deadline": "2026-12-14",
     "estimatedHours": 8,
@@ -413,11 +413,11 @@
       "nexora-flow"
     ],
     "dependencies": [],
-    "progress": 50,
+    "progress": 100,
     "delayRisk": "none",
     "comments": [],
     "createdAt": "2026-12-04T03:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.419Z"
+    "updatedAt": "2026-12-19T14:52:10.552Z"
   },
   {
     "id": "14",
@@ -428,7 +428,7 @@
     "assignedBy": "2",
     "department": "Engineering",
     "priority": "medium",
-    "status": "pending",
+    "status": "completed",
     "startDate": "2026-12-06",
     "deadline": "2026-12-16",
     "estimatedHours": 6,
@@ -438,11 +438,11 @@
       "nexora-flow"
     ],
     "dependencies": [],
-    "progress": 0,
+    "progress": 100,
     "delayRisk": "none",
     "comments": [],
     "createdAt": "2026-12-06T05:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.422Z"
+    "updatedAt": "2026-12-19T14:44:03.444Z"
   },
   {
     "id": "15",
@@ -453,7 +453,7 @@
     "assignedBy": "8",
     "department": "Engineering",
     "priority": "low",
-    "status": "pending",
+    "status": "completed",
     "startDate": "2026-12-06",
     "deadline": "2026-12-20",
     "estimatedHours": 4,
@@ -463,11 +463,11 @@
       "webhooks"
     ],
     "dependencies": [],
-    "progress": 0,
+    "progress": 100,
     "delayRisk": "none",
     "comments": [],
     "createdAt": "2026-12-06T08:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.427Z"
+    "updatedAt": "2026-12-19T14:44:06.830Z"
   },
   {
     "id": "16",
@@ -478,7 +478,7 @@
     "assignedBy": "8",
     "department": "Engineering",
     "priority": "medium",
-    "status": "in-review",
+    "status": "completed",
     "startDate": "2026-12-03",
     "deadline": "2026-12-12",
     "estimatedHours": 4,
@@ -488,8 +488,8 @@
       "fintrack"
     ],
     "dependencies": [],
-    "progress": 90,
-    "delayRisk": "medium",
+    "progress": 100,
+    "delayRisk": "none",
     "comments": [
       {
         "id": "CMT-16",
@@ -499,7 +499,7 @@
       }
     ],
     "createdAt": "2026-12-03T04:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.430Z"
+    "updatedAt": "2026-12-19T14:43:54.208Z"
   },
   {
     "id": "17",
@@ -521,10 +521,10 @@
     ],
     "dependencies": [],
     "progress": 0,
-    "delayRisk": "none",
+    "delayRisk": "critical",
     "comments": [],
     "createdAt": "2026-12-07T04:00:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.434Z"
+    "updatedAt": "2026-12-19T17:01:56.320Z"
   },
   {
     "id": "18",
@@ -551,7 +551,7 @@
     "delayRisk": "critical",
     "comments": [],
     "createdAt": "2026-11-27T04:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.437Z"
+    "updatedAt": "2026-12-19T17:01:56.586Z"
   },
   {
     "id": "19",
@@ -573,10 +573,10 @@
     ],
     "dependencies": [],
     "progress": 40,
-    "delayRisk": "none",
+    "delayRisk": "critical",
     "comments": [],
     "createdAt": "2026-12-04T05:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.443Z"
+    "updatedAt": "2026-12-19T17:01:56.662Z"
   },
   {
     "id": "20",
@@ -600,10 +600,10 @@
       "4"
     ],
     "progress": 30,
-    "delayRisk": "none",
+    "delayRisk": "critical",
     "comments": [],
     "createdAt": "2026-12-05T03:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.445Z"
+    "updatedAt": "2026-12-19T17:01:57.054Z"
   },
   {
     "id": "21",
@@ -625,10 +625,10 @@
     ],
     "dependencies": [],
     "progress": 0,
-    "delayRisk": "none",
+    "delayRisk": "medium",
     "comments": [],
     "createdAt": "2026-12-07T09:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.448Z"
+    "updatedAt": "2026-12-19T17:01:57.309Z"
   },
   {
     "id": "22",
@@ -650,10 +650,10 @@
     ],
     "dependencies": [],
     "progress": 0,
-    "delayRisk": "none",
+    "delayRisk": "medium",
     "comments": [],
     "createdAt": "2026-12-07T10:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.450Z"
+    "updatedAt": "2026-12-19T17:01:57.393Z"
   },
   {
     "id": "23",
@@ -675,10 +675,10 @@
     ],
     "dependencies": [],
     "progress": 55,
-    "delayRisk": "none",
+    "delayRisk": "critical",
     "comments": [],
     "createdAt": "2026-12-05T03:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.453Z"
+    "updatedAt": "2026-12-19T17:01:57.454Z"
   },
   {
     "id": "24",
@@ -700,10 +700,10 @@
     ],
     "dependencies": [],
     "progress": 80,
-    "delayRisk": "none",
+    "delayRisk": "critical",
     "comments": [],
     "createdAt": "2026-12-04T08:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.458Z"
+    "updatedAt": "2026-12-19T17:01:57.727Z"
   },
   {
     "id": "25",
@@ -727,10 +727,10 @@
       "3"
     ],
     "progress": 35,
-    "delayRisk": "none",
+    "delayRisk": "critical",
     "comments": [],
     "createdAt": "2026-12-06T04:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.460Z"
+    "updatedAt": "2026-12-19T17:01:58.044Z"
   },
   {
     "id": "26",
@@ -752,10 +752,10 @@
     ],
     "dependencies": [],
     "progress": 65,
-    "delayRisk": "none",
+    "delayRisk": "critical",
     "comments": [],
     "createdAt": "2026-12-05T05:00:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.464Z"
+    "updatedAt": "2026-12-19T17:01:58.338Z"
   },
   {
     "id": "27",
@@ -777,10 +777,10 @@
     ],
     "dependencies": [],
     "progress": 0,
-    "delayRisk": "medium",
+    "delayRisk": "critical",
     "comments": [],
     "createdAt": "2026-12-07T05:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.467Z"
+    "updatedAt": "2026-12-19T17:01:58.629Z"
   },
   {
     "id": "28",
@@ -806,6 +806,6 @@
     "delayRisk": "critical",
     "comments": [],
     "createdAt": "2026-12-07T11:30:00.000Z",
-    "updatedAt": "2026-12-09T12:26:50.469Z"
+    "updatedAt": "2026-12-19T17:01:58.884Z"
   }
 ]

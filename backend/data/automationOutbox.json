@@ -1,0 +1,149 @@
+[
+  {
+    "id": "ab25cf4e-98df-4109-b17d-3c6153e6c24e",
+    "eventType": "task.completed",
+    "eventKey": "task.completed:8:2026-12-19T14:43:40.500Z",
+    "payload": {
+      "taskId": "8",
+      "status": "completed",
+      "assignedTo": "3",
+      "priority": "critical"
+    },
+    "status": "processed",
+    "attempts": 1,
+    "lockOwner": null,
+    "lockExpiresAt": null,
+    "recoveredAfterRestart": false,
+    "lastError": null,
+    "createdAt": "2026-12-19T14:43:40.605Z",
+    "processedAt": "2026-12-19T14:43:40.623Z",
+    "lastAttemptAt": "2026-12-19T14:43:40.623Z",
+    "runOutcomes": []
+  },
+  {
+    "id": "980ddaae-919c-4b1b-bfbc-1ab7afa4fa56",
+    "eventType": "task.completed",
+    "eventKey": "task.completed:11:2026-12-19T14:43:51.172Z",
+    "payload": {
+      "taskId": "11",
+      "status": "completed",
+      "assignedTo": "3",
+      "priority": "high"
+    },
+    "status": "processed",
+    "attempts": 1,
+    "lockOwner": null,
+    "lockExpiresAt": null,
+    "recoveredAfterRestart": false,
+    "lastError": null,
+    "createdAt": "2026-12-19T14:43:51.290Z",
+    "processedAt": "2026-12-19T14:43:51.312Z",
+    "lastAttemptAt": "2026-12-19T14:43:51.312Z",
+    "runOutcomes": []
+  },
+  {
+    "id": "ebcf4d3d-d7f1-4307-9302-1930c3fee2f3",
+    "eventType": "task.completed",
+    "eventKey": "task.completed:16:2026-12-19T14:43:54.076Z",
+    "payload": {
+      "taskId": "16",
+      "status": "completed",
+      "assignedTo": "3",
+      "priority": "medium"
+    },
+    "status": "processed",
+    "attempts": 1,
+    "lockOwner": null,
+    "lockExpiresAt": null,
+    "recoveredAfterRestart": false,
+    "lastError": null,
+    "createdAt": "2026-12-19T14:43:54.271Z",
+    "processedAt": "2026-12-19T14:43:54.308Z",
+    "lastAttemptAt": "2026-12-19T14:43:54.308Z",
+    "runOutcomes": []
+  },
+  {
+    "id": "785d6d51-867a-4512-9c2e-e32a96f8cb1a",
+    "eventType": "task.completed",
+    "eventKey": "task.completed:14:2026-12-19T14:44:03.444Z",
+    "payload": {
+      "taskId": "14",
+      "status": "completed",
+      "assignedTo": "3",
+      "priority": "medium"
+    },
+    "status": "processed",
+    "attempts": 1,
+    "lockOwner": null,
+    "lockExpiresAt": null,
+    "recoveredAfterRestart": false,
+    "lastError": null,
+    "createdAt": "2026-12-19T14:44:03.561Z",
+    "processedAt": "2026-12-19T14:44:03.585Z",
+    "lastAttemptAt": "2026-12-19T14:44:03.585Z",
+    "runOutcomes": []
+  },
+  {
+    "id": "f168e3c3-0370-4926-b764-d9656a3a4d9b",
+    "eventType": "task.completed",
+    "eventKey": "task.completed:15:2026-12-19T14:44:06.830Z",
+    "payload": {
+      "taskId": "15",
+      "status": "completed",
+      "assignedTo": "3",
+      "priority": "low"
+    },
+    "status": "processed",
+    "attempts": 1,
+    "lockOwner": null,
+    "lockExpiresAt": null,
+    "recoveredAfterRestart": false,
+    "lastError": null,
+    "createdAt": "2026-12-19T14:44:06.939Z",
+    "processedAt": "2026-12-19T14:44:06.987Z",
+    "lastAttemptAt": "2026-12-19T14:44:06.987Z",
+    "runOutcomes": []
+  },
+  {
+    "id": "5ca71003-b973-40ea-93c5-3279dedaae77",
+    "eventType": "task.completed",
+    "eventKey": "task.completed:12:2026-12-19T14:52:07.220Z",
+    "payload": {
+      "taskId": "12",
+      "status": "completed",
+      "assignedTo": "3",
+      "priority": "high"
+    },
+    "status": "processed",
+    "attempts": 1,
+    "lockOwner": null,
+    "lockExpiresAt": null,
+    "recoveredAfterRestart": false,
+    "lastError": null,
+    "createdAt": "2026-12-19T14:52:07.311Z",
+    "processedAt": "2026-12-19T14:52:07.342Z",
+    "lastAttemptAt": "2026-12-19T14:52:07.342Z",
+    "runOutcomes": []
+  },
+  {
+    "id": "fe9d405b-be62-48c8-8066-f67a6acf29b2",
+    "eventType": "task.completed",
+    "eventKey": "task.completed:13:2026-12-19T14:52:10.552Z",
+    "payload": {
+      "taskId": "13",
+      "status": "completed",
+      "assignedTo": "3",
+      "priority": "medium"
+    },
+    "status": "processed",
+    "attempts": 1,
+    "lockOwner": null,
+    "lockExpiresAt": null,
+    "recoveredAfterRestart": false,
+    "lastError": null,
+    "createdAt": "2026-12-19T14:52:10.624Z",
+    "processedAt": "2026-12-19T14:52:10.645Z",
+    "lastAttemptAt": "2026-12-19T14:52:10.645Z",
+    "runOutcomes": []
+  }
+]

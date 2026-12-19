@@ -164,17 +164,48 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     return 'compare_workloads_and_capacity';
   }
 
-  // 5b. Employee Summon (High-priority immediate attention request)
+  // 5b. Employee Summon Lifecycle (Status, Update, Cancel, Dispatch)
+  const cleanSummonLower = lower.replace(/^(?:hey\s+|ok\s+|okay\s+|hi\s+)?central\s*ops[,:\s]+/i, '').trim();
+  const hasSummonMemory =
+    (Array.isArray(memoryContext?.lastSummonIds) && memoryContext.lastSummonIds.length > 0) ||
+    ['summon_employee', 'get_summon_status', 'update_summon'].includes(memoryContext?.lastToolName);
+
+  if (
+    /\b(?:show|list|get|check)\b.*\b(?:pending|active|recent|sent)?\s*(?:employee\s+)?summons?\b/i.test(cleanSummonLower) ||
+    /\bhas\s+(?:[a-z]+|he|she|they)\s+(?:acknowledged|responded(?:\s+to)?|seen)\b.*\b(?:summon)?\b/i.test(cleanSummonLower) && (/\bsummon\b/i.test(cleanSummonLower) || hasSummonMemory)
+  ) {
+    return 'get_summon_status';
+  }
+
+  if (
+    /\bcancel\b.*\bsummon\b/i.test(cleanSummonLower) ||
+    (/^(?:please\s+)?cancel\s+(?:it|that|this)\b/i.test(cleanSummonLower) && hasSummonMemory)
+  ) {
+    return 'cancel_summon';
+  }
+
+  if (
+    hasSummonMemory &&
+    /^(?:actually,?\s*)?(?:ask|tell|have|tell)\s+(?:him|her|them|[a-z]+)\s+to\s+(?:come|report|meet\s+me)\s+(?:to|in|at)\b/i.test(
+      cleanSummonLower
+    )
+  ) {
+    return 'update_summon';
+  }
+
   const isNonSummonCall =
     /\b(schedule\s+(?:a\s+)?call|video\s+call|conference\s+call|phone\s+call|on-call|api\s+call|what\s+is\s+this\s+called|book\s+(?:a\s+)?call)\b/i.test(
-      lower
+      cleanSummonLower
     );
   if (
     !isNonSummonCall &&
-    (/\b(?:summon)\b/i.test(lower) ||
-      /^(?:call)\s+(?:the\s+employee\s+responsible|[a-z])/i.test(lower) ||
-      /\b(?:ask|tell)\s+.+?\s+to\s+(?:meet\s+me|come\s+to|join\s+me)\b/i.test(lower) ||
-      /\bnotify\s+(?:the\s+)?[a-z]+\s+department\s+that\s+i\s+need\s+an?\s+urgent\b/i.test(lower))
+    (/\b(?:summon)\b/i.test(cleanSummonLower) ||
+      /^(?:call)\s+(?:the\s+employee\s+responsible|[a-z])/i.test(cleanSummonLower) ||
+      /\b(?:get|bring)\s+.+?\s+(?:together\s+for\s+an?\s+urgent|to\s+(?:my\s+office|the\s+office|conference\s+room|meeting\s+room|board\s*room))\b/i.test(
+        cleanSummonLower
+      ) ||
+      /\b(?:ask|tell)\s+.+?\s+to\s+(?:meet\s+me|come\s+to|join\s+me|report\s+to)\b/i.test(cleanSummonLower) ||
+      /\bnotify\s+(?:the\s+)?[a-z]+\s+department\s+that\s+i\s+need\s+an?\s+urgent\b/i.test(cleanSummonLower))
   ) {
     return 'summon_employee';
   }
@@ -354,6 +385,18 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     }
     return 'update_task_status';
   }
+  if (/\b(?:which\s+one\s+is\s+(?:the\s+)?most\s+urgent|most\s+urgent\s+task|highest\s+priority\s+task)\b/.test(lower)) {
+    return 'find_most_urgent_task';
+  }
+  if (/\bwho\s+(?:is\s+responsible\s+for|owns|is\s+assigned\s+to)\s+(?:it|that|this|the\s+task)\b/.test(lower) && memoryContext?.lastTaskIds?.length) {
+    return 'get_task_details';
+  }
+  if (/\b(?:show|list|get)\s+(?:me\s+)?(?:their|his|her)\s+other\s+tasks\b/.test(lower) && memoryContext?.lastEmployeeIds?.length) {
+    return 'search_tasks';
+  }
+  if (/\b(?:make\s+it|set\s+(?:it|its\s+priority)\s+to)\s+(?:critical|high|medium|low)(?:\s+priority)?\b/.test(lower)) {
+    return 'update_task';
+  }
   if (/\b(?:extend|change|set|update|push)\s+(?:the\s+)?(?:priority|deadline|due\s+date|progress)\s+(?:of|for|on)\s+(?:this\s+task|that\s+task|task\b|#\d+)/.test(lower)) {
     return 'update_task';
   }
@@ -421,12 +464,15 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   if (/\b(?:complete|mark\s+as\s+completed|save\s+notes\s+for)\s+(?:the\s+)?meeting\b/.test(lower)) {
     return 'complete_meeting';
   }
+  if (/\b(?:delete|remove|clear|purge)\s+(?:all\s+)?(?:the\s+)?(?:past|ended|old|previous|cancelled|canceled)\s+meetings\b/.test(lower)) {
+    return 'bulk_delete_meetings';
+  }
   if (/\b(?:delete|remove)\s+(?:the\s+|this\s+|that\s+)?meeting\b/.test(lower)) {
     return 'delete_meeting';
   }
   if (
-    /\b(?:schedule|book|set\s+up|arrange)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:weekly|daily|biweekly|recurring\s+)?(?:google\s+meet\s+)?(?:[\w\s-]*\s+)?(?:meeting|review|sync|call|standup)\b/.test(lower) ||
-    /\b(?:schedule|arrange)\s+(?:a\s+)?[\w\s-]*meeting\b/.test(lower)
+    /\b(?:schedule|book|set\s+up|arrange|organize)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:weekly|daily|biweekly|recurring\s+)?(?:google\s+meet\s+)?(?:[\w\s-]*\s+)?(?:meeting|review|sync|call|standup)\b/.test(lower) ||
+    /\b(?:schedule|arrange|organize)\s+(?:a\s+)?[\w\s-]*meeting\b/.test(lower)
   ) {
     return 'schedule_meeting';
   }
@@ -499,7 +545,10 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   if (/\b(?:create|report|log|open|raise|file)\s+(?:an?\s+)?(?:high[- ]severity\s+|medium[- ]severity\s+|low[- ]severity\s+|critical\s+|urgent\s+)?(?:operational\s+)?incident\b/.test(lower)) {
     return 'create_incident';
   }
-  if (/\b(?:create|post|publish|send|broadcast|make)\s+(?:an?\s+)?(?:internal\s+|company\s+|team\s+)?announcement\b/.test(lower)) {
+  if (
+    /\b(?:create|post|publish|send|broadcast|make)\s+(?:an?\s+)?(?:internal\s+|company\s+|team\s+)?announcement\b/.test(lower) ||
+    /\b(?:tell\s+(?:everyone|everybody|all\s+(?:staff|employees|teams?)|the\s+company)|announce\s+that|broadcast\s+that)\b/.test(lower)
+  ) {
     return 'create_announcement';
   }
   if (/\b(?:create|post|publish|raise|send)\s+(?:an?\s+)?(?:high[- ]severity\s+|medium[- ]severity\s+|low[- ]severity\s+|critical\s+|urgent\s+)?(?:operational\s+)?(?:alert|warning)\b/.test(lower)) {

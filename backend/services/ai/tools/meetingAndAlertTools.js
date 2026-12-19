@@ -189,7 +189,17 @@ function registerMeetingAndAlertTools(registry) {
         );
       }
 
-      const title = `${cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1)}`.slice(0, 100);
+      const contentGenerationService = require('../contentGenerationService');
+      const generatedMeeting = await contentGenerationService.generateMeetingContent({
+        rawPrompt: promptText,
+        topic: cleanedTitle,
+        department: resolveDepartment(promptText, data),
+        tone: args.tone || memoryContext?.workingState?.tone || 'standard',
+        userProvidedTitle: args.title ? String(args.title).trim() : null,
+        userProvidedDescription: args.description ? String(args.description).trim() : null
+      });
+      const title = generatedMeeting.title;
+      const agenda = Array.isArray(args.agenda) && args.agenda.length > 0 ? args.agenda : generatedMeeting.agenda;
 
       // Detect recurring schedule ("weekly ... every Monday", "daily", "biweekly")
       const lowerPrompt = String(promptText || '').toLowerCase();
@@ -235,9 +245,8 @@ function registerMeetingAndAlertTools(registry) {
         warnings,
         args: {
           title,
-          description:
-            args.description ||
-            `Scheduled via CentralOps AI Assistant from prompt: "${String(promptText || title).trim()}"`,
+          description: generatedMeeting.description,
+          agenda,
           date,
           startTime,
           endTime,
@@ -552,6 +561,94 @@ function registerMeetingAndAlertTools(registry) {
         message: `Meeting #${args.meetingId}${args.meetingTitle ? ` ("${args.meetingTitle}")` : ''} deleted permanently.`,
         warnings,
         record: { id: String(args.meetingId), deleted: true }
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'bulk_delete_meetings',
+    module: 'meetings',
+    label: 'Bulk Delete Meetings',
+    description: 'Permanently delete multiple meetings matching a temporal or status filter (e.g. all past/ended meetings or all cancelled meetings). Never deletes future scheduled meetings unless explicitly requested.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'destructive',
+    parameters: {
+      type: 'object',
+      properties: {
+        temporalFilter: { type: 'string', enum: ['past', 'cancelled', 'all_ended'] }
+      }
+    },
+    async prepare({ promptText, args, data, ClarificationError }) {
+      const lower = String(promptText || '').toLowerCase();
+      const filterType =
+        args.temporalFilter ||
+        (/\bcancelled\b|\bcanceled\b/.test(lower) ? 'cancelled' : 'past');
+
+      const nowMs = Date.now();
+      const eligible = (data.meetings || []).filter((m) => {
+        if (filterType === 'cancelled') return m.status === 'cancelled';
+        if (!m.date) return false;
+        const endStr = m.endTime || m.startTime || '23:59';
+        const endMs = new Date(`${String(m.date).slice(0, 10)}T${endStr}:00`).getTime();
+        return Number.isFinite(endMs) && endMs < nowMs;
+      });
+
+      if (eligible.length === 0) {
+        throw new ClarificationError(
+          `No ${filterType === 'cancelled' ? 'cancelled' : 'past'} meetings were found in your authorized scope to delete.`,
+          { toolName: 'bulk_delete_meetings', missingFields: [] }
+        );
+      }
+
+      const previewNames = eligible.slice(0, 5).map((m) => `"${m.title}" (${m.date})`).join(', ');
+      return {
+        actionLabel: 'Bulk Delete Meetings',
+        riskLevel: 'destructive',
+        isBulk: true,
+        affectedCount: eligible.length,
+        summary: `Permanently delete ${eligible.length} ${filterType === 'cancelled' ? 'cancelled' : 'past'} meeting(s): ${previewNames}${eligible.length > 5 ? `, and ${eligible.length - 5} more` : ''}. Future scheduled meetings will not be affected.`,
+        reasoning: `Identified ${eligible.length} eligible ${filterType} meeting record(s) and excluded all upcoming meetings.`,
+        warnings: [
+          `Destructive bulk action: permanently deletes ${eligible.length} meeting(s) and any linked Google Calendar events.`
+        ],
+        args: {
+          temporalFilter: filterType,
+          meetingIds: eligible.map((m) => String(m.id)),
+          meetingTitles: eligible.map((m) => m.title)
+        }
+      };
+    },
+    async execute({ args, user }) {
+      const ids = Array.isArray(args.meetingIds) ? args.meetingIds.map(String) : [];
+      const deletedIds = [];
+      const failed = [];
+      const warnings = [];
+
+      for (const id of ids) {
+        try {
+          const res = await meetingService.deleteMeeting(id, user);
+          deletedIds.push(id);
+          if (Array.isArray(res?.warnings)) warnings.push(...res.warnings);
+        } catch (err) {
+          failed.push({ id, error: err.message });
+        }
+      }
+
+      if (deletedIds.length === 0) {
+        throw new Error(`Failed to delete meetings: ${failed[0]?.error || 'Unknown error'}`);
+      }
+
+      return {
+        recordType: 'meeting',
+        recordId: deletedIds[0],
+        deletedIds,
+        partialFailure: failed.length > 0,
+        route: '/meetings',
+        message: `Deleted ${deletedIds.length} of ${ids.length} ${args.temporalFilter || 'past'} meeting(s).${failed.length ? ` ${failed.length} failed.` : ''}`,
+        warnings,
+        record: { deleted: true, deletedCount: deletedIds.length }
       };
     }
   });
@@ -931,16 +1028,24 @@ function registerMeetingAndAlertTools(registry) {
         );
       }
 
+      const contentGenerationService = require('../contentGenerationService');
+      const genAnn = await contentGenerationService.generateAnnouncementContent({
+        rawPrompt: promptText,
+        topic: message
+      });
+      const finalTitle = args.title ? title : genAnn.title;
+      const finalMessage = args.message ? message : genAnn.message;
+
       const department = args.department || resolveDepartment(promptText, data) || 'all';
       return {
         actionLabel: 'Publish Announcement',
-        summary: `Broadcast announcement **"${title.slice(0, 90)}"** to **${department === 'all' ? 'All Departments' : department}**.`,
+        summary: `Broadcast announcement **"${finalTitle.slice(0, 90)}"** to **${department === 'all' ? 'All Departments' : department}**.`,
         reasoning: 'Prepared INTERNAL_ANNOUNCEMENT via alertService.',
         warnings: ['Sends an announcement notification to all active workspace users.'],
         args: {
           type: 'INTERNAL_ANNOUNCEMENT',
-          title: title.slice(0, 100),
-          message,
+          title: finalTitle.slice(0, 100),
+          message: finalMessage,
           severity: 'low',
           department
         }

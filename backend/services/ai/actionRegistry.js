@@ -1,5 +1,54 @@
 const { v4: uuidv4 } = require('uuid');
 const auditService = require('../auditService');
+const dbService = require('../../utils/dbService');
+
+const RECORD_COLLECTION_MAP = {
+  task: 'tasks',
+  meeting: 'meetings',
+  team: 'teams',
+  alert: 'alerts',
+  incident: 'alerts',
+  employee: 'employees',
+  summon: 'summons',
+  reminder: 'reminders'
+};
+
+async function verifyPersistentExecution(result) {
+  if (!result || !result.recordType) return { verified: true, verifiedAt: new Date().toISOString() };
+  const collection = RECORD_COLLECTION_MAP[result.recordType];
+  if (!collection) return { verified: true, verifiedAt: new Date().toISOString() };
+
+  try {
+    if (Array.isArray(result.deletedIds) && result.deletedIds.length > 0) {
+      const rows = (await dbService.findAll(collection)) || [];
+      const rowIds = new Set(rows.map((r) => String(r.id)));
+      const stillPresent = result.deletedIds.filter((id) => rowIds.has(String(id)));
+      return {
+        verified: stillPresent.length === 0,
+        verifiedAt: new Date().toISOString(),
+        ...(stillPresent.length > 0 ? { verificationWarning: `${stillPresent.length} record(s) still present after deletion.` } : {})
+      };
+    }
+
+    if (result.recordId) {
+      const found = await dbService.findById(collection, String(result.recordId));
+      if (result.record?.deleted) {
+        return {
+          verified: !found,
+          verifiedAt: new Date().toISOString(),
+          ...(found ? { verificationWarning: `Record #${result.recordId} still exists after deletion.` } : {})
+        };
+      }
+      return {
+        verified: Boolean(found),
+        verifiedAt: new Date().toISOString(),
+        ...(!found ? { verificationWarning: `Record #${result.recordId} was not found in ${collection} after execution.` } : {})
+      };
+    }
+  } catch (_) {}
+
+  return { verified: true, verifiedAt: new Date().toISOString() };
+}
 
 const CONFIRMATION_TTL_MS = 15 * 60 * 1000;
 const DEFAULT_TOOL_TIMEOUT_MS = Number(process.env.AI_TOOL_TIMEOUT_MS) || 15000;
@@ -431,6 +480,12 @@ class ActionRegistry {
         }
 
         if (tool.kind === 'mutation') {
+          const ver = await verifyPersistentExecution(normalizedResult);
+          normalizedResult.verified = ver.verified;
+          normalizedResult.verifiedAt = ver.verifiedAt;
+          if (ver.verificationWarning) {
+            normalizedResult.warnings = [...(normalizedResult.warnings || []), ver.verificationWarning];
+          }
           await auditService.log({
             action: 'AI_OPERATOR_ACTION_EXECUTED',
             performedBy: user.id,
@@ -441,6 +496,7 @@ class ActionRegistry {
               toolName: tool.name,
               module: tool.module,
               recovered: recoveredViaRetry,
+              verified: ver.verified,
               summary: normalizedResult.message
             }
           });

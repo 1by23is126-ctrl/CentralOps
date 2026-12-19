@@ -243,7 +243,7 @@ class TaskService {
           notificationService.createNotification(targetUid, {
             type: 'info',
             category: 'task',
-            priority: 'normal',
+            priority: 'informational',
             title: `New Comment on Task: ${updatedTask.title}`,
             message: `${actorName} added a comment on "${updatedTask.title}".`,
             actionUrl: taskUrl,
@@ -264,7 +264,7 @@ class TaskService {
         notificationService.createNotification(updatedTask.assignedTo, {
           type: 'info',
           category: 'task',
-          priority: 'normal',
+          priority: 'informational',
           title: `Task Description Updated: ${updatedTask.title}`,
           message: `${actorName} updated the details for "${updatedTask.title}".`,
           actionUrl: taskUrl,

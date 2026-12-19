@@ -75,8 +75,88 @@
     "tokenVersion": 0,
     "familyId": "524b688a-db55-4b6a-9ad3-2bc50cfbe5bd",
     "expiresAt": "2026-12-26T13:35:34.037Z",
-    "revokedAt": null,
+    "revokedAt": "2026-12-19T14:13:10.777Z",
     "replacedBy": null,
     "createdAt": "2026-12-19T13:35:34.036Z"
+  },
+  {
+    "id": "9a44e15e-a3a2-41f1-9022-10301bbd0d36",
+    "userId": "1",
+    "tokenVersion": 0,
+    "familyId": "9a44e15e-a3a2-41f1-9022-10301bbd0d36",
+    "expiresAt": "2026-12-26T14:15:20.512Z",
+    "revokedAt": "2026-12-19T14:19:12.022Z",
+    "replacedBy": null,
+    "createdAt": "2026-12-19T14:15:20.512Z"
+  },
+  {
+    "id": "9481a70d-ae71-427f-bd51-13eec011873a",
+    "userId": "1",
+    "tokenVersion": 0,
+    "familyId": "9481a70d-ae71-427f-bd51-13eec011873a",
+    "expiresAt": "2026-12-26T14:19:29.621Z",
+    "revokedAt": "2026-12-19T14:22:15.865Z",
+    "replacedBy": null,
+    "createdAt": "2026-12-19T14:19:29.621Z"
+  },
+  {
+    "id": "66007173-0ead-42b7-ac35-8742e2f66953",
+    "userId": "1",
+    "tokenVersion": 0,
+    "familyId": "66007173-0ead-42b7-ac35-8742e2f66953",
+    "expiresAt": "2026-12-26T14:22:28.049Z",
+    "revokedAt": "2026-12-19T14:42:54.634Z",
+    "replacedBy": null,
+    "createdAt": "2026-12-19T14:22:28.049Z"
+  },
+  {
+    "id": "0474e662-029f-46b8-91b9-4c489f029101",
+    "userId": "3",
+    "tokenVersion": 0,
+    "familyId": "0474e662-029f-46b8-91b9-4c489f029101",
+    "expiresAt": "2026-12-26T14:42:58.274Z",
+    "revokedAt": "2026-12-19T16:32:36.083Z",
+    "replacedBy": "263c83de-358f-41e2-9aa3-0d910577e898",
+    "createdAt": "2026-12-19T14:42:58.274Z"
+  },
+  {
+    "id": "263c83de-358f-41e2-9aa3-0d910577e898",
+    "userId": "3",
+    "tokenVersion": 0,
+    "familyId": "0474e662-029f-46b8-91b9-4c489f029101",
+    "expiresAt": "2026-12-26T16:32:36.083Z",
+    "revokedAt": "2026-12-19T16:34:19.449Z",
+    "replacedBy": null,
+    "createdAt": "2026-12-19T16:32:36.083Z"
+  },
+  {
+    "id": "4a9c4dea-2ef4-4be2-953f-aa7e6e7043a9",
+    "userId": "1",
+    "tokenVersion": 0,
+    "familyId": "4a9c4dea-2ef4-4be2-953f-aa7e6e7043a9",
+    "expiresAt": "2026-12-26T16:34:24.288Z",
+    "revokedAt": "2026-12-19T17:11:01.976Z",
+    "replacedBy": null,
+    "createdAt": "2026-12-19T16:34:24.288Z"
+  },
+  {
+    "id": "1e6f04d3-d428-4db8-8307-5c8cec58786a",
+    "userId": "2",
+    "tokenVersion": 0,
+    "familyId": "1e6f04d3-d428-4db8-8307-5c8cec58786a",
+    "expiresAt": "2026-12-26T17:11:06.178Z",
+    "revokedAt": "2026-12-19T17:11:21.037Z",
+    "replacedBy": null,
+    "createdAt": "2026-12-19T17:11:06.178Z"
+  },
+  {
+    "id": "fd2fb5af-c4cb-453e-9891-9dcae7fad889",
+    "userId": "1",
+    "tokenVersion": 0,
+    "familyId": "fd2fb5af-c4cb-453e-9891-9dcae7fad889",
+    "expiresAt": "2026-12-26T17:11:24.576Z",
+    "revokedAt": null,
+    "replacedBy": null,
+    "createdAt": "2026-12-19T17:11:24.576Z"
   }
 ]

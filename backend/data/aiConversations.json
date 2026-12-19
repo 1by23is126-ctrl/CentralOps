@@ -180,20 +180,20 @@
     "updatedAt": "2026-12-08T07:22:42.530Z"
   },
   {
-    "id": "54b12f11-ed56-4a8a-8038-d0a138bd603f",
+    "id": "209ab720-d0da-4792-8f4d-7cfd1f8d0401",
     "userId": "1",
-    "title": "Create a meeting tomorrow at an unspecified time with an uns",
+    "title": "Delete all the meetings Which areOver",
     "messages": [
       {
-        "id": "e3f8e6c9-d0d6-43a0-9004-62e01deba40a",
+        "id": "dca3ae1e-08b9-4d73-a6b2-a77a734a5aab",
         "role": "user",
-        "content": "Create a meeting tomorrow at an unspecified time with an unspecified participant.",
-        "createdAt": "2026-12-19T12:05:32.110Z"
+        "content": "Delete all the meetings Which areOver",
+        "createdAt": "2026-12-19T14:30:47.757Z"
       },
       {
-        "id": "40addc59-9944-4852-8549-1ad1314729a8",
+        "id": "f60e7bf6-a27f-4a02-8bc6-96d82b2b2c2c",
         "role": "assistant",
-        "content": "There are **0 meetings scheduled for tomorrow (2026-12-20)** in your organization scope. (5 total active meeting(s) exist on other dates.)",
+        "content": "### Scheduled Meetings (7)\n| Title | Date | Time | Location | Status |\n|---|---|---|---|---|\n| FinTrack Release Go / No-Go Checkpoint | 2026-12-09 | 10:00–11:00 | Bellandur HQ - Conference Room 2 | scheduled |\n| Engineering Sprint Standup & Workload Rebalance | 2026-12-09 | 14:30–15:15 | Virtual | scheduled |\n| Nexora Analytics UX & Metric Alignment | 2026-12-11 | 11:30–12:30 | Bellandur HQ - Design Studio | scheduled |\n| Operations SLA & Policy Compliance Check-in | 2026-12-12 | 16:00–16:45 | Virtual | scheduled |\n| Q4 Leadership Operations Briefing | 2026-12-15 | 10:30–11:30 | Bellandur HQ - Boardroom A | scheduled |\n| Team Alignment Session | 2026-12-20 | 09:30–10:30 | Virtual | scheduled |\n| For  including everyone | 2026-12-20 | 12:00–13:00 | Virtual | scheduled |",
         "citations": [],
         "links": [
           {
@@ -209,106 +209,125 @@
         "intent": "meetings_query",
         "provider": "local-engine",
         "model": "centralops-grounded-v2",
-        "createdAt": "2026-12-19T12:05:32.142Z"
+        "createdAt": "2026-12-19T14:30:47.876Z"
       },
       {
-        "id": "769a1b7b-4ef0-4486-8036-85e53bc95dfa",
+        "id": "03e2392e-3c9a-4798-b9e4-76b271ac3086",
         "role": "user",
-        "content": "schedule a meeting for tomorrow",
-        "createdAt": "2026-12-19T12:06:03.859Z"
+        "content": "Delete all the past meetings",
+        "createdAt": "2026-12-19T14:31:23.229Z"
       },
       {
-        "id": "ff801fe5-5f4a-40b1-aaf7-71dc9ce3f15f",
+        "id": "d96ee60d-b11d-4b20-a4b6-c9004731e38d",
         "role": "assistant",
-        "content": "### Action Prepared — Confirmation Required\nSchedule \"For\" on 2026-12-20 (10:00–11:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).\n\n- **Basis**: Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).\n- **Warnings**: Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar permissions were revoked or expired. Please reconnect your Google account.).; No specific attendees were named; selected initial eligible team members.\n\nClick **Confirm & Execute** below to commit this change through CentralOps backend services.",
+        "content": "### Scheduled Meetings (7)\n| Title | Date | Time | Location | Status |\n|---|---|---|---|---|\n| FinTrack Release Go / No-Go Checkpoint | 2026-12-09 | 10:00–11:00 | Bellandur HQ - Conference Room 2 | scheduled |\n| Engineering Sprint Standup & Workload Rebalance | 2026-12-09 | 14:30–15:15 | Virtual | scheduled |\n| Nexora Analytics UX & Metric Alignment | 2026-12-11 | 11:30–12:30 | Bellandur HQ - Design Studio | scheduled |\n| Operations SLA & Policy Compliance Check-in | 2026-12-12 | 16:00–16:45 | Virtual | scheduled |\n| Q4 Leadership Operations Briefing | 2026-12-15 | 10:30–11:30 | Bellandur HQ - Boardroom A | scheduled |\n| Team Alignment Session | 2026-12-20 | 09:30–10:30 | Virtual | scheduled |\n| For  including everyone | 2026-12-20 | 12:00–13:00 | Virtual | scheduled |",
+        "citations": [],
+        "links": [
+          {
+            "label": "Meetings Schedule",
+            "path": "/meetings"
+          }
+        ],
+        "chart": null,
+        "suggestedFollowUps": [
+          "Tell me more about the previous meeting",
+          "Summarise the latest management meetings"
+        ],
+        "intent": "meetings_query",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "createdAt": "2026-12-19T14:31:23.275Z"
+      },
+      {
+        "id": "f18ba3f7-ede9-4a0c-a551-c7bb28e4b725",
+        "role": "user",
+        "content": "delete past meetings",
+        "createdAt": "2026-12-19T16:36:27.028Z"
+      },
+      {
+        "id": "9209fa64-a610-4835-8d9b-e3464e3de096",
+        "role": "assistant",
+        "content": "### Action Prepared — Confirmation Required\nPermanently delete 5 past meeting(s): \"FinTrack Release Go / No-Go Checkpoint\" (2026-12-09), \"Engineering Sprint Standup & Workload Rebalance\" (2026-12-09), \"Nexora Analytics UX & Metric Alignment\" (2026-12-11), \"Operations SLA & Policy Compliance Check-in\" (2026-12-12), \"Q4 Leadership Operations Briefing\" (2026-12-15). Future scheduled meetings will not be affected.\n\n- **Basis**: Identified 5 eligible past meeting record(s) and excluded all upcoming meetings.\n- **Risk Level**: Destructive / irreversible operation — verify target record carefully\n- **Bulk Scope**: Affects 5 records — review affected targets carefully\n- **Warnings**: Destructive bulk action: permanently deletes 5 meeting(s) and any linked Google Calendar events.\n\nClick **Confirm & Execute** below to commit this change through CentralOps backend services.",
         "pendingAction": {
-          "confirmationId": "58938102-ffab-49e9-ac1d-06892acb41ef",
+          "confirmationId": "1dc3addb-177e-4916-a236-cc0e35a890b2",
           "status": "pending",
           "isMultiStep": false,
-          "isBulk": false,
-          "affectedCount": 1,
-          "requiresElevatedAuth": false,
-          "toolName": "schedule_meeting",
+          "isBulk": true,
+          "affectedCount": 5,
+          "requiresElevatedAuth": true,
+          "toolName": "bulk_delete_meetings",
           "module": "meetings",
-          "riskLevel": "standard",
-          "actionLabel": "Schedule Meeting",
-          "summary": "Schedule \"For\" on 2026-12-20 (10:00–11:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
-          "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+          "riskLevel": "destructive",
+          "actionLabel": "Bulk Delete Meetings",
+          "summary": "Permanently delete 5 past meeting(s): \"FinTrack Release Go / No-Go Checkpoint\" (2026-12-09), \"Engineering Sprint Standup & Workload Rebalance\" (2026-12-09), \"Nexora Analytics UX & Metric Alignment\" (2026-12-11), \"Operations SLA & Policy Compliance Check-in\" (2026-12-12), \"Q4 Leadership Operations Briefing\" (2026-12-15). Future scheduled meetings will not be affected.",
+          "reasoning": "Identified 5 eligible past meeting record(s) and excluded all upcoming meetings.",
           "warnings": [
-            "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar permissions were revoked or expired. Please reconnect your Google account.).",
-            "No specific attendees were named; selected initial eligible team members."
+            "Destructive bulk action: permanently deletes 5 meeting(s) and any linked Google Calendar events."
           ],
           "args": {
-            "title": "For",
-            "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow\"",
-            "date": "2026-12-20",
-            "startTime": "10:00",
-            "endTime": "11:00",
-            "location": "Virtual",
-            "participants": [
-              "1",
-              "2",
-              "3"
+            "temporalFilter": "past",
+            "meetingIds": [
+              "3",
+              "4",
+              "5",
+              "6",
+              "7"
             ],
-            "participantNames": [
-              "Arjun Rao",
-              "Rohan Iyer",
-              "Ananya Menon"
-            ],
-            "syncWithGoogle": true,
-            "generateMeet": true
+            "meetingTitles": [
+              "FinTrack Release Go / No-Go Checkpoint",
+              "Engineering Sprint Standup & Workload Rebalance",
+              "Nexora Analytics UX & Metric Alignment",
+              "Operations SLA & Policy Compliance Check-in",
+              "Q4 Leadership Operations Briefing"
+            ]
           },
           "steps": [
             {
-              "stepId": "bd825f36-f055-4027-86e8-686d209a35ef",
-              "toolName": "schedule_meeting",
+              "stepId": "f7cde6e0-fac2-4b09-b603-bd2a0f9c3b1d",
+              "toolName": "bulk_delete_meetings",
               "module": "meetings",
               "kind": "mutation",
               "idempotent": false,
               "requiresConfirmation": true,
-              "riskLevel": "standard",
-              "isBulk": false,
-              "affectedCount": 1,
-              "actionLabel": "Schedule Meeting",
-              "summary": "Schedule \"For\" on 2026-12-20 (10:00–11:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
-              "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+              "riskLevel": "destructive",
+              "isBulk": true,
+              "affectedCount": 5,
+              "actionLabel": "Bulk Delete Meetings",
+              "summary": "Permanently delete 5 past meeting(s): \"FinTrack Release Go / No-Go Checkpoint\" (2026-12-09), \"Engineering Sprint Standup & Workload Rebalance\" (2026-12-09), \"Nexora Analytics UX & Metric Alignment\" (2026-12-11), \"Operations SLA & Policy Compliance Check-in\" (2026-12-12), \"Q4 Leadership Operations Briefing\" (2026-12-15). Future scheduled meetings will not be affected.",
+              "reasoning": "Identified 5 eligible past meeting record(s) and excluded all upcoming meetings.",
               "warnings": [
-                "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar permissions were revoked or expired. Please reconnect your Google account.).",
-                "No specific attendees were named; selected initial eligible team members."
+                "Destructive bulk action: permanently deletes 5 meeting(s) and any linked Google Calendar events."
               ],
               "args": {
-                "title": "For",
-                "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow\"",
-                "date": "2026-12-20",
-                "startTime": "10:00",
-                "endTime": "11:00",
-                "location": "Virtual",
-                "participants": [
-                  "1",
-                  "2",
-                  "3"
+                "temporalFilter": "past",
+                "meetingIds": [
+                  "3",
+                  "4",
+                  "5",
+                  "6",
+                  "7"
                 ],
-                "participantNames": [
-                  "Arjun Rao",
-                  "Rohan Iyer",
-                  "Ananya Menon"
-                ],
-                "syncWithGoogle": true,
-                "generateMeet": true
+                "meetingTitles": [
+                  "FinTrack Release Go / No-Go Checkpoint",
+                  "Engineering Sprint Standup & Workload Rebalance",
+                  "Nexora Analytics UX & Metric Alignment",
+                  "Operations SLA & Policy Compliance Check-in",
+                  "Q4 Leadership Operations Briefing"
+                ]
               }
             }
           ],
-          "expiresAt": "2026-12-19T12:21:04.525Z"
+          "expiresAt": "2026-12-19T16:51:27.213Z"
         },
         "intent": "operator_action_proposed",
         "provider": "local-engine",
         "model": "centralops-grounded-v2",
-        "createdAt": "2026-12-19T12:06:04.526Z"
+        "createdAt": "2026-12-19T16:36:27.221Z"
       },
       {
-        "id": "2daf5195-bc7d-4424-99fe-ca533b5feb40",
+        "id": "5a62acaa-b37b-4bec-8770-1aaf31793301",
         "role": "assistant",
-        "content": "### Action Executed\nMeeting #8 (\"For\") scheduled for 2026-12-20 at 10:00–11:00. Sync status: FAILED.\n\n**Notes:**  Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync.",
+        "content": "### Action Executed\nDeleted 5 of 5 past meeting(s).\n\n**Notes:** Removed from CentralOps, but Google Calendar event deletion failed: Google Calendar permissions were revoked or expired. Please reconnect your Google account.",
         "links": [
           {
             "label": "Open Meetings",
@@ -317,188 +336,409 @@
         ],
         "actionResult": {
           "status": "succeeded",
-          "toolName": "schedule_meeting",
+          "toolName": "bulk_delete_meetings",
           "module": "meetings",
-          "actionLabel": "Schedule Meeting",
+          "actionLabel": "Bulk Delete Meetings",
           "recordType": "meeting",
-          "recordId": "8",
+          "recordId": "3",
           "route": "/meetings",
-          "message": "Meeting #8 (\"For\") scheduled for 2026-12-20 at 10:00–11:00. Sync status: FAILED.",
+          "message": "Deleted 5 of 5 past meeting(s).",
+          "deletedIds": [
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ],
+          "partialFailure": false,
           "warnings": [
-            "",
-            "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
+            "Removed from CentralOps, but Google Calendar event deletion failed: Google Calendar permissions were revoked or expired. Please reconnect your Google account."
           ],
           "record": {
-            "title": "For",
-            "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow\"",
-            "date": "2026-12-20",
-            "startTime": "10:00",
-            "endTime": "11:00",
-            "timeZone": "UTC",
-            "location": "Virtual",
-            "organizer": "1",
-            "participants": [
-              "1",
-              "2",
-              "3"
-            ],
-            "agenda": [],
-            "notes": "",
-            "status": "scheduled",
-            "meetingLink": null,
-            "generateMeet": true,
-            "meetStatus": "failed",
-            "googleEventId": null,
-            "googleCalendarId": null,
-            "googleCalendarHtmlLink": null,
-            "googleConferenceId": null,
-            "conferenceRequestId": "a7a4c407-b0dc-4d84-80af-90b5c5b3ffcc",
-            "googleOwnerUserId": "1",
-            "syncRequestId": "a7a4c407-b0dc-4d84-80af-90b5c5b3ffcc",
-            "syncStatus": "FAILED",
-            "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
-            "lastSyncedAt": null,
-            "id": "8",
-            "createdAt": "2026-12-19T12:06:20.703Z",
-            "updatedAt": "2026-12-19T12:06:20.733Z",
-            "organizerName": "Arjun Rao",
-            "participantDetails": [
-              {
-                "userId": "1",
-                "name": "Arjun Rao",
-                "email": "arjun.rao@nexoratech.in",
-                "status": "active"
-              },
-              {
-                "userId": "2",
-                "name": "Rohan Iyer",
-                "email": "rohan.iyer@nexoratech.in",
-                "status": "active"
-              },
-              {
-                "userId": "3",
-                "name": "Ananya Menon",
-                "email": "ananya.menon@nexoratech.in",
-                "status": "active"
-              }
-            ]
+            "deleted": true,
+            "deletedCount": 5
           },
+          "verified": true,
+          "verifiedAt": "2026-12-19T16:36:42.708Z",
+          "isMultiStep": false,
+          "stepResults": [
+            {
+              "stepIndex": 1,
+              "status": "succeeded",
+              "toolName": "bulk_delete_meetings",
+              "module": "meetings",
+              "actionLabel": "Bulk Delete Meetings",
+              "recordType": "meeting",
+              "recordId": "3",
+              "route": "/meetings",
+              "message": "Deleted 5 of 5 past meeting(s).",
+              "deletedIds": [
+                "3",
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              "partialFailure": false,
+              "warnings": [
+                "Removed from CentralOps, but Google Calendar event deletion failed: Google Calendar permissions were revoked or expired. Please reconnect your Google account."
+              ],
+              "record": {
+                "deleted": true,
+                "deletedCount": 5
+              },
+              "verified": true,
+              "verifiedAt": "2026-12-19T16:36:42.708Z"
+            }
+          ]
+        },
+        "createdAt": "2026-12-19T16:36:42.789Z"
+      },
+      {
+        "id": "176e982f-5a88-4231-858a-a0bd88f86ece",
+        "role": "user",
+        "content": "Give me today’s executive operations briefing",
+        "createdAt": "2026-12-19T16:43:11.215Z"
+      },
+      {
+        "id": "180bccba-0a86-4b33-a69d-cdac6cd30557",
+        "role": "assistant",
+        "content": "# Weekly Operations Report — Dec 19, 2026\nGenerated: 2026-12-19T16:43:12.681Z | Scope: ORGANIZATION | Role: ADMIN\n\n## Executive Summary\nDuring the week of December 19, 2026, operations tracked 28 total tasks with a 50% completion rate (14 completed), while 12 active tasks remain overdue. Compliance coverage stands at 81%. Key operational risks include 12 overdue tasks requiring immediate action, 1 high-priority unassigned task, 1 task blocked by unfinished dependencies, and 5 unacknowledged high-severity alerts. Additionally, project-specific risks include 3 flagged tasks in FinTrack, 4 in CloudBridge, 2 in Nexora Analytics, and 3 in Nexora Flow. Immediate triage is recommended for the 12 overdue tasks.\n\n## Key Calculated Metrics\n- **Total Tasks**: 28\n- **Completed Tasks**: 14 (50%)\n- **Overdue Active Tasks**: 12\n- **Compliance Coverage**: 81%\n\n## Trends\n- Sep 26: 1 completed out of 1 recorded tasks (0 active)\n- Oct 26: 2 completed out of 2 recorded tasks (0 active)\n- Nov 26: 4 completed out of 4 recorded tasks (0 active)\n- Dec 26: 7 completed out of 21 recorded tasks (14 active)\n\n## Important Findings\n- Task completion stands at 50% (14 of 28 tasks completed, 12 active overdue).\n- Top-performing team: Customer Onboarding & Operations (67% completion, 33% overdue).\n- Operations & Customer Success leads department task completion at 67% across 4 employee(s).\n- Policy compliance stands at 81%; targeted reminders are recommended.\n\n## Identified Risks\n- [HIGH] 12 Overdue Task(s) Requiring Immediate Action — Active tasks have passed their scheduled deadline without reaching completed status.\n- [HIGH] 1 High-Priority Unassigned Task(s) — High-priority or deadline-sensitive tasks have no assigned owner.\n- [MEDIUM] 1 Task(s) Blocked by Unfinished Dependencies — Downstream tasks depend on upstream tasks that are not yet marked completed.\n- [HIGH] Project \"FinTrack\" At Risk (3 Flagged Task(s)) — Project contains 3 active task(s) evaluated at high or critical delay risk.\n- [HIGH] Project \"CloudBridge\" At Risk (4 Flagged Task(s)) — Project contains 4 active task(s) evaluated at high or critical delay risk.\n- [HIGH] Project \"Nexora Analytics\" At Risk (2 Flagged Task(s)) — Project contains 2 active task(s) evaluated at high or critical delay risk.\n- [HIGH] Project \"Nexora Flow\" At Risk (3 Flagged Task(s)) — Project contains 3 active task(s) evaluated at high or critical delay risk.\n- [HIGH] 5 Unacknowledged High-Severity Alert(s) — High-severity operational alerts remain unacknowledged.\n\n## Recommendations\n- Triage the 12 overdue task(s) first in AI Priority Queue (/priority-queue).",
+        "citations": [],
+        "links": [
+          {
+            "label": "Analytics & Reports",
+            "path": "/analytics"
+          },
+          {
+            "label": "Dashboard",
+            "path": "/dashboard"
+          }
+        ],
+        "chart": null,
+        "suggestedFollowUps": [
+          "Which employees have the highest workload?",
+          "Show me all overdue tasks"
+        ],
+        "intent": "performance_report",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "providerWarning": "External AI provider unavailable (Gemini API error (400): {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"* GenerateContentRequest.tools[0].function_declarations[100].parameters.properties[actions].items: missing field.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n); answered using grounded local engine.",
+        "createdAt": "2026-12-19T16:43:14.286Z"
+      },
+      {
+        "id": "9c1b4b7c-48fc-4a82-97b6-bf3f73a9921f",
+        "role": "user",
+        "content": "Create an automation that notifies managers about critical incidents approaching SLA.",
+        "createdAt": "2026-12-19T17:00:02.703Z"
+      },
+      {
+        "id": "2190d64f-80e0-488a-b06d-b153d7b0ef91",
+        "role": "assistant",
+        "content": "### Action Prepared — Confirmation Required\nCreate automation **\"Notify Managers on Critical Incident Approaching SLA\"** (Trigger: `Threshold (sla_approaching)` · Conditions: `severity=critical` · Recipients: Responsible managers in scope · Actions: `notify_managers` · Approval: `auto`).\n\n- **Basis**: Validated trigger, conditions, scope, and registered action handlers.\n- **Warnings**: Rule will execute in background subject to live RBAC and automation kill-switch checks.\n\nClick **Confirm & Execute** below to commit this change through CentralOps backend services.",
+        "pendingAction": {
+          "confirmationId": "62c1420e-de0b-454b-b553-ea1543078aa2",
+          "status": "pending",
+          "isMultiStep": false,
+          "isBulk": false,
+          "affectedCount": 1,
+          "requiresElevatedAuth": false,
+          "toolName": "create_automation_rule",
+          "module": "automations",
+          "riskLevel": "sensitive",
+          "actionLabel": "Save Automation Rule",
+          "summary": "Create automation **\"Notify Managers on Critical Incident Approaching SLA\"** (Trigger: `Threshold (sla_approaching)` · Conditions: `severity=critical` · Recipients: Responsible managers in scope · Actions: `notify_managers` · Approval: `auto`).",
+          "reasoning": "Validated trigger, conditions, scope, and registered action handlers.",
+          "warnings": [
+            "Rule will execute in background subject to live RBAC and automation kill-switch checks."
+          ],
+          "args": {
+            "name": "Notify Managers on Critical Incident Approaching SLA",
+            "description": "Notify responsible managers whenever a critical active incident enters approaching-SLA state.",
+            "triggerType": "threshold",
+            "triggerConfig": {
+              "metric": "sla_approaching",
+              "pollIntervalMinutes": 5
+            },
+            "conditions": {
+              "severity": [
+                "critical"
+              ]
+            },
+            "actions": [
+              {
+                "type": "notify_managers",
+                "config": {
+                  "priority": "critical",
+                  "title": "Critical Incident Approaching SLA Deadline",
+                  "messagePrefix": "Immediate triage required —"
+                }
+              }
+            ],
+            "timezone": "Asia/Kolkata",
+            "approvalLevel": "auto",
+            "dedupeWindowMinutes": 60,
+            "scope": "organization",
+            "department": null,
+            "source": "ai"
+          },
+          "steps": [
+            {
+              "stepId": "ff0d2d1e-1cf5-45a2-b38c-43614a9abe0c",
+              "toolName": "create_automation_rule",
+              "module": "automations",
+              "kind": "mutation",
+              "idempotent": false,
+              "requiresConfirmation": true,
+              "riskLevel": "sensitive",
+              "isBulk": false,
+              "affectedCount": 1,
+              "actionLabel": "Save Automation Rule",
+              "summary": "Create automation **\"Notify Managers on Critical Incident Approaching SLA\"** (Trigger: `Threshold (sla_approaching)` · Conditions: `severity=critical` · Recipients: Responsible managers in scope · Actions: `notify_managers` · Approval: `auto`).",
+              "reasoning": "Validated trigger, conditions, scope, and registered action handlers.",
+              "warnings": [
+                "Rule will execute in background subject to live RBAC and automation kill-switch checks."
+              ],
+              "args": {
+                "name": "Notify Managers on Critical Incident Approaching SLA",
+                "description": "Notify responsible managers whenever a critical active incident enters approaching-SLA state.",
+                "triggerType": "threshold",
+                "triggerConfig": {
+                  "metric": "sla_approaching",
+                  "pollIntervalMinutes": 5
+                },
+                "conditions": {
+                  "severity": [
+                    "critical"
+                  ]
+                },
+                "actions": [
+                  {
+                    "type": "notify_managers",
+                    "config": {
+                      "priority": "critical",
+                      "title": "Critical Incident Approaching SLA Deadline",
+                      "messagePrefix": "Immediate triage required —"
+                    }
+                  }
+                ],
+                "timezone": "Asia/Kolkata",
+                "approvalLevel": "auto",
+                "dedupeWindowMinutes": 60,
+                "scope": "organization",
+                "department": null,
+                "source": "ai"
+              }
+            }
+          ],
+          "expiresAt": "2026-12-19T17:15:02.891Z"
+        },
+        "intent": "operator_action_proposed",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "createdAt": "2026-12-19T17:00:02.891Z"
+      },
+      {
+        "id": "c164a774-fa9e-4069-91c2-2bcd54613e27",
+        "role": "assistant",
+        "content": "### Action Executed\nAutomation rule **#43f7f0b5-3449-4abb-a64d-43825c97a3ce \"Notify Managers on Critical Incident Approaching SLA\"** saved and enabled.\n- **Trigger**: Threshold (sla_approaching)\n- **Conditions**: severity=critical\n- **Recipients**: Responsible managers in scope\n- **Actions**: notify_managers\n- **Scope**: organization · **Approval**: auto",
+        "links": [
+          {
+            "label": "Open Alerts",
+            "path": "/alerts"
+          }
+        ],
+        "actionResult": {
+          "status": "succeeded",
+          "toolName": "create_automation_rule",
+          "module": "automations",
+          "actionLabel": "Save Automation Rule",
+          "recordType": "automation_rule",
+          "recordId": "43f7f0b5-3449-4abb-a64d-43825c97a3ce",
+          "route": "/alerts",
+          "message": "Automation rule **#43f7f0b5-3449-4abb-a64d-43825c97a3ce \"Notify Managers on Critical Incident Approaching SLA\"** saved and enabled.\n- **Trigger**: Threshold (sla_approaching)\n- **Conditions**: severity=critical\n- **Recipients**: Responsible managers in scope\n- **Actions**: notify_managers\n- **Scope**: organization · **Approval**: auto",
+          "record": {
+            "id": "43f7f0b5-3449-4abb-a64d-43825c97a3ce",
+            "name": "Notify Managers on Critical Incident Approaching SLA",
+            "description": "Notify responsible managers whenever a critical active incident enters approaching-SLA state.",
+            "enabled": true,
+            "scope": "organization",
+            "department": null,
+            "triggerType": "threshold",
+            "triggerConfig": {
+              "metric": "sla_approaching",
+              "pollIntervalMinutes": 5
+            },
+            "conditions": {
+              "severity": [
+                "critical"
+              ]
+            },
+            "actions": [
+              {
+                "type": "notify_managers",
+                "requiresApproval": false,
+                "config": {
+                  "priority": "critical",
+                  "title": "Critical Incident Approaching SLA Deadline",
+                  "messagePrefix": "Immediate triage required —"
+                }
+              }
+            ],
+            "timezone": "Asia/Kolkata",
+            "approvalLevel": "auto",
+            "allowSelfApproval": false,
+            "dedupeWindowMinutes": 60,
+            "retryPolicy": {
+              "maxAttempts": 3,
+              "baseDelayMs": 1000,
+              "maxDelayMs": 30000,
+              "timeoutMs": 10000
+            },
+            "source": "ai",
+            "nextRunAt": "2026-12-19T17:05:20.642Z",
+            "createdBy": "1",
+            "createdByName": "Arjun Rao",
+            "createdByRole": "admin",
+            "lastRunAt": null,
+            "lastStatus": null,
+            "modificationHistory": [
+              {
+                "at": "2026-12-19T17:00:20.647Z",
+                "by": "1",
+                "byName": "Arjun Rao",
+                "byRole": "admin",
+                "action": "created",
+                "summary": "Created threshold rule (organization)"
+              }
+            ],
+            "createdAt": "2026-12-19T17:00:20.653Z",
+            "updatedAt": "2026-12-19T17:00:20.653Z"
+          },
+          "verified": true,
+          "verifiedAt": "2026-12-19T17:00:20.773Z",
           "isMultiStep": false,
           "partialFailure": false,
           "stepResults": [
             {
               "stepIndex": 1,
               "status": "succeeded",
-              "toolName": "schedule_meeting",
-              "module": "meetings",
-              "actionLabel": "Schedule Meeting",
-              "recordType": "meeting",
-              "recordId": "8",
-              "route": "/meetings",
-              "message": "Meeting #8 (\"For\") scheduled for 2026-12-20 at 10:00–11:00. Sync status: FAILED.",
-              "warnings": [
-                "",
-                "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
-              ],
+              "toolName": "create_automation_rule",
+              "module": "automations",
+              "actionLabel": "Save Automation Rule",
+              "recordType": "automation_rule",
+              "recordId": "43f7f0b5-3449-4abb-a64d-43825c97a3ce",
+              "route": "/alerts",
+              "message": "Automation rule **#43f7f0b5-3449-4abb-a64d-43825c97a3ce \"Notify Managers on Critical Incident Approaching SLA\"** saved and enabled.\n- **Trigger**: Threshold (sla_approaching)\n- **Conditions**: severity=critical\n- **Recipients**: Responsible managers in scope\n- **Actions**: notify_managers\n- **Scope**: organization · **Approval**: auto",
               "record": {
-                "title": "For",
-                "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow\"",
-                "date": "2026-12-20",
-                "startTime": "10:00",
-                "endTime": "11:00",
-                "timeZone": "UTC",
-                "location": "Virtual",
-                "organizer": "1",
-                "participants": [
-                  "1",
-                  "2",
-                  "3"
-                ],
-                "agenda": [],
-                "notes": "",
-                "status": "scheduled",
-                "meetingLink": null,
-                "generateMeet": true,
-                "meetStatus": "failed",
-                "googleEventId": null,
-                "googleCalendarId": null,
-                "googleCalendarHtmlLink": null,
-                "googleConferenceId": null,
-                "conferenceRequestId": "a7a4c407-b0dc-4d84-80af-90b5c5b3ffcc",
-                "googleOwnerUserId": "1",
-                "syncRequestId": "a7a4c407-b0dc-4d84-80af-90b5c5b3ffcc",
-                "syncStatus": "FAILED",
-                "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
-                "lastSyncedAt": null,
-                "id": "8",
-                "createdAt": "2026-12-19T12:06:20.703Z",
-                "updatedAt": "2026-12-19T12:06:20.733Z",
-                "organizerName": "Arjun Rao",
-                "participantDetails": [
+                "id": "43f7f0b5-3449-4abb-a64d-43825c97a3ce",
+                "name": "Notify Managers on Critical Incident Approaching SLA",
+                "description": "Notify responsible managers whenever a critical active incident enters approaching-SLA state.",
+                "enabled": true,
+                "scope": "organization",
+                "department": null,
+                "triggerType": "threshold",
+                "triggerConfig": {
+                  "metric": "sla_approaching",
+                  "pollIntervalMinutes": 5
+                },
+                "conditions": {
+                  "severity": [
+                    "critical"
+                  ]
+                },
+                "actions": [
                   {
-                    "userId": "1",
-                    "name": "Arjun Rao",
-                    "email": "arjun.rao@nexoratech.in",
-                    "status": "active"
-                  },
-                  {
-                    "userId": "2",
-                    "name": "Rohan Iyer",
-                    "email": "rohan.iyer@nexoratech.in",
-                    "status": "active"
-                  },
-                  {
-                    "userId": "3",
-                    "name": "Ananya Menon",
-                    "email": "ananya.menon@nexoratech.in",
-                    "status": "active"
+                    "type": "notify_managers",
+                    "requiresApproval": false,
+                    "config": {
+                      "priority": "critical",
+                      "title": "Critical Incident Approaching SLA Deadline",
+                      "messagePrefix": "Immediate triage required —"
+                    }
                   }
-                ]
-              }
+                ],
+                "timezone": "Asia/Kolkata",
+                "approvalLevel": "auto",
+                "allowSelfApproval": false,
+                "dedupeWindowMinutes": 60,
+                "retryPolicy": {
+                  "maxAttempts": 3,
+                  "baseDelayMs": 1000,
+                  "maxDelayMs": 30000,
+                  "timeoutMs": 10000
+                },
+                "source": "ai",
+                "nextRunAt": "2026-12-19T17:05:20.642Z",
+                "createdBy": "1",
+                "createdByName": "Arjun Rao",
+                "createdByRole": "admin",
+                "lastRunAt": null,
+                "lastStatus": null,
+                "modificationHistory": [
+                  {
+                    "at": "2026-12-19T17:00:20.647Z",
+                    "by": "1",
+                    "byName": "Arjun Rao",
+                    "byRole": "admin",
+                    "action": "created",
+                    "summary": "Created threshold rule (organization)"
+                  }
+                ],
+                "createdAt": "2026-12-19T17:00:20.653Z",
+                "updatedAt": "2026-12-19T17:00:20.653Z"
+              },
+              "verified": true,
+              "verifiedAt": "2026-12-19T17:00:20.773Z"
             }
           ]
         },
-        "createdAt": "2026-12-19T12:06:20.812Z"
+        "createdAt": "2026-12-19T17:00:20.858Z"
       },
       {
-        "id": "b823c8e8-4ccb-4c4a-ad13-c8c8c74335b2",
+        "id": "63e543cf-9adc-4d50-9661-f3275f327e5b",
         "role": "user",
-        "content": "Create a meeting tomorrow at an unspecified time with an unspecified participant.",
-        "createdAt": "2026-12-19T12:17:22.280Z"
+        "content": "Schedule a meeting",
+        "createdAt": "2026-12-19T17:08:51.266Z"
       },
       {
-        "id": "08bf99ed-ada0-47fd-a102-34655db7c32f",
+        "id": "c17c39c6-6ad0-4947-a7e2-aeb87b5dc016",
         "role": "assistant",
-        "content": "There are **0 meetings scheduled for tomorrow (2026-12-20)** in your organization scope. (5 total active meeting(s) exist on other dates.)",
-        "citations": [],
-        "links": [
-          {
-            "label": "Meetings Schedule",
-            "path": "/meetings"
-          }
-        ],
-        "chart": null,
-        "suggestedFollowUps": [
-          "Tell me more about the previous meeting",
-          "Summarise the latest management meetings"
-        ],
-        "intent": "meetings_query",
+        "content": "What should the meeting be about?",
+        "needsClarification": true,
+        "intent": "clarification_needed",
         "provider": "local-engine",
         "model": "centralops-grounded-v2",
-        "createdAt": "2026-12-19T12:17:22.352Z"
+        "createdAt": "2026-12-19T17:08:52.317Z"
       },
       {
-        "id": "eeee417f-613b-4d97-8fe2-23b3e50cea8d",
+        "id": "6808b89b-34b6-498d-a6bb-83fbda09c58a",
         "role": "user",
-        "content": "schedule a meeting for tomorrow including everyone at 12pm",
-        "createdAt": "2026-12-19T12:18:27.284Z"
+        "content": "Schedule a meeting",
+        "createdAt": "2026-12-19T17:13:55.057Z"
       },
       {
-        "id": "11867903-4af7-413f-82e2-c69571a2e58f",
+        "id": "cbf7b5cd-666f-4378-a826-68fcf85f8487",
         "role": "assistant",
-        "content": "### Action Prepared — Confirmation Required\nSchedule \"For  including everyone\" on 2026-12-20 (12:00–13:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).\n\n- **Basis**: Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).\n- **Warnings**: Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar is not connected for this user account.).; No specific attendees were named; selected initial eligible team members.\n\nClick **Confirm & Execute** below to commit this change through CentralOps backend services.",
+        "content": "What duration would you like for **\"\"** on 2026-12-20 at 11:00? (e.g., 30 minutes, 1 hour)",
+        "needsClarification": true,
+        "intent": "clarification_needed",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "createdAt": "2026-12-19T17:13:56.129Z"
+      },
+      {
+        "id": "c8f4842a-16bc-4d78-990c-8cce57839bae",
+        "role": "user",
+        "content": "I want everyone in the conference room in 30 minutes",
+        "createdAt": "2026-12-19T17:14:09.006Z"
+      },
+      {
+        "id": "bac5b577-1bf1-44d6-8b15-012d33759e8d",
+        "role": "assistant",
+        "content": "### Action Prepared — Confirmation Required\nSchedule \"Schedule a meeting I want everyone in the conference room in 30 minutes Review\" on 2026-12-20 (11:00–11:30) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).\n\n- **Basis**: Selected 3 authorized team member(s) from your scheduling scope (Conflict Detected).\n- **Warnings**: Auto-selected next conflict-free common slot: 2026-12-20 11:00–11:30 (Available (Verified)).\n\nClick **Confirm & Execute** below to commit this change through CentralOps backend services.",
         "pendingAction": {
-          "confirmationId": "20962ec4-9ad0-46e4-8e2e-b440da3aa797",
+          "confirmationId": "4239225b-412d-433d-862e-e4d0bf474ba4",
           "status": "pending",
           "isMultiStep": false,
           "isBulk": false,
@@ -508,18 +748,23 @@
           "module": "meetings",
           "riskLevel": "standard",
           "actionLabel": "Schedule Meeting",
-          "summary": "Schedule \"For  including everyone\" on 2026-12-20 (12:00–13:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
-          "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+          "summary": "Schedule \"Schedule a meeting I want everyone in the conference room in 30 minutes Review\" on 2026-12-20 (11:00–11:30) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
+          "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Conflict Detected).",
           "warnings": [
-            "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar is not connected for this user account.).",
-            "No specific attendees were named; selected initial eligible team members."
+            "Auto-selected next conflict-free common slot: 2026-12-20 11:00–11:30 (Available (Verified))."
           ],
           "args": {
-            "title": "For  including everyone",
-            "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+            "title": "Schedule a meeting I want everyone in the conference room in 30 minutes Review",
+            "description": "This meeting is convened to discuss Schedule a meeting I want everyone in the conference room in 30 minutes, review current status and key dependencies, address any open blockers, and align on immediate priorities and next steps.",
+            "agenda": [
+              "Context and objectives for Schedule a meeting I want everyone in the conference room in 30 minutes.",
+              "Current progress and open items.",
+              "Blockers, dependencies, and risk review.",
+              "Next steps and action item owners."
+            ],
             "date": "2026-12-20",
-            "startTime": "12:00",
-            "endTime": "13:00",
+            "startTime": "11:00",
+            "endTime": "11:30",
             "location": "Virtual",
             "participants": [
               "1",
@@ -537,7 +782,7 @@
           },
           "steps": [
             {
-              "stepId": "aef425ff-ffd3-4129-8ccf-c0fdaf6aad9a",
+              "stepId": "19a9b7f1-a04b-40f8-9c89-e7369d636efa",
               "toolName": "schedule_meeting",
               "module": "meetings",
               "kind": "mutation",
@@ -547,18 +792,23 @@
               "isBulk": false,
               "affectedCount": 1,
               "actionLabel": "Schedule Meeting",
-              "summary": "Schedule \"For  including everyone\" on 2026-12-20 (12:00–13:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
-              "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+              "summary": "Schedule \"Schedule a meeting I want everyone in the conference room in 30 minutes Review\" on 2026-12-20 (11:00–11:30) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
+              "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Conflict Detected).",
               "warnings": [
-                "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar is not connected for this user account.).",
-                "No specific attendees were named; selected initial eligible team members."
+                "Auto-selected next conflict-free common slot: 2026-12-20 11:00–11:30 (Available (Verified))."
               ],
               "args": {
-                "title": "For  including everyone",
-                "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+                "title": "Schedule a meeting I want everyone in the conference room in 30 minutes Review",
+                "description": "This meeting is convened to discuss Schedule a meeting I want everyone in the conference room in 30 minutes, review current status and key dependencies, address any open blockers, and align on immediate priorities and next steps.",
+                "agenda": [
+                  "Context and objectives for Schedule a meeting I want everyone in the conference room in 30 minutes.",
+                  "Current progress and open items.",
+                  "Blockers, dependencies, and risk review.",
+                  "Next steps and action item owners."
+                ],
                 "date": "2026-12-20",
-                "startTime": "12:00",
-                "endTime": "13:00",
+                "startTime": "11:00",
+                "endTime": "11:30",
                 "location": "Virtual",
                 "participants": [
                   "1",
@@ -576,17 +826,17 @@
               }
             }
           ],
-          "expiresAt": "2026-12-19T12:33:27.401Z"
+          "expiresAt": "2026-12-19T17:29:10.170Z"
         },
         "intent": "operator_action_proposed",
         "provider": "local-engine",
         "model": "centralops-grounded-v2",
-        "createdAt": "2026-12-19T12:18:27.401Z"
+        "createdAt": "2026-12-19T17:14:10.170Z"
       },
       {
-        "id": "a5941a4a-5a95-43e8-bce4-0c98e5314945",
+        "id": "09a53788-9f1b-4667-9686-4f03e7ebeab3",
         "role": "assistant",
-        "content": "### Action Executed\nMeeting #8 (\"For  including everyone\") scheduled for 2026-12-20 at 12:00–13:00. Sync status: FAILED.\n\n**Notes:**  Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync.",
+        "content": "### Action Executed\nMeeting #10 (\"Schedule a meeting I want everyone in the conference room in 30 minutes Review\") scheduled for 2026-12-20 at 11:00–11:30. Sync status: SYNCED. Google Meet: https://meet.google.com/qpy-jcym-wnh\n\n**Notes:** ",
         "links": [
           {
             "label": "Open Meetings",
@@ -599,19 +849,18 @@
           "module": "meetings",
           "actionLabel": "Schedule Meeting",
           "recordType": "meeting",
-          "recordId": "8",
+          "recordId": "10",
           "route": "/meetings",
-          "message": "Meeting #8 (\"For  including everyone\") scheduled for 2026-12-20 at 12:00–13:00. Sync status: FAILED.",
+          "message": "Meeting #10 (\"Schedule a meeting I want everyone in the conference room in 30 minutes Review\") scheduled for 2026-12-20 at 11:00–11:30. Sync status: SYNCED. Google Meet: https://meet.google.com/qpy-jcym-wnh",
           "warnings": [
-            "",
-            "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
+            ""
           ],
           "record": {
-            "title": "For  including everyone",
-            "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+            "title": "Schedule a meeting I want everyone in the conference room in 30 minutes Review",
+            "description": "This meeting is convened to discuss Schedule a meeting I want everyone in the conference room in 30 minutes, review current status and key dependencies, address any open blockers, and align on immediate priorities and next steps.",
             "date": "2026-12-20",
-            "startTime": "12:00",
-            "endTime": "13:00",
+            "startTime": "11:00",
+            "endTime": "11:30",
             "timeZone": "UTC",
             "location": "Virtual",
             "organizer": "1",
@@ -630,22 +879,22 @@
             "agenda": [],
             "notes": "",
             "status": "scheduled",
-            "meetingLink": null,
+            "meetingLink": "https://meet.google.com/qpy-jcym-wnh",
             "generateMeet": true,
-            "meetStatus": "failed",
-            "googleEventId": null,
-            "googleCalendarId": null,
-            "googleCalendarHtmlLink": null,
-            "googleConferenceId": null,
-            "conferenceRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+            "meetStatus": "ready",
+            "googleEventId": "rccsj22061r8665ohrbp943fn4",
+            "googleCalendarId": "primary",
+            "googleCalendarHtmlLink": "https://www.google.com/calendar/event?eid=cmNjc2oyMjA2MXI4NjY1b2hyYnA5NDNmbjQgbXJpbmFua3QuY2hhbmRydUBt",
+            "googleConferenceId": "qpy-jcym-wnh",
+            "conferenceRequestId": "f159d0e6-eab4-4989-8830-e5139ff65580",
             "googleOwnerUserId": "1",
-            "syncRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
-            "syncStatus": "FAILED",
-            "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
-            "lastSyncedAt": null,
-            "id": "8",
-            "createdAt": "2026-12-19T12:18:31.152Z",
-            "updatedAt": "2026-12-19T12:18:31.180Z",
+            "syncRequestId": "f159d0e6-eab4-4989-8830-e5139ff65580",
+            "syncStatus": "SYNCED",
+            "syncError": null,
+            "lastSyncedAt": "2026-12-19T17:14:15.216Z",
+            "id": "10",
+            "createdAt": "2026-12-19T17:14:13.634Z",
+            "updatedAt": "2026-12-19T17:14:15.226Z",
             "organizerName": "Arjun Rao",
             "participantDetails": [
               {
@@ -668,6 +917,8 @@
               }
             ]
           },
+          "verified": true,
+          "verifiedAt": "2026-12-19T17:14:15.380Z",
           "isMultiStep": false,
           "partialFailure": false,
           "stepResults": [
@@ -678,19 +929,18 @@
               "module": "meetings",
               "actionLabel": "Schedule Meeting",
               "recordType": "meeting",
-              "recordId": "8",
+              "recordId": "10",
               "route": "/meetings",
-              "message": "Meeting #8 (\"For  including everyone\") scheduled for 2026-12-20 at 12:00–13:00. Sync status: FAILED.",
+              "message": "Meeting #10 (\"Schedule a meeting I want everyone in the conference room in 30 minutes Review\") scheduled for 2026-12-20 at 11:00–11:30. Sync status: SYNCED. Google Meet: https://meet.google.com/qpy-jcym-wnh",
               "warnings": [
-                "",
-                "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
+                ""
               ],
               "record": {
-                "title": "For  including everyone",
-                "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+                "title": "Schedule a meeting I want everyone in the conference room in 30 minutes Review",
+                "description": "This meeting is convened to discuss Schedule a meeting I want everyone in the conference room in 30 minutes, review current status and key dependencies, address any open blockers, and align on immediate priorities and next steps.",
                 "date": "2026-12-20",
-                "startTime": "12:00",
-                "endTime": "13:00",
+                "startTime": "11:00",
+                "endTime": "11:30",
                 "timeZone": "UTC",
                 "location": "Virtual",
                 "organizer": "1",
@@ -709,22 +959,22 @@
                 "agenda": [],
                 "notes": "",
                 "status": "scheduled",
-                "meetingLink": null,
+                "meetingLink": "https://meet.google.com/qpy-jcym-wnh",
                 "generateMeet": true,
-                "meetStatus": "failed",
-                "googleEventId": null,
-                "googleCalendarId": null,
-                "googleCalendarHtmlLink": null,
-                "googleConferenceId": null,
-                "conferenceRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+                "meetStatus": "ready",
+                "googleEventId": "rccsj22061r8665ohrbp943fn4",
+                "googleCalendarId": "primary",
+                "googleCalendarHtmlLink": "https://www.google.com/calendar/event?eid=cmNjc2oyMjA2MXI4NjY1b2hyYnA5NDNmbjQgbXJpbmFua3QuY2hhbmRydUBt",
+                "googleConferenceId": "qpy-jcym-wnh",
+                "conferenceRequestId": "f159d0e6-eab4-4989-8830-e5139ff65580",
                 "googleOwnerUserId": "1",
-                "syncRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
-                "syncStatus": "FAILED",
-                "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
-                "lastSyncedAt": null,
-                "id": "8",
-                "createdAt": "2026-12-19T12:18:31.152Z",
-                "updatedAt": "2026-12-19T12:18:31.180Z",
+                "syncRequestId": "f159d0e6-eab4-4989-8830-e5139ff65580",
+                "syncStatus": "SYNCED",
+                "syncError": null,
+                "lastSyncedAt": "2026-12-19T17:14:15.216Z",
+                "id": "10",
+                "createdAt": "2026-12-19T17:14:13.634Z",
+                "updatedAt": "2026-12-19T17:14:15.226Z",
                 "organizerName": "Arjun Rao",
                 "participantDetails": [
                   {
@@ -746,18 +996,160 @@
                     "status": "active"
                   }
                 ]
-              }
+              },
+              "verified": true,
+              "verifiedAt": "2026-12-19T17:14:15.380Z"
             }
           ]
         },
-        "createdAt": "2026-12-19T12:18:31.251Z"
+        "createdAt": "2026-12-19T17:14:15.458Z"
+      },
+      {
+        "id": "31ed7f49-be5b-46eb-b4f8-b340cf20ddb7",
+        "role": "user",
+        "content": "A high priority task to complete the queue for performance analysis report by December 22nd notify him immediately and confirm the assignment",
+        "createdAt": "2026-12-19T17:17:26.157Z"
+      },
+      {
+        "id": "e6b6e807-0fb4-4645-bfad-368e662b6491",
+        "role": "assistant",
+        "content": "Which employee would you like me to check? You can mention their full name (e.g., `Show tasks for Ananya Menon`) or ask about team workloads first.",
+        "citations": [],
+        "links": [
+          {
+            "label": "Employee Directory",
+            "path": "/employees"
+          }
+        ],
+        "chart": null,
+        "suggestedFollowUps": [
+          "Who has the highest workload this week?",
+          "How many employees are currently working in Engineering?"
+        ],
+        "intent": "clarification_needed",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "providerWarning": "External AI provider unavailable (Gemini API error (400): {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"* GenerateContentRequest.tools[0].function_declarations[100].parameters.properties[actions].items: missing field.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n); answered using grounded local engine.",
+        "createdAt": "2026-12-19T17:17:26.795Z"
+      },
+      {
+        "id": "02434838-a4cf-4dd5-aa8c-587daf96d537",
+        "role": "user",
+        "content": "rahul",
+        "createdAt": "2026-12-19T17:17:43.764Z"
+      },
+      {
+        "id": "236068f3-eb73-462c-b686-7675d2165227",
+        "role": "assistant",
+        "content": "I couldn't find specific records matching \"rahul\" in your organization workspace data. I can answer grounded questions about task delay risks, team workload, compliance policies, upcoming meetings, active alerts, and candidate rankings.",
+        "citations": [],
+        "links": [],
+        "chart": null,
+        "suggestedFollowUps": [
+          "Which tasks have critical or high delay risk?",
+          "Who is overloaded and how should we rebalance?",
+          "Summarize compliance gaps and active alerts"
+        ],
+        "intent": "unmatched",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "providerWarning": "External AI provider unavailable (Gemini API error (400): {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"* GenerateContentRequest.tools[0].function_declarations[100].parameters.properties[actions].items: missing field.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n); answered using grounded local engine.",
+        "createdAt": "2026-12-19T17:17:44.178Z"
+      },
+      {
+        "id": "eda44df5-d669-4018-a8b0-8457d861d2b3",
+        "role": "user",
+        "content": "rohan",
+        "createdAt": "2026-12-19T17:17:59.395Z"
+      },
+      {
+        "id": "ecdeab75-f79c-45ec-b9bb-cbcd2c78288a",
+        "role": "assistant",
+        "content": "I couldn't find specific records matching \"rohan\" in your organization workspace data. I can answer grounded questions about task delay risks, team workload, compliance policies, upcoming meetings, active alerts, and candidate rankings.",
+        "citations": [],
+        "links": [],
+        "chart": null,
+        "suggestedFollowUps": [
+          "Which tasks have critical or high delay risk?",
+          "Who is overloaded and how should we rebalance?",
+          "Summarize compliance gaps and active alerts"
+        ],
+        "intent": "unmatched",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "providerWarning": "External AI provider unavailable (Gemini API error (400): {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"* GenerateContentRequest.tools[0].function_declarations[100].parameters.properties[actions].items: missing field.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n); answered using grounded local engine.",
+        "createdAt": "2026-12-19T17:17:59.802Z"
+      },
+      {
+        "id": "61070318-35a8-4f4c-b319-c5e2f3ff3319",
+        "role": "user",
+        "content": "rohan iyer",
+        "createdAt": "2026-12-19T17:18:04.875Z"
+      },
+      {
+        "id": "a55997f1-4077-45b5-9743-64dcb87d9abc",
+        "role": "assistant",
+        "content": "### Employee Profile: **Rohan Iyer**\n- **Email**: rohan.iyer@nexoratech.in\n- **Department / Position**: Engineering — Engineering Manager\n- **Status**: active\n- **Skills**: Node.js, System Architecture, Engineering Leadership\n- **Active Tasks**: 1 (1 overdue)\n\n| ID | Task | Priority | Status | Deadline |\n|---|---|---|---|---|\n| #24 | Sign off Engineering Q1 hiring headcount plan | medium | in-review | 2026-12-14 |",
+        "citations": [],
+        "links": [
+          {
+            "label": "Open Employees",
+            "path": "/employees"
+          }
+        ],
+        "chart": null,
+        "suggestedFollowUps": [
+          "Show their tasks",
+          "Who has the highest workload?"
+        ],
+        "intent": "find_employee",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "providerWarning": "External AI provider unavailable (Gemini API error (400): {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"* GenerateContentRequest.tools[0].function_declarations[100].parameters.properties[actions].items: missing field.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n); answered using grounded local engine.",
+        "createdAt": "2026-12-19T17:18:05.258Z"
+      },
+      {
+        "id": "aa3a48b6-d298-4b3d-a853-c93760be0e5a",
+        "role": "user",
+        "content": "Assigned Rohan a high priority task to complete the queue for performance analysis reported by December 22nd notify immediately and confirm the assignment",
+        "createdAt": "2026-12-19T17:18:55.193Z"
+      },
+      {
+        "id": "fdee2a44-647d-4502-89d8-35cc8d70d5cb",
+        "role": "assistant",
+        "content": "# Weekly Operations Report — Dec 19, 2026\nGenerated: 2026-12-19T17:18:55.834Z | Scope: ORGANIZATION | Role: ADMIN\n\n## Executive Summary\nFor the week of Dec 19, 2026, operations processed 28 tasks with 14 completed (50%) and compliance coverage at 81%. Current operational risks include 12 overdue active tasks, 1 unassigned high-priority task, 1 blocked task, 13 unacknowledged high-severity alerts, and a total of 12 flagged tasks across 4 at-risk projects (FinTrack [3], CloudBridge [4], Nexora Analytics [2], and Nexora Flow [3]), while top-performing teams achieved 67% completion across 4 employees.\n\n## Key Calculated Metrics\n- **Total Tasks**: 28\n- **Completed Tasks**: 14 (50%)\n- **Overdue Active Tasks**: 12\n- **Compliance Coverage**: 81%\n\n## Trends\n- Sep 26: 1 completed out of 1 recorded tasks (0 active)\n- Oct 26: 2 completed out of 2 recorded tasks (0 active)\n- Nov 26: 4 completed out of 4 recorded tasks (0 active)\n- Dec 26: 7 completed out of 21 recorded tasks (14 active)\n\n## Important Findings\n- Task completion stands at 50% (14 of 28 tasks completed, 12 active overdue).\n- Top-performing team: Customer Onboarding & Operations (67% completion, 33% overdue).\n- Operations & Customer Success leads department task completion at 67% across 4 employee(s).\n- Policy compliance stands at 81%; targeted reminders are recommended.\n\n## Identified Risks\n- [HIGH] 12 Overdue Task(s) Requiring Immediate Action — Active tasks have passed their scheduled deadline without reaching completed status.\n- [HIGH] 1 High-Priority Unassigned Task(s) — High-priority or deadline-sensitive tasks have no assigned owner.\n- [MEDIUM] 1 Task(s) Blocked by Unfinished Dependencies — Downstream tasks depend on upstream tasks that are not yet marked completed.\n- [HIGH] Project \"FinTrack\" At Risk (3 Flagged Task(s)) — Project contains 3 active task(s) evaluated at high or critical delay risk.\n- [HIGH] Project \"CloudBridge\" At Risk (4 Flagged Task(s)) — Project contains 4 active task(s) evaluated at high or critical delay risk.\n- [HIGH] Project \"Nexora Analytics\" At Risk (2 Flagged Task(s)) — Project contains 2 active task(s) evaluated at high or critical delay risk.\n- [HIGH] Project \"Nexora Flow\" At Risk (3 Flagged Task(s)) — Project contains 3 active task(s) evaluated at high or critical delay risk.\n- [HIGH] 13 Unacknowledged High-Severity Alert(s) — High-severity operational alerts remain unacknowledged.\n\n## Recommendations\n- Triage the 12 overdue task(s) first in AI Priority Queue (/priority-queue).",
+        "citations": [],
+        "links": [
+          {
+            "label": "Analytics & Reports",
+            "path": "/analytics"
+          },
+          {
+            "label": "Dashboard",
+            "path": "/dashboard"
+          }
+        ],
+        "chart": null,
+        "suggestedFollowUps": [
+          "Which employees have the highest workload?",
+          "Show me all overdue tasks"
+        ],
+        "intent": "performance_report",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "providerWarning": "External AI provider unavailable (Gemini API error (400): {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"* GenerateContentRequest.tools[0].function_declarations[100].parameters.properties[actions].items: missing field.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n); answered using grounded local engine.",
+        "createdAt": "2026-12-19T17:18:56.554Z"
       }
     ],
     "memoryContext": {
-      "lastEmployeeIds": [],
-      "lastTaskIds": [],
+      "lastEmployeeIds": [
+        "2"
+      ],
+      "lastTaskIds": [
+        "24"
+      ],
       "lastMeetingIds": [
-        "8"
+        "10"
       ],
       "lastTeamIds": [],
       "lastAlertIds": [],
@@ -766,10 +1158,20 @@
       "lastProjectNames": [],
       "lastDepartment": null,
       "lastTopic": null,
-      "pendingClarification": null
+      "pendingClarification": null,
+      "workingState": {
+        "activeIntent": null,
+        "draftEntities": {},
+        "tone": "professional",
+        "lastReferencedEntity": null
+      },
+      "conversationSummary": "",
+      "lastAutomationRuleIds": [
+        "43f7f0b5-3449-4abb-a64d-43825c97a3ce"
+      ]
     },
     "pendingAction": {
-      "confirmationId": "20962ec4-9ad0-46e4-8e2e-b440da3aa797",
+      "confirmationId": "4239225b-412d-433d-862e-e4d0bf474ba4",
       "status": "executed",
       "isMultiStep": false,
       "isBulk": false,
@@ -779,18 +1181,23 @@
       "module": "meetings",
       "riskLevel": "standard",
       "actionLabel": "Schedule Meeting",
-      "summary": "Schedule \"For  including everyone\" on 2026-12-20 (12:00–13:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
-      "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+      "summary": "Schedule \"Schedule a meeting I want everyone in the conference room in 30 minutes Review\" on 2026-12-20 (11:00–11:30) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
+      "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Conflict Detected).",
       "warnings": [
-        "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar is not connected for this user account.).",
-        "No specific attendees were named; selected initial eligible team members."
+        "Auto-selected next conflict-free common slot: 2026-12-20 11:00–11:30 (Available (Verified))."
       ],
       "args": {
-        "title": "For  including everyone",
-        "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+        "title": "Schedule a meeting I want everyone in the conference room in 30 minutes Review",
+        "description": "This meeting is convened to discuss Schedule a meeting I want everyone in the conference room in 30 minutes, review current status and key dependencies, address any open blockers, and align on immediate priorities and next steps.",
+        "agenda": [
+          "Context and objectives for Schedule a meeting I want everyone in the conference room in 30 minutes.",
+          "Current progress and open items.",
+          "Blockers, dependencies, and risk review.",
+          "Next steps and action item owners."
+        ],
         "date": "2026-12-20",
-        "startTime": "12:00",
-        "endTime": "13:00",
+        "startTime": "11:00",
+        "endTime": "11:30",
         "location": "Virtual",
         "participants": [
           "1",
@@ -808,7 +1215,7 @@
       },
       "steps": [
         {
-          "stepId": "aef425ff-ffd3-4129-8ccf-c0fdaf6aad9a",
+          "stepId": "19a9b7f1-a04b-40f8-9c89-e7369d636efa",
           "toolName": "schedule_meeting",
           "module": "meetings",
           "kind": "mutation",
@@ -818,18 +1225,23 @@
           "isBulk": false,
           "affectedCount": 1,
           "actionLabel": "Schedule Meeting",
-          "summary": "Schedule \"For  including everyone\" on 2026-12-20 (12:00–13:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
-          "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+          "summary": "Schedule \"Schedule a meeting I want everyone in the conference room in 30 minutes Review\" on 2026-12-20 (11:00–11:30) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
+          "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Conflict Detected).",
           "warnings": [
-            "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar is not connected for this user account.).",
-            "No specific attendees were named; selected initial eligible team members."
+            "Auto-selected next conflict-free common slot: 2026-12-20 11:00–11:30 (Available (Verified))."
           ],
           "args": {
-            "title": "For  including everyone",
-            "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+            "title": "Schedule a meeting I want everyone in the conference room in 30 minutes Review",
+            "description": "This meeting is convened to discuss Schedule a meeting I want everyone in the conference room in 30 minutes, review current status and key dependencies, address any open blockers, and align on immediate priorities and next steps.",
+            "agenda": [
+              "Context and objectives for Schedule a meeting I want everyone in the conference room in 30 minutes.",
+              "Current progress and open items.",
+              "Blockers, dependencies, and risk review.",
+              "Next steps and action item owners."
+            ],
             "date": "2026-12-20",
-            "startTime": "12:00",
-            "endTime": "13:00",
+            "startTime": "11:00",
+            "endTime": "11:30",
             "location": "Virtual",
             "participants": [
               "1",
@@ -847,26 +1259,25 @@
           }
         }
       ],
-      "expiresAt": "2026-12-19T12:33:27.401Z",
+      "expiresAt": "2026-12-19T17:29:10.170Z",
       "result": {
         "status": "succeeded",
         "toolName": "schedule_meeting",
         "module": "meetings",
         "actionLabel": "Schedule Meeting",
         "recordType": "meeting",
-        "recordId": "8",
+        "recordId": "10",
         "route": "/meetings",
-        "message": "Meeting #8 (\"For  including everyone\") scheduled for 2026-12-20 at 12:00–13:00. Sync status: FAILED.",
+        "message": "Meeting #10 (\"Schedule a meeting I want everyone in the conference room in 30 minutes Review\") scheduled for 2026-12-20 at 11:00–11:30. Sync status: SYNCED. Google Meet: https://meet.google.com/qpy-jcym-wnh",
         "warnings": [
-          "",
-          "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
+          ""
         ],
         "record": {
-          "title": "For  including everyone",
-          "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+          "title": "Schedule a meeting I want everyone in the conference room in 30 minutes Review",
+          "description": "This meeting is convened to discuss Schedule a meeting I want everyone in the conference room in 30 minutes, review current status and key dependencies, address any open blockers, and align on immediate priorities and next steps.",
           "date": "2026-12-20",
-          "startTime": "12:00",
-          "endTime": "13:00",
+          "startTime": "11:00",
+          "endTime": "11:30",
           "timeZone": "UTC",
           "location": "Virtual",
           "organizer": "1",
@@ -885,22 +1296,22 @@
           "agenda": [],
           "notes": "",
           "status": "scheduled",
-          "meetingLink": null,
+          "meetingLink": "https://meet.google.com/qpy-jcym-wnh",
           "generateMeet": true,
-          "meetStatus": "failed",
-          "googleEventId": null,
-          "googleCalendarId": null,
-          "googleCalendarHtmlLink": null,
-          "googleConferenceId": null,
-          "conferenceRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+          "meetStatus": "ready",
+          "googleEventId": "rccsj22061r8665ohrbp943fn4",
+          "googleCalendarId": "primary",
+          "googleCalendarHtmlLink": "https://www.google.com/calendar/event?eid=cmNjc2oyMjA2MXI4NjY1b2hyYnA5NDNmbjQgbXJpbmFua3QuY2hhbmRydUBt",
+          "googleConferenceId": "qpy-jcym-wnh",
+          "conferenceRequestId": "f159d0e6-eab4-4989-8830-e5139ff65580",
           "googleOwnerUserId": "1",
-          "syncRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
-          "syncStatus": "FAILED",
-          "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
-          "lastSyncedAt": null,
-          "id": "8",
-          "createdAt": "2026-12-19T12:18:31.152Z",
-          "updatedAt": "2026-12-19T12:18:31.180Z",
+          "syncRequestId": "f159d0e6-eab4-4989-8830-e5139ff65580",
+          "syncStatus": "SYNCED",
+          "syncError": null,
+          "lastSyncedAt": "2026-12-19T17:14:15.216Z",
+          "id": "10",
+          "createdAt": "2026-12-19T17:14:13.634Z",
+          "updatedAt": "2026-12-19T17:14:15.226Z",
           "organizerName": "Arjun Rao",
           "participantDetails": [
             {
@@ -923,6 +1334,8 @@
             }
           ]
         },
+        "verified": true,
+        "verifiedAt": "2026-12-19T17:14:15.380Z",
         "isMultiStep": false,
         "partialFailure": false,
         "stepResults": [
@@ -933,19 +1346,18 @@
             "module": "meetings",
             "actionLabel": "Schedule Meeting",
             "recordType": "meeting",
-            "recordId": "8",
+            "recordId": "10",
             "route": "/meetings",
-            "message": "Meeting #8 (\"For  including everyone\") scheduled for 2026-12-20 at 12:00–13:00. Sync status: FAILED.",
+            "message": "Meeting #10 (\"Schedule a meeting I want everyone in the conference room in 30 minutes Review\") scheduled for 2026-12-20 at 11:00–11:30. Sync status: SYNCED. Google Meet: https://meet.google.com/qpy-jcym-wnh",
             "warnings": [
-              "",
-              "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
+              ""
             ],
             "record": {
-              "title": "For  including everyone",
-              "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+              "title": "Schedule a meeting I want everyone in the conference room in 30 minutes Review",
+              "description": "This meeting is convened to discuss Schedule a meeting I want everyone in the conference room in 30 minutes, review current status and key dependencies, address any open blockers, and align on immediate priorities and next steps.",
               "date": "2026-12-20",
-              "startTime": "12:00",
-              "endTime": "13:00",
+              "startTime": "11:00",
+              "endTime": "11:30",
               "timeZone": "UTC",
               "location": "Virtual",
               "organizer": "1",
@@ -964,22 +1376,22 @@
               "agenda": [],
               "notes": "",
               "status": "scheduled",
-              "meetingLink": null,
+              "meetingLink": "https://meet.google.com/qpy-jcym-wnh",
               "generateMeet": true,
-              "meetStatus": "failed",
-              "googleEventId": null,
-              "googleCalendarId": null,
-              "googleCalendarHtmlLink": null,
-              "googleConferenceId": null,
-              "conferenceRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+              "meetStatus": "ready",
+              "googleEventId": "rccsj22061r8665ohrbp943fn4",
+              "googleCalendarId": "primary",
+              "googleCalendarHtmlLink": "https://www.google.com/calendar/event?eid=cmNjc2oyMjA2MXI4NjY1b2hyYnA5NDNmbjQgbXJpbmFua3QuY2hhbmRydUBt",
+              "googleConferenceId": "qpy-jcym-wnh",
+              "conferenceRequestId": "f159d0e6-eab4-4989-8830-e5139ff65580",
               "googleOwnerUserId": "1",
-              "syncRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
-              "syncStatus": "FAILED",
-              "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
-              "lastSyncedAt": null,
-              "id": "8",
-              "createdAt": "2026-12-19T12:18:31.152Z",
-              "updatedAt": "2026-12-19T12:18:31.180Z",
+              "syncRequestId": "f159d0e6-eab4-4989-8830-e5139ff65580",
+              "syncStatus": "SYNCED",
+              "syncError": null,
+              "lastSyncedAt": "2026-12-19T17:14:15.216Z",
+              "id": "10",
+              "createdAt": "2026-12-19T17:14:13.634Z",
+              "updatedAt": "2026-12-19T17:14:15.226Z",
               "organizerName": "Arjun Rao",
               "participantDetails": [
                 {
@@ -1001,12 +1413,14 @@
                   "status": "active"
                 }
               ]
-            }
+            },
+            "verified": true,
+            "verifiedAt": "2026-12-19T17:14:15.380Z"
           }
         ]
       }
     },
-    "createdAt": "2026-12-19T12:05:32.089Z",
-    "updatedAt": "2026-12-19T12:18:31.266Z"
+    "createdAt": "2026-12-19T14:30:47.742Z",
+    "updatedAt": "2026-12-19T17:18:56.558Z"
   }
 ]

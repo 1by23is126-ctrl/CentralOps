@@ -524,6 +524,63 @@ function registerWorkforceTaskExtendedTools(registry) {
   });
 
   registry.registerTool({
+    name: 'find_most_urgent_task',
+    module: 'tasks',
+    label: 'Find Most Urgent Task',
+    description: 'Identify the single most urgent task from the current conversation list or active tasks based on priority, overdue status, and deadline.',
+    allowedRoles: ['admin', 'manager', 'employee'],
+    kind: 'query',
+    requiresConfirmation: false,
+    riskLevel: 'low',
+    async prepare({ args, memoryContext }) {
+      return {
+        actionLabel: 'Identify Most Urgent Task',
+        summary: 'Rank active or previously listed tasks by urgency',
+        args: {
+          candidateTaskIds: Array.isArray(args.candidateTaskIds)
+            ? args.candidateTaskIds
+            : memoryContext?.lastTaskIds || []
+        }
+      };
+    },
+    async execute({ args, user, data }) {
+      const scoped = data || (await scopedContextService.loadScopedWorkspaceData(user));
+      const candidateSet = new Set((args.candidateTaskIds || []).map(String));
+      let pool = scoped.tasks.filter((t) => !['completed', 'cancelled'].includes(t.status));
+      if (candidateSet.size > 0) {
+        const fromContext = pool.filter((t) => candidateSet.has(String(t.id)));
+        if (fromContext.length > 0) pool = fromContext;
+      }
+      if (pool.length === 0) {
+        return {
+          recordType: 'task',
+          route: '/tasks',
+          message: 'There are no active or pending tasks in your authorized scope.',
+          record: null
+        };
+      }
+      const prioScore = { critical: 400, high: 300, medium: 200, low: 100 };
+      const ranked = [...pool].sort((a, b) => {
+        const riskA = taskService.evaluateTaskDelayRisk(a).score;
+        const riskB = taskService.evaluateTaskDelayRisk(b).score;
+        const scoreA = (prioScore[a.priority] || 100) + riskA;
+        const scoreB = (prioScore[b.priority] || 100) + riskB;
+        if (scoreB !== scoreA) return scoreB - scoreA;
+        return new Date(a.deadline || '9999-12-31') - new Date(b.deadline || '9999-12-31');
+      });
+      const top = ranked[0];
+      const assignee = scoped.employeeNameByUserId.get(String(top.assignedTo)) || 'Unassigned';
+      return {
+        recordType: 'task',
+        recordId: String(top.id),
+        route: '/tasks',
+        message: `The most urgent task is **#${top.id}: ${top.title}** (${top.priority} priority, status: ${top.status}, due ${top.deadline ? String(top.deadline).slice(0, 10) : '—'}), currently assigned to **${assignee}**.`,
+        record: top
+      };
+    }
+  });
+
+  registry.registerTool({
     name: 'create_subtasks_from_breakdown',
     module: 'tasks',
     label: 'Create Subtasks from Breakdown',

@@ -1,10 +1,11 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { LockClosedIcon, EnvelopeIcon, EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
+import { Lock, Mail, Eye, EyeOff, Shield, Briefcase, User } from 'lucide-react';
 import { DEMO_CREDENTIALS } from '../config/constants';
 import { useTheme } from '../context/ThemeContext';
-import { isReducedMotionActive } from '../lib/motion';
+import { isReducedMotionActive, MOTION_SPRING } from '../lib/motion';
 import BrandLogo from '../components/BrandLogo';
 
 const PUBLIC_BASE = process.env.PUBLIC_URL || '';
@@ -250,7 +251,7 @@ const EmailInput = ({ value, onChange }) => (
       Email Address
     </label>
     <div className="relative group">
-      <EnvelopeIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted group-focus-within:text-[#D8C078] transition-colors pointer-events-none" />
+      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted group-focus-within:text-[#D8C078] transition-colors pointer-events-none" strokeWidth={1.75} />
       <input
         id="login-email"
         type="email"
@@ -273,7 +274,7 @@ const PasswordInput = ({ value, onChange, showPassword, onTogglePassword }) => (
       Password
     </label>
     <div className="relative group">
-      <LockClosedIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted group-focus-within:text-[#D8C078] transition-colors pointer-events-none" />
+      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted group-focus-within:text-[#D8C078] transition-colors pointer-events-none" strokeWidth={1.75} />
       <input
         id="login-password"
         type={showPassword ? 'text' : 'password'}
@@ -289,7 +290,7 @@ const PasswordInput = ({ value, onChange, showPassword, onTogglePassword }) => (
         aria-label={showPassword ? 'Hide password' : 'Show password'}
         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-[#D8C078] transition-colors p-1"
       >
-        {showPassword ? <EyeSlashIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+        {showPassword ? <EyeOff className="w-4 h-4" strokeWidth={1.75} /> : <Eye className="w-4 h-4" strokeWidth={1.75} />}
       </button>
     </div>
   </div>
@@ -299,7 +300,7 @@ const SubmitButton = ({ loading }) => (
   <button
     type="submit"
     disabled={loading}
-    className="w-full mt-1.5 py-3.5 px-4 bg-gradient-to-r from-[#D8C078] via-[#C6A43B] to-[#A98728] text-[#05060B] font-bold rounded-[10px] hover:brightness-105 active:scale-[0.985] focus:outline-none transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_12px_28px_-12px_rgba(198,164,59,0.6)] tracking-[0.14em] uppercase text-[12.5px]"
+    className="w-full mt-1.5 py-3.5 px-4 ops-btn-primary rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] tracking-[0.14em] uppercase text-[12.5px]"
   >
     {loading ? (
       <span className="flex items-center justify-center gap-2">
@@ -312,6 +313,12 @@ const SubmitButton = ({ loading }) => (
   </button>
 );
 
+const QUICK_ACCESS_ROLES = [
+  { id: 'admin', label: 'Admin', icon: Shield },
+  { id: 'manager', label: 'Manager', icon: Briefcase },
+  { id: 'employee', label: 'Employee', icon: User }
+];
+
 const QuickLoginButtons = ({ onQuickLogin }) => {
   const [activeButton, setActiveButton] = React.useState(null);
 
@@ -320,11 +327,16 @@ const QuickLoginButtons = ({ onQuickLogin }) => {
     onQuickLogin(role);
   };
 
-  const getButtonClass = (role) => {
-    if (activeButton === role) {
-      return 'px-2 py-2.5 text-[11px] font-bold text-[#05060B] bg-gradient-to-r from-[#C6A43B] to-[#A98728] border border-[#D8C078]/50 rounded-[9px] uppercase tracking-[0.07em] transition-all';
+  const handleKeyDown = (e, idx) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const next = QUICK_ACCESS_ROLES[(idx + 1) % QUICK_ACCESS_ROLES.length];
+      handleQuickLogin(next.id);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prev = QUICK_ACCESS_ROLES[(idx - 1 + QUICK_ACCESS_ROLES.length) % QUICK_ACCESS_ROLES.length];
+      handleQuickLogin(prev.id);
     }
-    return 'px-2 py-2.5 text-[11px] font-bold text-secondary bg-[color:var(--surface-subtle)] border border-[color:var(--border-color)] rounded-[9px] hover:bg-gradient-to-r hover:from-[#C6A43B] hover:to-[#A98728] hover:text-[#05060B] hover:border-[#D8C078]/50 transition-all uppercase tracking-[0.07em]';
   };
 
   return (
@@ -332,16 +344,57 @@ const QuickLoginButtons = ({ onQuickLogin }) => {
       <p className="text-[10.5px] font-semibold text-muted mb-3 tracking-[0.2em] uppercase text-center">
         Quick Access
       </p>
-      <div className="grid grid-cols-3 gap-2.5">
-        <button type="button" onClick={() => handleQuickLogin('admin')} className={getButtonClass('admin')}>
-          Admin
-        </button>
-        <button type="button" onClick={() => handleQuickLogin('manager')} className={getButtonClass('manager')}>
-          Manager
-        </button>
-        <button type="button" onClick={() => handleQuickLogin('employee')} className={getButtonClass('employee')}>
-          Employee
-        </button>
+      <div
+        role="radiogroup"
+        aria-label="Quick Access Role Selector"
+        data-testid="quick-access-lens-switch"
+        className="relative grid grid-cols-3 p-1 liquid-glass-lens-track"
+      >
+        {QUICK_ACCESS_ROLES.map((role, idx) => {
+          const isActive = activeButton === role.id;
+          const Icon = role.icon;
+          return (
+            <button
+              key={role.id}
+              type="button"
+              role="radio"
+              aria-checked={isActive}
+              data-testid={`quick-access-${role.id}`}
+              onClick={() => handleQuickLogin(role.id)}
+              onKeyDown={(e) => handleKeyDown(e, idx)}
+              className={`relative z-10 flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] ${
+                isActive
+                  ? 'text-primary'
+                  : 'text-secondary hover:text-primary'
+              }`}
+            >
+              {isActive && (
+                <motion.div
+                  layoutId="quick-access-optical-lens"
+                  transition={MOTION_SPRING.snappy}
+                  className="absolute inset-0 liquid-glass-lens-thumb -z-10 overflow-hidden"
+                  aria-hidden="true"
+                >
+                  {/* Specular optical arc reflection */}
+                  <span
+                    className="pointer-events-none absolute inset-x-2 top-[2px] h-[42%] rounded-full bg-gradient-to-b from-white/30 to-transparent opacity-80"
+                  />
+                  {/* Soft internal illumination */}
+                  <span
+                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,rgba(212,175,55,0.22),transparent_70%)]"
+                  />
+                </motion.div>
+              )}
+              <Icon
+                strokeWidth={isActive ? 2 : 1.65}
+                className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${
+                  isActive ? 'scale-105 text-[color:var(--gold-champagne)]' : 'text-muted'
+                }`}
+              />
+              <span>{role.label}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

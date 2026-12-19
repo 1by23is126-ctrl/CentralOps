@@ -62,7 +62,15 @@ function buildNotification(userId, data = {}) {
     sender: data.sender || null,
     scope: data.scope || 'individual',
     department: data.department || null,
-    groupKey: data.groupKey || null,
+    groupKey:
+      data.groupKey ||
+      (data.metadata?.taskId
+        ? `task:${data.metadata.taskId}`
+        : data.metadata?.meetingId
+        ? `meeting:${data.metadata.meetingId}`
+        : data.metadata?.summonId
+        ? `summon:${data.metadata.summonId}`
+        : null),
     idempotencyKey: data.idempotencyKey ? `${String(userId)}:${String(data.idempotencyKey)}` : null,
     metadata: data.metadata && typeof data.metadata === 'object' ? data.metadata : {},
     read: false,
@@ -396,11 +404,38 @@ const deleteNotification = async (id, userId) => {
   realtimeService.emitToUser(userId, 'notification:deleted', { id: String(id) });
 };
 
+const clearHistory = async (userId, { onlyRead = true } = {}) => {
+  const removedIds = [];
+  await dbService.withCollectionLock(COLLECTION, async () => {
+    const notifications = (await dbService._readFileRaw(COLLECTION)) || [];
+    const uid = String(userId);
+    const kept = notifications.filter((n) => {
+      if (String(n.userId) !== uid) return true;
+      // Never clear unacknowledged mandatory/critical items
+      if (n.requiresAcknowledgement && !n.acknowledged) return true;
+      if (onlyRead && !n.read) return true;
+      removedIds.push(n.id);
+      return false;
+    });
+    await dbService._writeFileRaw(COLLECTION, kept);
+  });
+  realtimeService.emitToUser(userId, 'notification:cleared', { removedIds, onlyRead });
+  return { clearedCount: removedIds.length };
+};
+
 const DEFAULT_PREFERENCES = {
   soundEnabled: true,
   desktopPushEnabled: true,
   toastEnabled: true,
   emailDigestEnabled: false,
+  popupCategories: ['summon', 'alert', 'meeting_reminder', 'meeting'],
+  quietHours: {
+    enabled: false,
+    start: '22:00',
+    end: '08:00'
+  },
+  groupRelated: true,
+  popupDurationMs: 5500,
   soundProfiles: {
     critical: 'urgent_siren',
     summon: 'attention_chime',
@@ -448,6 +483,29 @@ const updatePreferences = async (userId, patch = {}) => {
       ...(typeof patch.toastEnabled === 'boolean' ? { toastEnabled: patch.toastEnabled } : {}),
       ...(typeof patch.emailDigestEnabled === 'boolean'
         ? { emailDigestEnabled: patch.emailDigestEnabled }
+        : {}),
+      ...(Array.isArray(patch.popupCategories)
+        ? {
+            popupCategories: [
+              ...new Set([
+                ...MANDATORY_CATEGORIES,
+                ...patch.popupCategories.map(normalizeCategory)
+              ])
+            ]
+          }
+        : {}),
+      ...(patch.quietHours && typeof patch.quietHours === 'object'
+        ? {
+            quietHours: {
+              enabled: Boolean(patch.quietHours.enabled),
+              start: String(patch.quietHours.start || '22:00').slice(0, 5),
+              end: String(patch.quietHours.end || '08:00').slice(0, 5)
+            }
+          }
+        : {}),
+      ...(typeof patch.groupRelated === 'boolean' ? { groupRelated: patch.groupRelated } : {}),
+      ...(Number.isFinite(Number(patch.popupDurationMs))
+        ? { popupDurationMs: Math.min(12000, Math.max(3000, Number(patch.popupDurationMs))) }
         : {}),
       soundProfiles: {
         ...DEFAULT_PREFERENCES.soundProfiles,
@@ -693,6 +751,7 @@ module.exports = {
   markAllAsRead,
   archiveNotification,
   deleteNotification,
+  clearHistory,
   getPreferences,
   updatePreferences,
   sendTargetedNotification,

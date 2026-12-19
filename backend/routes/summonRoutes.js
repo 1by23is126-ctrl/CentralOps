@@ -12,6 +12,9 @@ router.get('/active', summonController.getActiveSummons);
 
 router.put('/:id/seen', summonController.markSeen);
 router.put('/:id/respond', summonController.respondToSummon);
+router.put('/:id', authorize('admin', 'manager'), summonController.updateSummon);
+router.put('/:id/cancel', authorize('admin', 'manager'), summonController.cancelSummon);
+router.delete('/:id', authorize('admin', 'manager'), summonController.cancelSummon);
 router.post('/:id/resend', authorize('admin', 'manager'), summonController.resendSummon);
 
 module.exports = router;

@@ -499,7 +499,15 @@ function registerWorkforceAndTaskTools(registry) {
         );
       }
 
-      const title = (cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1)).slice(0, 120);
+      const contentGenerationService = require('../contentGenerationService');
+      const generatedTask = await contentGenerationService.generateTaskContent({
+        rawPrompt: promptText,
+        topic: cleanedTitle,
+        tone: args.tone || memoryContext?.workingState?.tone || 'standard',
+        userProvidedTitle: args.title ? String(args.title).trim() : null,
+        userProvidedDescription: args.description ? String(args.description).trim() : null
+      });
+      const title = generatedTask.title;
       const deadlineDate = args.deadline
         ? String(args.deadline).slice(0, 10)
         : resolveDateISO(promptText, { defaultOffsetDays: 3 }).date;
@@ -511,7 +519,7 @@ function registerWorkforceAndTaskTools(registry) {
         warnings: explicitMatch ? [] : ['No specific employee or team was named; confirm the suggested assignee before executing.'],
         args: {
           title,
-          description: args.description || String(promptText || title).trim(),
+          description: generatedTask.description,
           projectName: matchedProject?.name || teamName || assignee.department || 'Operations',
           assignedTo: String(assignee.userId),
           assigneeName: assignee.name,

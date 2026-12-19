@@ -107,6 +107,7 @@ class SummonService {
     message,
     priority = 'high',
     location = null,
+    requestedArrival = null,
     escalateAfterMinutes = DEFAULT_ESCALATE_MINUTES
   }) {
     const cleanMessage = String(message || '').trim() || 'Please report to me immediately.';
@@ -142,6 +143,7 @@ class SummonService {
         recipientEmployeeId: rec.employeeId,
         message: cleanMessage,
         location: location || null,
+        requestedArrival: requestedArrival ? String(requestedArrival).trim() : null,
         priority: normalizedPriority,
         status: initialStatus,
         sentAt: nowIso,
@@ -197,6 +199,7 @@ class SummonService {
           requesterId: String(actor.id),
           requesterName: actor.name,
           location: location || null,
+          requestedArrival: requestedArrival ? String(requestedArrival).trim() : null,
           escalateAfterMinutes: escMinutes
         }
       });
@@ -568,6 +571,191 @@ class SummonService {
     }
 
     return escalated;
+  }
+
+  async updateSummon(summonId, actor, { message, location, priority, requestedArrival } = {}) {
+    if (!actor || !['admin', 'manager'].includes(actor.role)) {
+      const err = new Error('Unauthorized: only administrators and managers can update summons.');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const updated = await dbService.withCollectionLock(COLLECTION, async () => {
+      const all = (await dbService._readFileRaw(COLLECTION)) || [];
+      const idx = all.findIndex((s) => String(s.id) === String(summonId));
+      if (idx === -1) {
+        const err = new Error('Summon request not found.');
+        err.statusCode = 404;
+        throw err;
+      }
+      const current = all[idx];
+      if (String(current.requesterId) !== String(actor.id) && actor.role !== 'admin') {
+        const err = new Error('Only the requesting manager or an administrator can update this summon.');
+        err.statusCode = 403;
+        throw err;
+      }
+      if (!['sending', 'delivered', 'seen'].includes(current.status)) {
+        const err = new Error(`Cannot update a summon that is already "${current.status}".`);
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const nowIso = new Date().toISOString();
+      const nextLocation = location !== undefined ? (location ? String(location).trim() : null) : current.location;
+      const nextArrival =
+        requestedArrival !== undefined
+          ? requestedArrival
+            ? String(requestedArrival).trim()
+            : null
+          : current.requestedArrival || null;
+      const nextPriority = priority ? notificationService.normalizePriority(priority) : current.priority;
+      const nextMessage = message
+        ? String(message).trim()
+        : nextLocation && nextLocation !== current.location
+        ? `Please report to ${nextLocation}${nextArrival ? ` (${nextArrival})` : ' immediately'}.`
+        : current.message;
+
+      all[idx] = {
+        ...current,
+        message: nextMessage,
+        location: nextLocation,
+        requestedArrival: nextArrival,
+        priority: nextPriority,
+        updatedAt: nowIso,
+        history: [
+          ...(current.history || []),
+          {
+            status: 'updated',
+            timestamp: nowIso,
+            actorId: String(actor.id),
+            note: `Updated${nextLocation ? ` location to ${nextLocation}` : ''}`
+          }
+        ]
+      };
+      await dbService._writeFileRaw(COLLECTION, all);
+      return all[idx];
+    });
+
+    realtimeService.emitToUser(updated.recipientId, 'summon:incoming', updated);
+    realtimeService.emitToUser(updated.requesterId, 'summon:status_update', updated);
+
+    const notif = await notificationService.createNotification(updated.recipientId, {
+      type: 'summon',
+      category: 'summon',
+      priority: updated.priority || 'high',
+      title: `UPDATED SUMMON — Request from ${updated.requesterName}`,
+      message: updated.message,
+      requiresAcknowledgement: true,
+      actionUrl: '/dashboard',
+      sender: { id: String(actor.id), name: actor.name, role: actor.role },
+      actions: [
+        { label: 'ACKNOWLEDGE', action: 'summon_ack', status: 'acknowledged' },
+        { label: "I'M ON MY WAY", action: 'summon_on_my_way', status: 'on_my_way' },
+        { label: 'UNAVAILABLE', action: 'summon_unavailable', status: 'unavailable' }
+      ],
+      metadata: {
+        summonId: updated.id,
+        requesterId: String(actor.id),
+        requesterName: actor.name,
+        location: updated.location || null,
+        requestedArrival: updated.requestedArrival || null,
+        updated: true
+      }
+    });
+
+    await auditService.log({
+      action: 'SUMMON_UPDATED',
+      performedBy: actor.id,
+      performedByName: actor.name,
+      targetResource: 'summon',
+      targetId: updated.id,
+      details: {
+        recipientId: updated.recipientId,
+        location: updated.location,
+        requestedArrival: updated.requestedArrival,
+        message: updated.message,
+        priority: updated.priority
+      }
+    });
+
+    return { ...updated, updateNotificationId: notif?.id || null };
+  }
+
+  async cancelSummon(summonId, actor, reason = '') {
+    if (!actor || !['admin', 'manager'].includes(actor.role)) {
+      const err = new Error('Unauthorized: only administrators and managers can cancel summons.');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const updated = await dbService.withCollectionLock(COLLECTION, async () => {
+      const all = (await dbService._readFileRaw(COLLECTION)) || [];
+      const idx = all.findIndex((s) => String(s.id) === String(summonId));
+      if (idx === -1) {
+        const err = new Error('Summon request not found.');
+        err.statusCode = 404;
+        throw err;
+      }
+      const current = all[idx];
+      if (String(current.requesterId) !== String(actor.id) && actor.role !== 'admin') {
+        const err = new Error('Only the requesting manager or an administrator can cancel this summon.');
+        err.statusCode = 403;
+        throw err;
+      }
+      if (current.status === 'cancelled') {
+        return current;
+      }
+      if (['acknowledged', 'on_my_way', 'unavailable', 'expired'].includes(current.status)) {
+        const err = new Error(`Cannot cancel a summon that is already "${current.status}".`);
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const nowIso = new Date().toISOString();
+      all[idx] = {
+        ...current,
+        status: 'cancelled',
+        cancelledAt: nowIso,
+        cancelReason: reason ? String(reason).trim() : null,
+        updatedAt: nowIso,
+        history: [
+          ...(current.history || []),
+          {
+            status: 'cancelled',
+            timestamp: nowIso,
+            actorId: String(actor.id),
+            note: reason ? String(reason).trim() : 'Summon cancelled by requester'
+          }
+        ]
+      };
+      await dbService._writeFileRaw(COLLECTION, all);
+      return all[idx];
+    });
+
+    if (updated.notificationId) {
+      try {
+        await notificationService.acknowledgeNotification(
+          updated.notificationId,
+          updated.recipientId,
+          'cancelled'
+        );
+      } catch (_) {}
+    }
+
+    realtimeService.emitToUser(updated.recipientId, 'summon:cancelled', updated);
+    realtimeService.emitToUser(updated.recipientId, 'summon:status_update', updated);
+    realtimeService.emitToUser(updated.requesterId, 'summon:status_update', updated);
+
+    await auditService.log({
+      action: 'SUMMON_CANCELLED',
+      performedBy: actor.id,
+      performedByName: actor.name,
+      targetResource: 'summon',
+      targetId: updated.id,
+      details: { recipientId: updated.recipientId, reason: updated.cancelReason }
+    });
+
+    return updated;
   }
 
   async getSentSummons(actor) {

@@ -1,8 +1,35 @@
-function formatLocalDateISO(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+const { normalizeUserText, similarityScore } = require('./nlNormalizer');
+
+function getConfiguredTimeZone(explicitTz = null) {
+  const candidate = explicitTz || process.env.DEFAULT_TIMEZONE || 'Asia/Kolkata';
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: candidate });
+    return candidate;
+  } catch (_) {
+    return 'Asia/Kolkata';
+  }
+}
+
+function getDatePartsInTimeZone(date = new Date(), timeZone = getConfiguredTimeZone()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).formatToParts(date);
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = Number(p.value);
+  }
+  return map;
+}
+
+function formatLocalDateISO(date, timeZone = getConfiguredTimeZone()) {
+  const p = getDatePartsInTimeZone(date, timeZone);
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
 }
 
 const MONTH_MAP = {
@@ -37,30 +64,61 @@ const NAVIGATION_ROUTES = [
   { path: '/settings', label: 'Workspace Settings', roles: ['admin', 'manager', 'employee'], aliases: ['settings', 'preferences', 'configuration'] }
 ];
 
-function resolveDateISO(text, { defaultOffsetDays = 3 } = {}) {
-  const raw = String(text || '');
+function resolveDateISO(text, { defaultOffsetDays = 3, timeZone = null } = {}) {
+  const tz = getConfiguredTimeZone(timeZone);
+  const raw = normalizeUserText(String(text || ''));
   const lower = raw.toLowerCase();
   const now = new Date();
+  const nowParts = getDatePartsInTimeZone(now, tz);
+  const baseDate = new Date(Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day));
+
+  const addDaysISO = (days) => {
+    const d = new Date(baseDate.getTime() + days * 86400000);
+    return d.toISOString().slice(0, 10);
+  };
 
   const isoMatch = lower.match(/\b(\d{4}-\d{2}-\d{2})\b/);
-  if (isoMatch) return { date: isoMatch[1], explicit: true };
+  if (isoMatch) return { date: isoMatch[1], explicit: true, timeZone: tz };
 
   if (/\btoday\b|\btonight\b/.test(lower)) {
-    return { date: formatLocalDateISO(now), explicit: true };
+    return { date: addDaysISO(0), explicit: true, timeZone: tz };
   }
   if (/\bday\s+after\s+tomorrow\b/.test(lower)) {
-    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
-    return { date: formatLocalDateISO(target), explicit: true };
+    return { date: addDaysISO(2), explicit: true, timeZone: tz };
   }
   if (/\btomorrow\b/.test(lower)) {
-    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    return { date: formatLocalDateISO(target), explicit: true };
+    return { date: addDaysISO(1), explicit: true, timeZone: tz };
   }
 
   const inDays = lower.match(/\bin\s+(\d{1,2})\s+days?\b/);
   if (inDays) {
-    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + Number(inDays[1]));
-    return { date: formatLocalDateISO(target), explicit: true };
+    return { date: addDaysISO(Number(inDays[1])), explicit: true, timeZone: tz };
+  }
+
+  if (/\bfirst\s+working\s+day\s+of\s+next\s+month\b/.test(lower)) {
+    const firstNext = new Date(Date.UTC(nowParts.year, nowParts.month, 1));
+    const dow = firstNext.getUTCDay();
+    if (dow === 6) firstNext.setUTCDate(3);
+    else if (dow === 0) firstNext.setUTCDate(2);
+    return { date: firstNext.toISOString().slice(0, 10), explicit: true, timeZone: tz };
+  }
+
+  if (/\bend\s+of\s+(?:this\s+)?week\b|\beow\b/.test(lower)) {
+    const curDow = baseDate.getUTCDay();
+    const diff = curDow <= 5 ? 5 - curDow : 5 + (7 - curDow);
+    return { date: addDaysISO(diff), explicit: true, timeZone: tz };
+  }
+
+  if (/\bsometime\s+next\s+week\b/.test(lower)) {
+    const curDow = baseDate.getUTCDay();
+    const daysToNextMon = ((1 - curDow + 7) % 7) || 7;
+    return {
+      date: addDaysISO(daysToNextMon),
+      explicit: false,
+      ambiguous: true,
+      ambiguityReason: 'sometime next week',
+      timeZone: tz
+    };
   }
 
   const mdMatch = lower.match(
@@ -69,8 +127,8 @@ function resolveDateISO(text, { defaultOffsetDays = 3 } = {}) {
   if (mdMatch) {
     const month = MONTH_MAP[mdMatch[1]];
     const day = Number(mdMatch[2]);
-    const year = mdMatch[3] ? Number(mdMatch[3]) : now.getFullYear();
-    return { date: formatLocalDateISO(new Date(year, month, day)), explicit: true };
+    const year = mdMatch[3] ? Number(mdMatch[3]) : nowParts.year;
+    return { date: new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10), explicit: true, timeZone: tz };
   }
 
   const dmMatch = lower.match(
@@ -79,32 +137,37 @@ function resolveDateISO(text, { defaultOffsetDays = 3 } = {}) {
   if (dmMatch) {
     const day = Number(dmMatch[1]);
     const month = MONTH_MAP[dmMatch[2]];
-    const year = dmMatch[3] ? Number(dmMatch[3]) : now.getFullYear();
-    return { date: formatLocalDateISO(new Date(year, month, day)), explicit: true };
+    const year = dmMatch[3] ? Number(dmMatch[3]) : nowParts.year;
+    return { date: new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10), explicit: true, timeZone: tz };
   }
 
   const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   for (let i = 0; i < weekdays.length; i += 1) {
     if (new RegExp(`\\b${weekdays[i]}\\b`, 'i').test(lower)) {
-      const currentDay = now.getDay();
+      const currentDay = baseDate.getUTCDay();
       let diff = (i - currentDay + 7) % 7;
       if (diff === 0) diff = 7;
-      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
-      return { date: formatLocalDateISO(target), explicit: true };
+      const isLastOfMonth = new RegExp(`last\\s+${weekdays[i]}\\s+of\\s+every\\s+month`, 'i').test(lower);
+      const isAlternate = new RegExp(`every\\s+alternate\\s+${weekdays[i]}`, 'i').test(lower);
+      return {
+        date: addDaysISO(diff),
+        explicit: true,
+        timeZone: tz,
+        ...(isLastOfMonth ? { recurrencePattern: 'monthly_last_weekday' } : {}),
+        ...(isAlternate ? { recurrencePattern: 'biweekly' } : {})
+      };
     }
   }
 
   if (lower.includes('next week')) {
-    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
-    return { date: formatLocalDateISO(target), explicit: true };
+    return { date: addDaysISO(7), explicit: true, timeZone: tz };
   }
 
   if (defaultOffsetDays === null) {
-    return { date: null, explicit: false };
+    return { date: null, explicit: false, timeZone: tz };
   }
 
-  const fallback = new Date(now.getFullYear(), now.getMonth(), now.getDate() + defaultOffsetDays);
-  return { date: formatLocalDateISO(fallback), explicit: false };
+  return { date: addDaysISO(defaultOffsetDays), explicit: false, timeZone: tz };
 }
 
 function parseSingleClock(str) {
@@ -135,8 +198,9 @@ function addMinutesToHHMM(hhmm, minutesToAdd = 60) {
   return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`;
 }
 
-function resolveTimeWindow(text, { defaultStart = '10:00', defaultDurationMin = 60 } = {}) {
-  const raw = String(text || '');
+function resolveTimeWindow(text, { defaultStart = '10:00', defaultDurationMin = 60, timeZone = null } = {}) {
+  const tz = getConfiguredTimeZone(timeZone);
+  const raw = normalizeUserText(String(text || ''));
 
   const rangeMatch = raw.match(
     /\b(?:from\s+)?(\d{1,2}(?::[0-5]\d)?\s*(?:am|pm)|(?:[01]?\d|2[0-3]):[0-5]\d)\s*(?:to|until|-|–)\s*(\d{1,2}(?::[0-5]\d)?\s*(?:am|pm)|(?:[01]?\d|2[0-3]):[0-5]\d)\b/i
@@ -151,12 +215,26 @@ function resolveTimeWindow(text, { defaultStart = '10:00', defaultDurationMin = 
 
   const durMinMatch = raw.match(/\b(?:for\s+)?(\d{1,3})\s*(?:min|mins|minutes?)\b/i);
   const durHrMatch = raw.match(/\b(?:for\s+)?(\d(?:\.\d)?)\s*(?:hr|hrs|hours?)\b/i);
-  const durationExplicit = Boolean(durMinMatch || durHrMatch);
+  const halfHrMatch = /\bhalf\s+an\s+hour\b/i.test(raw);
+  const durationExplicit = Boolean(durMinMatch || durHrMatch || halfHrMatch);
   const durationMin = durMinMatch
     ? Math.max(15, Math.min(480, Number(durMinMatch[1])))
     : durHrMatch
       ? Math.max(15, Math.min(480, Math.round(Number(durHrMatch[1]) * 60)))
-      : defaultDurationMin;
+      : halfHrMatch
+        ? 30
+        : defaultDurationMin;
+
+  // Relative time: "in two hours", "in 30 minutes"
+  const relHrMatch = raw.match(/\bin\s+(one|two|three|four|\d{1,2})\s+hours?\b/i);
+  if (relHrMatch) {
+    const wordMap = { one: 1, two: 2, three: 3, four: 4 };
+    const hrs = wordMap[relHrMatch[1].toLowerCase()] || Number(relHrMatch[1]) || 1;
+    const target = new Date(Date.now() + hrs * 3600000);
+    const parts = getDatePartsInTimeZone(target, tz);
+    const startTime = `${String(parts.hour % 24).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`;
+    return { startTime, endTime: addMinutesToHHMM(startTime, durationMin), explicit: true, durationMin, durationExplicit };
+  }
 
   if (/\bat\s+noon\b/i.test(raw)) {
     return { startTime: '12:00', endTime: addMinutesToHHMM('12:00', durationMin), explicit: true, durationMin, durationExplicit };
@@ -186,6 +264,20 @@ function resolveTimeWindow(text, { defaultStart = '10:00', defaultDurationMin = 
         durationExplicit
       };
     }
+  }
+
+  // Natural time-of-day windows
+  if (/\bafter\s+lunch\b/i.test(raw)) {
+    return { startTime: '14:00', endTime: addMinutesToHHMM('14:00', durationMin), explicit: true, durationMin, durationExplicit };
+  }
+  if (/\bafternoon\b/i.test(raw)) {
+    return { startTime: '15:00', endTime: addMinutesToHHMM('15:00', durationMin), explicit: true, durationMin, durationExplicit };
+  }
+  if (/\bmorning\b/i.test(raw)) {
+    return { startTime: '09:30', endTime: addMinutesToHHMM('09:30', durationMin), explicit: true, durationMin, durationExplicit };
+  }
+  if (/\bevening\b/i.test(raw)) {
+    return { startTime: '17:30', endTime: addMinutesToHHMM('17:30', durationMin), explicit: true, durationMin, durationExplicit };
   }
 
   return {
@@ -229,8 +321,16 @@ function resolveDepartment(text, data = {}) {
     const found = [...names].find((n) => /executive/i.test(n));
     if (found) return found;
   }
-  if (/\beng(?:ineering)?\b/.test(lower)) {
-    const found = [...names].find((n) => /engineering/i.test(n));
+  if (/\bhr\b|\bhuman\s+resources?\b/.test(lower)) {
+    const found = [...names].find((n) => /human resources|\bhr\b/i.test(n));
+    if (found) return found;
+  }
+  if (/\bit\b|\binformation\s+technology\b/.test(lower)) {
+    const found = [...names].find((n) => /\bit\b|information technology|engineering/i.test(n));
+    if (found) return found;
+  }
+  if (/\beng(?:ineering)?\b|\bdev(?:elopment)?\b/.test(lower)) {
+    const found = [...names].find((n) => /engineering|development/i.test(n));
     if (found) return found;
   }
   return null;
@@ -251,9 +351,17 @@ function resolveProject(text, data = {}) {
   return null;
 }
 
-function resolveEmployee(text, employees = [], memoryContext = {}) {
-  const raw = String(text || '').replace(/['’]s\b/g, '');
+function resolveEmployee(text, employees = [], memoryContext = {}, data = {}) {
+  const raw = normalizeUserText(String(text || '').replace(/['’]s\b/g, ''));
   const lower = raw.toLowerCase();
+
+  const empIdMatch = raw.match(/\b(NX\d{3,})\b/i);
+  if (empIdMatch) {
+    const byEmpId = employees.find(
+      (e) => String(e.employeeId || '').toUpperCase() === empIdMatch[1].toUpperCase()
+    );
+    if (byEmpId) return { employee: byEmpId, ambiguous: null, explicit: true };
+  }
 
   const idMatch = raw.match(/\b(?:employee|user|staff)\s*#?\s*(\d+)\b/i);
   if (idMatch) {
@@ -283,6 +391,46 @@ function resolveEmployee(text, employees = [], memoryContext = {}) {
   }
   if (partialMatches.length > 1) {
     return { employee: null, ambiguous: partialMatches, explicit: true };
+  }
+
+  // Fuzzy edit-distance match for typos in employee names (e.g. "Ananaya" -> "Ananya")
+  const tokens = lower.split(/[^a-z]+/).filter((t) => t.length >= 4);
+  const fuzzyMatches = [];
+  for (const e of employees) {
+    const parts = String(e.name || '').toLowerCase().split(/\s+/).filter((p) => p.length >= 4);
+    const hit = parts.some((p) => tokens.some((tok) => similarityScore(tok, p) >= 0.78));
+    if (hit) fuzzyMatches.push(e);
+  }
+  if (fuzzyMatches.length === 1) {
+    return { employee: fuzzyMatches[0], ambiguous: null, explicit: true };
+  }
+  if (fuzzyMatches.length > 1) {
+    return { employee: null, ambiguous: fuzzyMatches, explicit: true };
+  }
+
+  // Organizational role / task-ownership resolution ("person handling the database", "the project manager")
+  const handlingMatch = lower.match(/\b(?:person|employee|someone)\s+(?:handling|working\s+on|responsible\s+for|managing)\s+(?:the\s+)?([a-z0-9\s-]{3,40})/i);
+  if (handlingMatch && Array.isArray(data?.tasks)) {
+    const topic = handlingMatch[1].trim();
+    const matchedTask = data.tasks.find(
+      (t) =>
+        String(t.title || '').toLowerCase().includes(topic) ||
+        String(t.description || '').toLowerCase().includes(topic)
+    );
+    if (matchedTask?.assignedTo) {
+      const owner = employees.find((e) => String(e.userId) === String(matchedTask.assignedTo));
+      if (owner) return { employee: owner, ambiguous: null, explicit: true };
+    }
+  }
+
+  if (/\bproject\s+manager\b/i.test(lower)) {
+    const pm = employees.filter((e) => /project\s+manager|\bpm\b/i.test(String(e.position || '')));
+    if (pm.length === 1) return { employee: pm[0], ambiguous: null, explicit: true };
+    if (pm.length > 1) return { employee: null, ambiguous: pm, explicit: true };
+    const projPmIds = new Set((data?.projects || []).map((p) => String(p.projectManager || '')).filter(Boolean));
+    const projPms = employees.filter((e) => projPmIds.has(String(e.userId)) || projPmIds.has(String(e.name)));
+    if (projPms.length === 1) return { employee: projPms[0], ambiguous: null, explicit: true };
+    if (projPms.length > 1) return { employee: null, ambiguous: projPms, explicit: true };
   }
 
   if (/\b(that employee|this employee|that person|them|him|her)\b/.test(lower) && memoryContext?.lastEmployeeIds?.length) {
@@ -368,9 +516,23 @@ function resolveTask(text, tasks = [], memoryContext = {}) {
     if (best) return best;
   }
 
-  if (/\b(this|that|the\s+task|it)\b/.test(lower) && memoryContext?.lastTaskIds?.length) {
-    const memTask = tasks.find((t) => String(t.id) === String(memoryContext.lastTaskIds[0]));
-    if (memTask) return memTask;
+  if (memoryContext?.lastTaskIds?.length) {
+    const ordMap = [
+      [/\b(?:the\s+)?(?:first|1st)(?:\s+one|\s+task)?\b/, 0],
+      [/\b(?:the\s+)?(?:second|2nd)(?:\s+one|\s+task)?\b/, 1],
+      [/\b(?:the\s+)?(?:third|3rd)(?:\s+one|\s+task)?\b/, 2],
+      [/\b(?:the\s+)?last(?:\s+one|\s+task)?\b/, memoryContext.lastTaskIds.length - 1]
+    ];
+    for (const [re, idx] of ordMap) {
+      if (re.test(lower) && memoryContext.lastTaskIds[idx]) {
+        const ordTask = tasks.find((t) => String(t.id) === String(memoryContext.lastTaskIds[idx]));
+        if (ordTask) return ordTask;
+      }
+    }
+    if (/\b(this|that|the\s+task|it|that\s+one)\b/.test(lower)) {
+      const memTask = tasks.find((t) => String(t.id) === String(memoryContext.lastTaskIds[0]));
+      if (memTask) return memTask;
+    }
   }
 
   return null;
@@ -801,6 +963,7 @@ function resolveNavigationTarget(text) {
 }
 
 module.exports = {
+  getConfiguredTimeZone,
   formatLocalDateISO,
   NAVIGATION_ROUTES,
   resolveDateISO,

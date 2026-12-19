@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { GlassToggle } from '../components/ui/LiquidGlass';
 import api from '../services/api';
 import { PageHeader, OpsTabs } from '../components/OpsUI';
 import {
@@ -262,28 +263,19 @@ const SettingsCard = ({ title, description, children }) => (
 );
 
 const Toggle = ({ enabled, onToggle }) => (
-  <button
-    type="button"
-    onClick={onToggle}
-    className={`mt-3 relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 focus:outline-none ${enabled ? 'bg-[#d4af37]' : 'bg-[color:var(--border-color)]'}`}
-    role="switch"
-    aria-checked={enabled}
-  >
-    <span
-      className="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform duration-200"
-      style={{ transform: enabled ? 'translateX(18px)' : 'translateX(2px)' }}
-    />
-  </button>
+  <div className="mt-3">
+    <GlassToggle checked={enabled} onChange={onToggle} label="Preference toggle" />
+  </div>
 );
 
 const ThemeButton = ({ active, onClick, icon: Icon, label }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium border transition-all ${
+    className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all ${
       active
-        ? 'bg-[#d4af37]/15 border-[#d4af37]/40 text-[#d4af37]'
-        : 'border-[color:var(--border-color)] text-muted hover:text-secondary hover:border-[color:var(--text-muted)]'
+        ? 'liquid-glass-pill-active text-primary'
+        : 'ops-btn-secondary'
     }`}
   >
     <Icon className="w-3.5 h-3.5" />

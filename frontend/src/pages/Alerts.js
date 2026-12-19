@@ -6,6 +6,7 @@ import { useNotifications } from '../context/NotificationContext';
 import SummonManagerPanel from '../components/notifications/SummonManagerPanel';
 import AdminDispatchPanel from '../components/notifications/AdminDispatchPanel';
 import NotificationPreferencesPanel from '../components/notifications/NotificationPreferencesPanel';
+import { GlassSegmentedControl, GlassSelect } from '../components/ui/LiquidGlass';
 import {
   PageHeader,
   SectionCard,
@@ -52,6 +53,7 @@ const Alerts = () => {
     acknowledgeNotification: ctxAckNotif,
     archiveNotification: ctxArchiveNotif,
     deleteNotification: ctxDeleteNotif,
+    clearHistory: ctxClearHistory,
     refreshNotifications
   } = useNotifications();
 
@@ -63,9 +65,11 @@ const Alerts = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [alertFilter, setAlertFilter] = useState('all');
+  const [notifStatusFilter, setNotifStatusFilter] = useState('all');
   const [notifCategory, setNotifCategory] = useState('all');
   const [notifPriority, setNotifPriority] = useState('all');
   const [notifSearch, setNotifSearch] = useState('');
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newAlert, setNewAlert] = useState({
     title: '',
@@ -173,6 +177,11 @@ const Alerts = () => {
   const filteredNotifications = useMemo(() => {
     const q = notifSearch.trim().toLowerCase();
     return liveNotifications.filter((n) => {
+      if (notifStatusFilter === 'unread' && n.read) return false;
+      if (notifStatusFilter === 'read' && !n.read) return false;
+      if (notifStatusFilter === 'important' && !['high', 'critical'].includes(n.priority) && n.category !== 'summon') {
+        return false;
+      }
       if (notifCategory !== 'all') {
         const cat = n.category === 'meeting_reminder' ? 'meeting' : n.category;
         if (cat !== notifCategory) return false;
@@ -184,7 +193,7 @@ const Alerts = () => {
       }
       return true;
     });
-  }, [liveNotifications, notifCategory, notifPriority, notifSearch]);
+  }, [liveNotifications, notifStatusFilter, notifCategory, notifPriority, notifSearch]);
 
   if (loading) return <LoadingState label="Loading alerts..." />;
 
@@ -230,6 +239,32 @@ const Alerts = () => {
 
       {tab === 'notifications' && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <GlassSegmentedControl
+              layoutId="notif-status-lens"
+              ariaLabel="Notification Status Filter"
+              value={notifStatusFilter}
+              onChange={setNotifStatusFilter}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'unread', label: `Unread (${unreadNotifs})` },
+                { value: 'read', label: 'Read' },
+                { value: 'important', label: 'Important' }
+              ]}
+            />
+            <div className="flex items-center gap-2">
+              {liveNotifications.some((n) => n.read) && (
+                <button
+                  type="button"
+                  onClick={() => setShowClearConfirm(true)}
+                  className="px-3 py-1.5 rounded-full ops-btn-secondary text-xs"
+                >
+                  Clear Read History
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Category, Priority & Search Filter Bar */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1.5">
@@ -238,10 +273,10 @@ const Alerts = () => {
                   key={c.id}
                   type="button"
                   onClick={() => setNotifCategory(c.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
                     notifCategory === c.id
-                      ? 'bg-[#d4af37]/15 border-[#d4af37]/40 text-[#d4af37]'
-                      : 'surface-bg app-border text-secondary hover:text-primary'
+                      ? 'liquid-glass-pill-active text-primary'
+                      : 'glass-btn-ghost text-secondary hover:text-primary'
                   }`}
                 >
                   {c.label}
@@ -250,26 +285,29 @@ const Alerts = () => {
             </div>
             <div className="flex items-center gap-2">
               <div className="relative flex-1 sm:w-56">
-                <MagnifyingGlassIcon className="w-4 h-4 text-secondary absolute left-2.5 top-2" />
+                <MagnifyingGlassIcon className="w-4 h-4 text-secondary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={notifSearch}
                   onChange={(e) => setNotifSearch(e.target.value)}
                   placeholder="Search notifications..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface-subtle)] text-xs text-primary"
+                  className="w-full pl-9 pr-3 py-2 text-xs ops-input !rounded-xl"
                 />
               </div>
-              <select
+              <GlassSelect
+                testId="alerts-priority-filter"
+                ariaLabel="Filter notifications by priority"
+                className="w-40"
                 value={notifPriority}
-                onChange={(e) => setNotifPriority(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface-subtle)] text-xs text-primary"
-              >
-                <option value="all">All Priorities</option>
-                <option value="critical">Critical</option>
-                <option value="high">High</option>
-                <option value="normal">Normal</option>
-                <option value="informational">Informational</option>
-              </select>
+                onChange={setNotifPriority}
+                options={[
+                  { value: 'all', label: 'All Priorities' },
+                  { value: 'critical', label: 'Critical' },
+                  { value: 'high', label: 'High' },
+                  { value: 'normal', label: 'Normal' },
+                  { value: 'informational', label: 'Informational' }
+                ]}
+              />
             </div>
           </div>
 
@@ -502,6 +540,33 @@ const Alerts = () => {
         </div>
       )}
 
+      {showClearConfirm && (
+        <OpsModal onClose={() => setShowClearConfirm(false)} title="Clear Read Notifications">
+          <p className="text-xs sm:text-sm text-secondary">
+            This will permanently remove your read notification history. Unread notifications and unacknowledged critical alerts will be preserved.
+          </p>
+          <div className="flex justify-end gap-2 mt-5">
+            <button
+              type="button"
+              onClick={() => setShowClearConfirm(false)}
+              className="px-4 py-1.5 text-xs rounded-full ops-btn-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await ctxClearHistory({ onlyRead: true });
+                setShowClearConfirm(false);
+              }}
+              className="px-4 py-1.5 text-xs rounded-full ops-btn-danger"
+            >
+              Clear Read History
+            </button>
+          </div>
+        </OpsModal>
+      )}
+
       {showCreateModal && (
         <OpsModal onClose={() => setShowCreateModal(false)} title="Create Operational Alert" wide>
           <div className="space-y-3">
@@ -518,20 +583,32 @@ const Alerts = () => {
               placeholder="Alert details"
             />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <select value={newAlert.type} onChange={(e) => setNewAlert((p) => ({ ...p, type: e.target.value }))} className="px-3 py-2 text-sm ops-input">
-                <option value="OPS_ALERT">Ops Alert</option>
-                <option value="INCIDENT_REPORT">Incident</option>
-                <option value="INTERNAL_ANNOUNCEMENT">Announcement</option>
-              </select>
-              <select value={newAlert.severity} onChange={(e) => setNewAlert((p) => ({ ...p, severity: e.target.value }))} className="px-3 py-2 text-sm ops-input">
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
+              <GlassSelect
+                testId="create-alert-type-select"
+                ariaLabel="Alert type"
+                value={newAlert.type}
+                onChange={(val) => setNewAlert((p) => ({ ...p, type: val }))}
+                options={[
+                  { value: 'OPS_ALERT', label: 'Ops Alert' },
+                  { value: 'INCIDENT_REPORT', label: 'Incident' },
+                  { value: 'INTERNAL_ANNOUNCEMENT', label: 'Announcement' }
+                ]}
+              />
+              <GlassSelect
+                testId="create-alert-severity-select"
+                ariaLabel="Alert severity"
+                value={newAlert.severity}
+                onChange={(val) => setNewAlert((p) => ({ ...p, severity: val }))}
+                options={[
+                  { value: 'low', label: 'Low' },
+                  { value: 'medium', label: 'Medium' },
+                  { value: 'high', label: 'High' }
+                ]}
+              />
               <input
                 value={newAlert.department}
                 onChange={(e) => setNewAlert((p) => ({ ...p, department: e.target.value }))}
-                className="px-3 py-2 text-sm ops-input"
+                className="px-3 py-2 text-sm ops-input !rounded-xl"
                 placeholder="Department"
               />
             </div>

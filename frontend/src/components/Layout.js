@@ -44,7 +44,7 @@ const Layout = () => {
 
       <div
         className={`flex-1 flex flex-col min-w-0 overflow-hidden relative transition-[margin] duration-200 ease-out ${
-          sidebarCollapsed ? 'lg:ml-[72px]' : 'lg:ml-60'
+          sidebarCollapsed ? 'lg:ml-[92px]' : 'lg:ml-[260px]'
         }`}
       >
         <Navbar onMenuClick={() => setMobileMenuOpen(true)} />

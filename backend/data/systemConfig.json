@@ -1,0 +1,12 @@
+[
+  {
+    "id": "global",
+    "aiEnabled": true,
+    "automationEnabled": true,
+    "killSwitchReason": null,
+    "updatedBy": "1",
+    "updatedByName": "Arjun Rao",
+    "updatedAt": "2026-12-19T16:59:58.427Z",
+    "createdAt": "2026-12-19T16:59:56.495Z"
+  }
+]

@@ -155,7 +155,10 @@ export const CircularProgress = ({ value = 0, size = 88, strokeWidth = 7, color 
 };
 
 export const OpsTabs = ({ tabs = [], activeTab, onChange, layoutGroup = 'ops-tabs' }) => (
-  <div className="flex gap-5 border-b app-border overflow-x-auto" role="tablist">
+  <div
+    className="inline-flex max-w-full items-center gap-1 p-1 liquid-glass-lens-track overflow-x-auto"
+    role="tablist"
+  >
     {tabs.map((tab) => {
       const isActive = activeTab === tab.id;
       return (
@@ -166,18 +169,19 @@ export const OpsTabs = ({ tabs = [], activeTab, onChange, layoutGroup = 'ops-tab
           aria-selected={isActive}
           data-testid={tab.testId}
           onClick={() => onChange(tab.id)}
-          className={`relative pb-2.5 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
-            isActive ? 'text-primary' : 'text-muted hover:text-secondary'
+          className={`relative z-10 px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] ${
+            isActive ? 'text-primary' : 'text-secondary hover:text-primary'
           }`}
         >
-          <span>{tab.label}</span>
           {isActive && (
             <motion.span
               layoutId={layoutGroup}
               transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE }}
-              className="absolute bottom-0 left-0 right-0 h-[2px] bg-[color:var(--gold)] rounded-full"
+              className="absolute inset-0 liquid-glass-pill-active rounded-full -z-10"
+              aria-hidden="true"
             />
           )}
+          <span>{tab.label}</span>
         </button>
       );
     })}
@@ -245,7 +249,7 @@ export const OpsDropdown = ({ trigger, items = [], align = 'right' }) => {
               initial="initial"
               animate="animate"
               exit="exit"
-              className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} mt-2 w-52 luxury-card-featured rounded-xl p-1.5 z-40 shadow-2xl`}
+              className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} mt-2 w-52 liquid-glass-surface rounded-2xl p-1.5 z-40 shadow-2xl`}
             >
               {items.map((item, idx) => (
                 <button
@@ -255,8 +259,8 @@ export const OpsDropdown = ({ trigger, items = [], align = 'right' }) => {
                     item.onClick?.();
                     setOpen(false);
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors flex items-center justify-between ${
-                    idx === focusIdx ? 'elevated-bg text-primary' : 'text-secondary hover-surface hover:text-primary'
+                  className={`w-full text-left px-3 py-2 liquid-glass-pill text-xs flex items-center justify-between ${
+                    idx === focusIdx ? 'liquid-glass-pill-active text-primary' : 'text-secondary hover:text-primary'
                   }`}
                 >
                   <span>{item.label}</span>
@@ -431,11 +435,11 @@ export const OpsModal = ({ open = true, onClose, title, subtitle, testId, wide =
             initial="initial"
             animate="animate"
             exit="exit"
-            className={`relative w-full luxury-card-featured rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto ${
+            className={`relative w-full liquid-glass-surface rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto ${
               wide ? 'max-w-2xl' : 'max-w-md'
             }`}
           >
-            <div className="flex items-start justify-between gap-4 pb-4 mb-4 border-b app-border">
+            <div className="flex items-start justify-between gap-4 pb-4 mb-4 border-b border-[color:var(--glass-border-subtle)]">
               <div>
                 <h2 className="text-base sm:text-lg font-semibold text-primary tracking-tight">{title}</h2>
                 {subtitle && <p className="text-xs text-secondary mt-0.5">{subtitle}</p>}
@@ -445,7 +449,7 @@ export const OpsModal = ({ open = true, onClose, title, subtitle, testId, wide =
                 onClick={onClose}
                 data-testid="modal-close"
                 aria-label="Close dialog"
-                className="p-1.5 rounded-lg text-muted hover:text-primary hover-surface"
+                className="w-7 h-7 glass-icon-btn text-muted hover:text-primary"
               >
                 <XMarkIcon className="w-4 h-4" />
               </button>
@@ -488,9 +492,9 @@ export const OpsDrawer = ({ open = true, onClose, title, subtitle, testId, child
             initial="initial"
             animate="animate"
             exit="exit"
-            className="relative w-full max-w-xl luxury-card-featured border-l app-border h-full flex flex-col shadow-2xl"
+            className="relative w-full max-w-xl liquid-glass-surface border-l border-[color:var(--glass-border)] h-full flex flex-col shadow-2xl"
           >
-            <div className="px-6 py-4 border-b app-border flex items-start justify-between gap-4">
+            <div className="px-6 py-4 border-b border-[color:var(--glass-border-subtle)] flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <h2 className="text-base sm:text-lg font-semibold text-primary truncate tracking-tight">{title}</h2>
                 {subtitle && <p className="text-xs text-secondary mt-0.5 truncate">{subtitle}</p>}
@@ -500,7 +504,7 @@ export const OpsDrawer = ({ open = true, onClose, title, subtitle, testId, child
                 onClick={onClose}
                 data-testid="drawer-close"
                 aria-label="Close drawer"
-                className="p-1.5 rounded-lg text-muted hover:text-primary hover-surface"
+                className="w-7 h-7 glass-icon-btn text-muted hover:text-primary"
               >
                 <XMarkIcon className="w-4 h-4" />
               </button>
