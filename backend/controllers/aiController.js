@@ -9,6 +9,7 @@ const meetingIntelligenceService = require('../services/ai/meetingIntelligenceSe
 const reportService = require('../services/ai/reportService');
 const aiToolService = require('../services/ai/aiToolService');
 const systemConfigService = require('../services/systemConfigService');
+const { speechToTextService } = require('../services/ai/speechToTextService');
 
 class AIController {
   async getConfig(req, res, next) {
@@ -429,6 +430,30 @@ class AIController {
           tools
         }
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getVoiceConfig(req, res, next) {
+    try {
+      res.status(200).json({
+        status: 'success',
+        data: { voice: speechToTextService.getConfig() }
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async transcribeVoice(req, res, next) {
+    try {
+      const { audioBase64, mimeType, language, browserTranscript } = req.body || {};
+      const result = await speechToTextService.transcribeAudio(
+        { audioBase64, mimeType, language, browserTranscript },
+        req.user
+      );
+      res.status(200).json({ status: 'success', data: result });
     } catch (error) {
       next(error);
     }

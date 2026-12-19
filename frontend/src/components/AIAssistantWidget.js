@@ -54,11 +54,15 @@ const AIAssistantWidget = () => {
 
   const {
     isListening,
+    isProcessing: isVoiceProcessing,
     interimTranscript,
     isTranscribing,
     voiceError,
+    canRetryTranscription,
     clearVoiceError,
     stopListening,
+    cancelListening,
+    retryTranscription,
     toggleListening
   } = useSpeechRecognition({
     getBaseText: () => inputRef.current,
@@ -290,20 +294,36 @@ const AIAssistantWidget = () => {
           {voiceError && (
             <div className="mx-3 mb-1 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300 flex items-center justify-between gap-2">
               <span>{voiceError}</span>
-              <button type="button" onClick={clearVoiceError} className="underline flex-shrink-0">
-                Dismiss
-              </button>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                {canRetryTranscription && (
+                  <button type="button" onClick={retryTranscription} className="underline">
+                    Retry
+                  </button>
+                )}
+                <button type="button" onClick={clearVoiceError} className="underline">
+                  Dismiss
+                </button>
+              </div>
             </div>
           )}
 
-          {isListening && (
-            <div className="mx-3 mb-1 px-2.5 py-1.5 rounded-lg bg-[#d4af37]/10 border border-[#d4af37]/30 text-[11px] text-[#e8cf88] flex items-center gap-2 min-w-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping flex-shrink-0" />
-              <span className="truncate">
-                {interimTranscript
-                  ? `Transcript: "${interimTranscript}"`
-                  : 'Listening — speak command, review below, then send'}
-              </span>
+          {(isListening || isVoiceProcessing) && (
+            <div className="mx-3 mb-1 px-2.5 py-1.5 rounded-lg bg-[#d4af37]/10 border border-[#d4af37]/30 text-[11px] text-[#e8cf88] flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping flex-shrink-0" />
+                <span className="truncate">
+                  {isVoiceProcessing
+                    ? 'Refining transcript...'
+                    : interimTranscript
+                      ? `Transcript: "${interimTranscript}"`
+                      : 'Listening — speak command, review below, then send'}
+                </span>
+              </div>
+              {isListening && (
+                <button type="button" onClick={cancelListening} className="text-muted hover:text-primary flex-shrink-0">
+                  Cancel
+                </button>
+              )}
             </div>
           )}
 

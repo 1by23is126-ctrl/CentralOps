@@ -1,8 +1,10 @@
 const employeeService = require('../../employeeService');
 const taskService = require('../../taskService');
 const teamService = require('../../teamService');
+const dbService = require('../../../utils/dbService');
 const scopedContextService = require('../scopedContextService');
 const intelligenceService = require('../intelligenceService');
+const { similarityScore } = require('../nlNormalizer');
 const {
   resolveDateISO,
   resolveDepartment,
@@ -35,6 +37,24 @@ function resolveAssigneeFromPromptOrArgs(promptText, args, data, memoryContext) 
     }
   }
 
+  // Handle "reassign ... from <A> to <B>" by checking <B> first
+  if (args?.preferTargetAfterTo) {
+    const toMatch = String(promptText || '').match(/\bfrom\s+.+?\s+to\s+([a-z][a-z\s.'-]{1,40}?)(?:[.,!]|$)/i);
+    if (toMatch?.[1]) {
+      const targetRes = resolveEmployee(toMatch[1].trim(), data.employees, memoryContext);
+      if (targetRes.ambiguous) {
+        return { assignee: null, ambiguous: targetRes.ambiguous, explicitMatch: true };
+      }
+      if (targetRes.employee) {
+        return {
+          assignee: targetRes.employee,
+          explicitMatch: true,
+          reason: `Matched target assignee "${targetRes.employee.name}".`
+        };
+      }
+    }
+  }
+
   const direct = resolveEmployee(promptText, data.employees, memoryContext);
   if (direct.ambiguous) {
     return { assignee: null, ambiguous: direct.ambiguous, explicitMatch: true };
@@ -45,6 +65,33 @@ function resolveAssigneeFromPromptOrArgs(promptText, args, data, memoryContext) 
       explicitMatch: true,
       reason: `Matched employee "${direct.employee.name}" from your request.`
     };
+  }
+
+  // Speech-to-text / typo fuzzy fallback on candidate name tokens
+  const nameTokenMatch = String(promptText || '').match(
+    /\b(?:for|to|assign|give|reassign(?:\s+.*\s+to)?)\s+([a-z][a-z.'-]{2,25})\b/i
+  );
+  if (nameTokenMatch?.[1]) {
+    const cand = nameTokenMatch[1].trim();
+    const stopWords = new Set(['the', 'this', 'that', 'task', 'high', 'medium', 'low', 'critical', 'new', 'team', 'priority', 'frontend', 'backend']);
+    if (!stopWords.has(cand.toLowerCase())) {
+      const scored = (data.employees || [])
+        .map((emp) => {
+          const full = String(emp.name || '');
+          const first = full.split(/\s+/)[0] || '';
+          const score = Math.max(similarityScore(cand, full), similarityScore(cand, first));
+          return { emp, score };
+        })
+        .filter((x) => x.score >= 0.72)
+        .sort((a, b) => b.score - a.score);
+      if (scored.length === 1 || (scored.length > 1 && scored[0].score - scored[1].score >= 0.12)) {
+        return {
+          assignee: scored[0].emp,
+          explicitMatch: true,
+          reason: `Matched employee "${scored[0].emp.name}" (fuzzy match for "${cand}").`
+        };
+      }
+    }
   }
 
   const lower = String(promptText || '').toLowerCase();
@@ -478,9 +525,17 @@ function registerWorkforceAndTaskTools(registry) {
                 ? 'low'
                 : 'medium';
 
-      let cleanedTitle = String(args.title || promptText || '')
-        .replace(/^(please\s+)?(create|add|make|assign|open)\s+(a\s+)?(new\s+)?(?:(?:critical|high|medium|low)[-\s]*)?(?:priority\s+)?task\s*(?:for\s+the\s+[\w\s]+?team\s*|for\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s*)?(?:to\s+)?/i, '')
+      const strippedPrompt = String(promptText || '')
+        .replace(/^(?:hey\s+|ok\s+|okay\s+|hi\s+)?central\s*ops[,:\s]+/i, '')
+        .trim();
+
+      let cleanedTitle = String(args.title || strippedPrompt || '')
+        .replace(/^(?:please\s+)?(?:create|add|make|assign|open|give)\s+(?:a\s+)?(?:new\s+)?(?:(?:critical|high|medium|low)[-\s]*)?(?:priority\s+)?task\s*(?:for\s+the\s+[\w\s]+?team\s*|for\s+[a-z][a-z.'-]+(?:\s+[a-z][a-z.'-]+)?\s*)?(?:to\s+)?/i, '')
+        .replace(/^(?:please\s+)?(?:assign|give)\s+(?:the\s+[\w\s]+?team|[a-z][a-z.'-]+(?:\s+[a-z][a-z.'-]+)?)\s+(?:a\s+)?(?:(?:critical|high|medium|low)[-\s]*)?(?:priority\s+)?(?:task\s+to\s+|the\s+responsibility\s+of\s+|to\s+)/i, '')
+        .replace(/\b(?:and\s+)?notify\s+(?:him|her|them|the\s+assignee)\b/gi, '')
+        .replace(/\bmake\s+it\s+(?:critical|high|medium|low)\s*(?:priority)?\b/gi, '')
         .replace(/\bby\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|next\s+week|\d{4}-\d{2}-\d{2})\b/i, '')
+        .replace(/[.,;]+$/, '')
         .trim();
 
       if (!cleanedTitle || cleanedTitle.length < 3) {
@@ -566,12 +621,18 @@ function registerWorkforceAndTaskTools(registry) {
         throw new Error('Task service did not return a created task record.');
       }
 
+      const persisted = await dbService.findById('tasks', String(task.id));
+      if (!persisted) {
+        throw new Error('Task creation verification failed: persisted task record not found.');
+      }
+
       return {
         recordType: 'task',
-        recordId: task.id,
+        recordId: persisted.id,
+        verified: true,
         route: '/tasks',
-        message: `Task #${task.id} ("${task.title}") created and assigned successfully.`,
-        record: task
+        message: `Task #${persisted.id} ("${persisted.title}") created and assigned successfully.`,
+        record: persisted
       };
     }
   });
@@ -606,7 +667,12 @@ function registerWorkforceAndTaskTools(registry) {
         );
       }
 
-      const resolved = resolveAssigneeFromPromptOrArgs(promptText, args, data, memoryContext);
+      const resolved = resolveAssigneeFromPromptOrArgs(
+        promptText,
+        { ...args, preferTargetAfterTo: true },
+        data,
+        memoryContext
+      );
       if (resolved.ambiguous) {
         throw new ClarificationError(
           `Multiple employees matched (${resolved.ambiguous.map((e) => e.name).join(', ')}). Which employee should receive task #${task.id}?`,
@@ -710,7 +776,7 @@ function registerWorkforceAndTaskTools(registry) {
         if (/\b(completed|complete|done|finish|finished|close)\b/.test(lower)) nextStatus = 'completed';
         else if (/\b(in[- ]?progress|started|start|working)\b/.test(lower)) nextStatus = 'in-progress';
         else if (/\b(in[- ]?review|review)\b/.test(lower)) nextStatus = 'in-review';
-        else if (/\b(blocked|block|stuck)\b/.test(lower)) nextStatus = 'blocked';
+        else if (/\b(blocked|block|stuck|on[- ]?hold|hold|pause|paused)\b/.test(lower)) nextStatus = 'blocked';
         else if (/\b(pending|reopen)\b/.test(lower)) nextStatus = 'pending';
         else if (/\b(cancelled|cancel)\b/.test(lower)) nextStatus = 'cancelled';
       }
@@ -831,7 +897,15 @@ function registerWorkforceAndTaskTools(registry) {
       } else {
         const prioMatch = lower.match(/\bpriority\s+(?:to\s+)?(critical|high|medium|low)\b|\b(critical|high|medium|low)\s+priority\b/);
         const p = prioMatch?.[1] || prioMatch?.[2];
-        if (p) updates.priority = p;
+        if (p) {
+          updates.priority = p;
+        } else if (/\b(?:increase|raise|bump|escalate)\b.*\bpriority\b/.test(lower)) {
+          const idx = VALID_TASK_PRIORITIES.indexOf(String(task.priority || 'medium').toLowerCase());
+          updates.priority = VALID_TASK_PRIORITIES[Math.min(VALID_TASK_PRIORITIES.length - 1, Math.max(0, idx) + 1)];
+        } else if (/\b(?:decrease|lower|reduce)\b.*\bpriority\b/.test(lower)) {
+          const idx = VALID_TASK_PRIORITIES.indexOf(String(task.priority || 'medium').toLowerCase());
+          updates.priority = VALID_TASK_PRIORITIES[Math.max(0, (idx === -1 ? 1 : idx) - 1)];
+        }
       }
 
       if (args.progress !== undefined) {
@@ -853,6 +927,23 @@ function registerWorkforceAndTaskTools(registry) {
       if (args.title) updates.title = String(args.title).trim();
       if (args.projectName) updates.projectName = String(args.projectName).trim();
 
+      const noteMatch = String(promptText || '').match(
+        /\b(?:add|append)\s+(?:a\s+)?(?:note|comment)\s+(?:to\s+.+?\s*)?(?:saying|that|:|-)\s*(.+)$/i
+      ) || String(promptText || '').match(/\b(?:add|append)\s+(?:a\s+)?(?:note|comment)\s*:\s*(.+)$/i);
+      const noteText = args.note ? String(args.note).trim() : noteMatch?.[1]?.trim();
+      if (noteText) {
+        updates.comments = [
+          ...(Array.isArray(task.comments) ? task.comments : []),
+          {
+            id: Date.now(),
+            authorId: String(user.id),
+            authorName: user.name || 'Manager',
+            text: noteText,
+            createdAt: new Date().toISOString()
+          }
+        ];
+      }
+
       if (user.role === 'employee') {
         const nonProgressKeys = Object.keys(updates).filter((k) => k !== 'progress');
         if (nonProgressKeys.length > 0) {
@@ -870,7 +961,11 @@ function registerWorkforceAndTaskTools(registry) {
       }
 
       const summaryParts = Object.entries(updates).map(([k, v]) =>
-        k === 'deadline' ? `deadline -> ${String(v).slice(0, 10)}` : `${k} -> ${v}`
+        k === 'deadline'
+          ? `deadline -> ${String(v).slice(0, 10)}`
+          : k === 'comments'
+            ? `note added ("${v[v.length - 1]?.text || ''}")`
+            : `${k} -> ${v}`
       );
 
       return {
@@ -900,12 +995,17 @@ function registerWorkforceAndTaskTools(registry) {
       }
 
       const updated = await taskService.updateTask(String(args.taskId), { ...args.updates }, user.id);
+      const persisted = await dbService.findById('tasks', String(updated.id));
+      if (!persisted) {
+        throw new Error('Task update verification failed: persisted task record not found.');
+      }
       return {
         recordType: 'task',
-        recordId: updated.id,
+        recordId: persisted.id,
+        verified: true,
         route: '/tasks',
-        message: `Task #${updated.id} ("${updated.title}") updated successfully.`,
-        record: updated
+        message: `Task #${persisted.id} ("${persisted.title}") updated successfully.`,
+        record: persisted
       };
     }
   });

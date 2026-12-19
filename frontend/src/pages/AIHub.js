@@ -120,11 +120,16 @@ const AIHub = () => {
   const {
     isSupported: voiceSupported,
     isListening,
+    isProcessing: isVoiceProcessing,
     interimTranscript,
     isTranscribing,
     voiceError,
+    uncertainEntities,
+    canRetryTranscription,
     clearVoiceError,
     stopListening,
+    cancelListening,
+    retryTranscription,
     toggleListening
   } = useSpeechRecognition({
     getBaseText: () => queryInputRef.current,
@@ -828,12 +833,17 @@ const AIHub = () => {
                   onSubmit={() => sendQuery(queryInput)}
                   onToggleListening={toggleListening}
                   onStopListening={stopListening}
+                  onCancelListening={cancelListening}
                   isListening={isListening}
                   isTranscribing={isTranscribing}
+                  isVoiceProcessing={isVoiceProcessing}
                   interimTranscript={interimTranscript}
                   voiceSupported={voiceSupported}
                   voiceError={voiceError}
                   onClearVoiceError={clearVoiceError}
+                  canRetryTranscription={canRetryTranscription}
+                  onRetryTranscription={retryTranscription}
+                  uncertainEntities={uncertainEntities}
                   sending={sending}
                   executionPhase={executionPhase}
                   liveProgress={liveProgress}

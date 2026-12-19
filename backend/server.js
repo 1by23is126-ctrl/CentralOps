@@ -87,6 +87,7 @@ app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
 // Body parser middleware
+app.use('/api/ai/transcribe', express.json({ limit: '12mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 

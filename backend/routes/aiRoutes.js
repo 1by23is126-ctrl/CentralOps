@@ -66,6 +66,8 @@ router.post('/conversations/:id/clear', aiController.clearConversation);
 router.delete('/conversations/:id', aiController.deleteConversation);
 router.post('/chat', chatValidation, aiController.chat);
 router.post('/chat/stream', chatValidation, aiController.chatStream);
+router.get('/voice/config', aiController.getVoiceConfig);
+router.post('/transcribe', aiController.transcribeVoice);
 router.post('/actions/confirm', confirmActionValidation, aiController.confirmAction);
 
 // Task Intelligence

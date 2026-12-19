@@ -17,9 +17,17 @@ const STATE_CONFIG = {
   failed: { label: 'Failed', badgeClass: 'text-rose-300 border-rose-500/40 bg-rose-500/12' }
 };
 
-export function resolveUnifiedCommandState({ isListening, isTranscribing, sending, executionPhase, chatError }) {
+export function resolveUnifiedCommandState({
+  isListening,
+  isTranscribing,
+  isVoiceProcessing,
+  sending,
+  executionPhase,
+  chatError
+}) {
   if (isTranscribing) return 'transcribing';
   if (isListening) return 'listening';
+  if (isVoiceProcessing) return 'processing';
   if (sending) {
     return executionPhase === 'executing' ? 'executing' : 'processing';
   }
@@ -38,12 +46,17 @@ const AcousticCommandBar = ({
   onSubmit,
   onToggleListening,
   onStopListening,
+  onCancelListening,
   isListening,
   isTranscribing,
+  isVoiceProcessing = false,
   interimTranscript,
   voiceSupported,
   voiceError,
   onClearVoiceError,
+  canRetryTranscription = false,
+  onRetryTranscription,
+  uncertainEntities = [],
   sending,
   executionPhase,
   liveProgress,
@@ -54,6 +67,7 @@ const AcousticCommandBar = ({
   const commandState = resolveUnifiedCommandState({
     isListening,
     isTranscribing,
+    isVoiceProcessing,
     sending,
     executionPhase,
     chatError
@@ -70,9 +84,33 @@ const AcousticCommandBar = ({
           className="px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-300 flex items-center justify-between gap-2"
         >
           <span>{voiceError}</span>
-          <button type="button" onClick={onClearVoiceError} className="text-amber-200 hover:underline flex-shrink-0">
-            Dismiss
-          </button>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {canRetryTranscription && onRetryTranscription && (
+              <button
+                type="button"
+                onClick={onRetryTranscription}
+                data-testid="ai-voice-retry-btn"
+                className="px-2 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 font-medium"
+              >
+                Retry
+              </button>
+            )}
+            <button type="button" onClick={onClearVoiceError} className="text-amber-200 hover:underline">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {uncertainEntities.length > 0 && !isListening && (
+        <div
+          data-testid="ai-voice-uncertainty-hint"
+          className="px-3.5 py-2 rounded-xl liquid-glass-surface text-xs text-secondary flex items-center justify-between gap-2"
+        >
+          <span>
+            Uncertain name <strong className="text-primary">"{uncertainEntities[0].token}"</strong> — possible matches:{' '}
+            {uncertainEntities[0].candidates.join(', ')}. Review or edit before sending.
+          </span>
         </div>
       )}
 
@@ -163,13 +201,25 @@ const AcousticCommandBar = ({
                 {interimTranscript || 'Speak English command — edit text below before sending'}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={onStopListening}
-              className="text-[11px] text-rose-300 hover:underline flex-shrink-0"
-            >
-              Interrupt
-            </button>
+            <div className="flex items-center gap-2.5 flex-shrink-0">
+              {onCancelListening && (
+                <button
+                  type="button"
+                  onClick={onCancelListening}
+                  data-testid="ai-voice-cancel-btn"
+                  className="text-[11px] text-muted hover:text-primary"
+                >
+                  Cancel
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onStopListening}
+                className="text-[11px] text-rose-300 hover:underline"
+              >
+                Done
+              </button>
+            </div>
           </div>
         )}
 

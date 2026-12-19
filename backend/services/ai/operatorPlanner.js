@@ -340,7 +340,10 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     return 'create_subtasks_from_breakdown';
   }
   if (
-    /\b(?:create|add|make|open)\s+(?:a\s+)?(?:new\s+)?(?:(?:critical|high|medium|low)[-\s]*)?(?:priority\s+)?task\b/.test(lower)
+    /\b(?:create|add|make|open)\s+(?:a\s+)?(?:new\s+)?(?:(?:critical|high|medium|low)[-\s]*)?(?:priority\s+)?task\b/.test(lower) ||
+    /\b(?:assign|give)\s+(?:the\s+[\w\s]+?team|[a-z][a-z.'-]+(?:\s+[a-z][a-z.'-]+)?)\s+(?:a\s+)?(?:(?:critical|high|medium|low)[-\s]*)?(?:priority\s+)?task\s+to\b/.test(lower) ||
+    /\bgive\s+[a-z][a-z.'-]+(?:\s+[a-z][a-z.'-]+)?\s+the\s+responsibility\s+of\b/.test(lower) ||
+    (/\bassign\s+(?:the\s+[\w\s]+?team|[a-z][a-z.'-]+)\s+to\s+(?:complete|finish|prepare|resolve|fix|build|implement|review)\b/.test(lower) && !/\b(?:task\s*#?\d+|this\s+task|that\s+task)\b/.test(lower))
   ) {
     return 'create_task';
   }
@@ -348,8 +351,9 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     return 'delete_task';
   }
   if (
-    /\b(?:assign|reassign)\s+(?:this|that|the|those|overdue|task|#\d+|TASK-\d+)\b/i.test(normalized) ||
-    /\breassign\s+.*?\btasks?\s+to\b/.test(lower)
+    /\b(?:assign|reassign|give)\s+(?:this|that|the|those|overdue|task|#\d+|TASK-\d+|the\s+(?:first|1st|second|2nd|third|3rd|last)\s+(?:one|task))\b/i.test(normalized) ||
+    /\breassign\s+.*?\b(?:tasks?|one)\s+to\b/.test(lower) ||
+    /\bgive\s+the\s+.+?\s+task\s+to\b/.test(lower)
   ) {
     return 'assign_task';
   }
@@ -369,9 +373,11 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     return 'run_task_risk_analysis';
   }
   if (
-    /\b(completed|complete|done|in[- ]?progress|in[- ]?review|blocked|pending|cancelled|reopen|close)\b/.test(lower) &&
-    (/\b(?:mark|update|set|change|move|complete|finish|close|reopen)\s+(?:this\s+task|that\s+task|the\s+task|task\s*#?\d+|#\d+)\b/.test(lower) ||
-      /\bmark\s+(?:task\s*)?#?\d+\s+(?:as\s+)?(?:completed|complete|done|in[- ]?progress|in[- ]?review|blocked|pending|cancelled)\b/.test(lower) ||
+    /\b(completed|complete|done|in[- ]?progress|in[- ]?review|blocked|on[- ]?hold|hold|pending|cancelled|cancel|reopen|close)\b/.test(lower) &&
+    (/\b(?:mark|update|set|change|move|complete|finish|close|reopen|put|cancel)\s+(?:this\s+task|that\s+task|the\s+task|task\s*#?\d+|#\d+)\b/.test(lower) ||
+      /\bmark\s+(?:the\s+)?[\w\s-]{3,40}\s+as\s+(?:completed|complete|done|in[- ]?progress|in[- ]?review|blocked|on[- ]?hold|pending|cancelled)\b/.test(lower) ||
+      /\bput\s+(?:the\s+)?[\w\s-]{3,40}\s+on\s+hold\b/.test(lower) ||
+      /\bcancel\s+(?:the\s+)?task\b/.test(lower) ||
       /\bupdate\s+(?:the\s+)?status\s+of\s+task\b/.test(lower) ||
       /^(?:complete|finish|close|reopen)\s+task\b/.test(lower))
   ) {
@@ -391,13 +397,17 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   if (/\bwho\s+(?:is\s+responsible\s+for|owns|is\s+assigned\s+to)\s+(?:it|that|this|the\s+task)\b/.test(lower) && memoryContext?.lastTaskIds?.length) {
     return 'get_task_details';
   }
-  if (/\b(?:show|list|get)\s+(?:me\s+)?(?:their|his|her)\s+other\s+tasks\b/.test(lower) && memoryContext?.lastEmployeeIds?.length) {
+  if (/\b(?:show|list|get|what)\s+(?:me\s+)?(?:other\s+tasks\s+does|tasks\s+does|(?:their|his|her)\s+other\s+tasks)\b/.test(lower) && (memoryContext?.lastEmployeeIds?.length || /\bfor\s+[a-z]+\b/i.test(lower))) {
     return 'search_tasks';
   }
   if (/\b(?:make\s+it|set\s+(?:it|its\s+priority)\s+to)\s+(?:critical|high|medium|low)(?:\s+priority)?\b/.test(lower)) {
     return 'update_task';
   }
-  if (/\b(?:extend|change|set|update|push)\s+(?:the\s+)?(?:priority|deadline|due\s+date|progress)\s+(?:of|for|on)\s+(?:this\s+task|that\s+task|task\b|#\d+)/.test(lower)) {
+  if (
+    /\b(?:extend|change|set|update|push|move|increase|raise|decrease|lower)\s+(?:the\s+)?(?:priority|deadline|due\s+date|progress)\b/.test(lower) ||
+    /\bchange\s+.+?\s+deadline\s+to\b/.test(lower) ||
+    /\b(?:add|append)\s+(?:a\s+)?(?:note|comment)\s+to\b/.test(lower)
+  ) {
     return 'update_task';
   }
   if (/\b(?:details|risk\s+factors|delay\s+risk|blockers)\s+(?:for|on|of)\s+task\s*#?\d+\b|^inspect\s+task\s*#?\d+/i.test(normalized)) {
@@ -908,6 +918,25 @@ function planOperatorActions(
   }
 
   if (pendingAction?.status === 'pending') {
+    const trimmedCmd = String(message || '').trim().toLowerCase();
+    if (/^(?:confirm|yes(?:,?\s+(?:please|go\s+ahead|confirm|execute|do\s+it))?|approve|execute(?:\s+it)?|go\s+ahead)[.!]?$/i.test(trimmedCmd)) {
+      return {
+        abortedClarification: false,
+        modifyingPendingAction: false,
+        executePendingAction: true,
+        decision: 'confirm',
+        steps: []
+      };
+    }
+    if (/^(?:cancel(?:\s+it)?|no,?\s*cancel|abort|never\s+mind)[.!]?$/i.test(trimmedCmd)) {
+      return {
+        abortedClarification: false,
+        modifyingPendingAction: false,
+        executePendingAction: true,
+        decision: 'cancel',
+        steps: []
+      };
+    }
     const modified = resolvePendingActionModification(pendingAction, message, data, memoryContext);
     if (modified) {
       return {
@@ -971,6 +1000,38 @@ function planOperatorActions(
         args: nextArgs
       }]
     };
+  }
+
+  // Multi-task decomposition: "Create three tasks ... Assign X to A, Y to B and Z to C. All should be completed by Friday."
+  const multiAssignMatch = String(message || '').match(/\bcreate\s+(?:two|three|four|five|\d+|multiple)\s+tasks\b[\s\S]*?\bassign\s+([\s\S]+)$/i);
+  if (multiAssignMatch) {
+    const sharedDeadlineMatch = String(message || '').match(/\b(?:all\s+(?:should\s+be\s+)?(?:completed|due|finished)|due)\s+by\s+([a-z0-9-\s]+?)(?:[.!]|$)/i);
+    const sharedDeadline = sharedDeadlineMatch ? `by ${sharedDeadlineMatch[1].trim()}` : '';
+    const body = multiAssignMatch[1]
+      .replace(/\b(?:all\s+(?:should\s+be\s+)?(?:completed|due|finished)|due)\s+by\s+[a-z0-9-\s]+(?:[.!]|$)/i, '')
+      .trim();
+    const parts = body.split(/\s*,\s*|\s+\band\b\s+/i).map((p) => p.trim()).filter(Boolean);
+    const multiSteps = [];
+    for (const part of parts) {
+      const m = part.match(/^(?:the\s+)?(.+?)\s+to\s+([a-z][a-z.'-]+(?:\s+[a-z][a-z.'-]+)?)$/i);
+      if (m) {
+        const work = m[1].trim();
+        const assignee = m[2].trim();
+        multiSteps.push({
+          toolName: 'create_task',
+          promptText: `Create a task for ${assignee} to ${work}${sharedDeadline ? ` ${sharedDeadline}` : ''}`,
+          args: { title: work, assigneeName: assignee }
+        });
+      }
+    }
+    if (multiSteps.length >= 2) {
+      return {
+        abortedClarification: false,
+        modifyingPendingAction: false,
+        fromClarification: false,
+        steps: multiSteps
+      };
+    }
   }
 
   const clauses = splitIntoWorkflowClauses(message);

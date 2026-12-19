@@ -499,21 +499,26 @@ function resolveTask(text, tasks = [], memoryContext = {}) {
     if (byQuoted) return byQuoted;
   }
 
-  // Significant keyword overlap against task titles (>=2 keywords)
-  const stop = new Set(['assign', 'reassign', 'update', 'mark', 'complete', 'completed', 'delete', 'remove', 'task', 'status', 'priority', 'deadline', 'the', 'this', 'that', 'for', 'with', 'into']);
+  // Significant keyword overlap against task titles
+  const stop = new Set([
+    'assign', 'reassign', 'update', 'mark', 'complete', 'completed', 'delete', 'remove', 'cancel',
+    'task', 'status', 'priority', 'deadline', 'change', 'move', 'increase', 'raise', 'decrease',
+    'lower', 'put', 'hold', 'note', 'comment', 'add', 'the', 'this', 'that', 'for', 'with', 'into',
+    'from', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'tomorrow', 'today'
+  ]);
   const qWords = lower.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 4 && !stop.has(w));
-  if (qWords.length >= 2) {
+  if (qWords.length >= 1) {
     let best = null;
     let bestHits = 0;
     for (const t of tasks) {
       const tLower = String(t.title || '').toLowerCase();
       const hits = qWords.filter((w) => tLower.includes(w)).length;
-      if (hits >= 2 && hits > bestHits) {
+      if (hits > bestHits) {
         best = t;
         bestHits = hits;
       }
     }
-    if (best) return best;
+    if (best && (bestHits >= 2 || (qWords.length === 1 && bestHits === 1))) return best;
   }
 
   if (memoryContext?.lastTaskIds?.length) {
@@ -529,7 +534,7 @@ function resolveTask(text, tasks = [], memoryContext = {}) {
         if (ordTask) return ordTask;
       }
     }
-    if (/\b(this|that|the\s+task|it|that\s+one)\b/.test(lower)) {
+    if (/\b(this|that|the\s+task|it|that\s+one|current\s+task|just\s+created|the\s+deadline|the\s+priority)\b/.test(lower)) {
       const memTask = tasks.find((t) => String(t.id) === String(memoryContext.lastTaskIds[0]));
       if (memTask) return memTask;
     }

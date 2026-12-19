@@ -1046,6 +1046,19 @@ class ChatOrchestrator {
       registry: aiToolService.registry
     });
 
+    if (operatorPlan.executePendingAction && conv.pendingAction?.confirmationId) {
+      const confirmed = await this.confirmPendingAction(
+        {
+          conversationId: conv.id,
+          confirmationId: conv.pendingAction.confirmationId,
+          decision: operatorPlan.decision || 'confirm'
+        },
+        user
+      );
+      if (onChunk && confirmed?.message?.content) onChunk(confirmed.message.content);
+      return { conversation: confirmed.conversation, message: confirmed.message };
+    }
+
     if (operatorPlan.abortedClarification) {
       const cancelText = 'Cancelled the pending action request. How else can I assist with CentralOps operations?';
       if (onChunk) onChunk(cancelText);
@@ -1822,9 +1835,14 @@ class ChatOrchestrator {
       const memoryPatch = { pendingClarification: null };
       const taskIds = stepList.filter((s) => s.recordType === 'task' && s.recordId).map((s) => String(s.recordId));
       const meetingIds = stepList.filter((s) => s.recordType === 'meeting' && s.recordId).map((s) => String(s.recordId));
-      const empIds = stepList
-        .filter((s) => s.recordType === 'employee' && (s.record?.userId || s.recordId))
-        .map((s) => String(s.record?.userId || s.recordId));
+      const empIds = [
+        ...stepList
+          .filter((s) => s.recordType === 'employee' && (s.record?.userId || s.recordId))
+          .map((s) => String(s.record?.userId || s.recordId)),
+        ...stepList
+          .filter((s) => s.recordType === 'task' && s.record?.assignedTo)
+          .map((s) => String(s.record.assignedTo))
+      ];
       const teamIds = stepList.filter((s) => s.recordType === 'team' && s.recordId).map((s) => String(s.recordId));
       const incidentIds = stepList
         .filter((s) => (s.recordType === 'incident' || s.recordType === 'alert') && s.recordId)
