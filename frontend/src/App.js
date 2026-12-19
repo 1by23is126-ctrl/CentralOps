@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { NotificationProvider } from './context/NotificationContext';
 import { AIAssistantProvider } from './context/AIAssistantContext';
 import { ADMIN_ONLY, ADMIN_MANAGER } from './config/constants';
 
@@ -107,9 +108,11 @@ function App() {
       <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <ThemeProvider>
           <AuthProvider>
-            <AIAssistantProvider>
-              <AppRoutes />
-            </AIAssistantProvider>
+            <NotificationProvider>
+              <AIAssistantProvider>
+                <AppRoutes />
+              </AIAssistantProvider>
+            </NotificationProvider>
           </AuthProvider>
         </ThemeProvider>
       </Router>

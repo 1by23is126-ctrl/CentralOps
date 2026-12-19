@@ -714,6 +714,10 @@ function registerOperationsAndPlatformTools(registry) {
         .slice(0, 6)
         .map((p) => `| ${p.name} | ${p.status} | ${p.completionPercentage}% | ${p.overdueTasks ?? 0} |`)
         .join('\n');
+      const deptRows = (m.departmentBreakdown || dash.departmentPerformance || [])
+        .slice(0, 8)
+        .map((d) => `| ${d.department || d.name} | ${d.employeeCount ?? d.members ?? '—'} | ${d.activeTasks ?? d.openTasks ?? '—'} | ${d.overdueTasks ?? 0} | ${d.completionRate ?? '—'}% |`)
+        .join('\n');
       return {
         recordType: 'analytics',
         route: '/analytics',
@@ -721,7 +725,8 @@ function registerOperationsAndPlatformTools(registry) {
           `### Analytics & Business Intelligence (${String(user.role).toUpperCase()} Scope${args.department ? ` · ${args.department}` : ''})\n` +
           `- **Task Completion Rate**: **${m.completionRate ?? ov.completionRate ?? 0}%** (${m.completedTasks ?? 0}/${m.totalTasks ?? 0} tasks)\n` +
           `- **Active Overdue Tasks**: **${m.overdueTasks ?? 0}**\n` +
-          (projRows ? `\n| Project | Status | Completion | Overdue Tasks |\n|---|---|---|---|\n${projRows}` : ''),
+          (deptRows ? `\n**Department Workload & Overdue Distribution:**\n| Department | Staff | Active Tasks | Overdue | Completion |\n|---|---|---|---|---|\n${deptRows}\n` : '') +
+          (projRows ? `\n**Project Health:**\n| Project | Status | Completion | Overdue Tasks |\n|---|---|---|---|\n${projRows}` : ''),
         record: { bi, dashboard: dash }
       };
     }

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAIAssistant } from '../context/AIAssistantContext';
+import { useNotifications } from '../context/NotificationContext';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
 import BrandLogo from './BrandLogo';
@@ -33,8 +34,6 @@ import {
   UserGroupIcon,
   ChartBarIcon,
 } from '@heroicons/react/24/outline';
-
-const POLL_INTERVAL = 30000;
 
 const dropdownMotion = {
   initial: { opacity: 0, y: -6, scale: 0.97 },
@@ -80,32 +79,19 @@ const Navbar = ({ onMenuClick }) => {
   const [actionError, setActionError] = useState('');
   const [actionFeedback, setActionFeedback] = useState(null);
   const [actionForm, setActionForm] = useState({ title: '', message: '', severity: 'medium', department: 'all' });
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const pollRef = useRef(null);
+  const {
+    notifications,
+    unreadCount,
+    connected: realtimeConnected,
+    refreshNotifications: fetchNotifications,
+    markAsRead,
+    markAllAsRead: markAllRead,
+    deleteNotification: deleteNotif
+  } = useNotifications();
   const searchInputRef = useRef(null);
   const submittingActionRef = useRef(false);
   const busyActionRef = useRef(null);
   const feedbackTimerRef = useRef(null);
-
-  const fetchNotifications = useCallback(async () => {
-    try {
-      const [listRes, countRes] = await Promise.all([
-        api.get('/notifications'),
-        api.get('/notifications/unread-count'),
-      ]);
-      setNotifications(listRes.data.data.notifications || []);
-      setUnreadCount(countRes.data.data.count || 0);
-    } catch {
-      // Keep previous notifications on transient failure
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchNotifications();
-    pollRef.current = setInterval(fetchNotifications, POLL_INTERVAL);
-    return () => clearInterval(pollRef.current);
-  }, [fetchNotifications]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -182,16 +168,6 @@ const Navbar = ({ onMenuClick }) => {
     setSearchFocused(false);
     setSearchQuery('');
     navigate(path);
-  };
-
-  const markAsRead = async (id) => {
-    try { await api.put(`/notifications/${id}/read`); fetchNotifications(); } catch {}
-  };
-  const markAllRead = async () => {
-    try { await api.put('/notifications/mark-all-read'); fetchNotifications(); } catch {}
-  };
-  const deleteNotif = async (id) => {
-    try { await api.delete(`/notifications/${id}`); fetchNotifications(); } catch {}
   };
 
   const handleLogout = () => { logout(); navigate('/login'); };
@@ -647,10 +623,14 @@ const Navbar = ({ onMenuClick }) => {
             type="button"
             data-testid="notifications-bell"
             aria-label="Notifications"
+            title={realtimeConnected ? 'Notifications (Live Connected)' : 'Notifications (Reconnecting...)'}
             onClick={() => setShowNotifs(!showNotifs)}
             className={`${iconBtnClass} relative`}
           >
             <BellIcon className="w-4 h-4" />
+            {realtimeConnected && (
+              <span className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            )}
             {unreadCount > 0 && (
               <span data-testid="unread-count-badge" className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 bg-[#d4af37] text-black text-[9px] font-bold rounded-full flex items-center justify-center">
                 {unreadCount > 9 ? '9+' : unreadCount}

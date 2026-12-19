@@ -2,9 +2,9 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from './AuthContext';
+import { API_URL } from '../config/api';
 
 const AIAssistantContext = createContext(null);
-const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000/api';
 const STREAM_TIMEOUT_MS = 30000;
 
 export const AIAssistantProvider = ({ children }) => {
@@ -245,7 +245,7 @@ export const AIAssistantProvider = ({ children }) => {
 
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`${API_BASE}/ai/chat/stream`, {
+      const response = await fetch(`${API_URL}/ai/chat/stream`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

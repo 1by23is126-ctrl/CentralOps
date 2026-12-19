@@ -9,6 +9,7 @@ const {
   resolveTimeWindow,
   resolveMeeting,
   resolveAlert,
+  resolveEmployee,
   resolveMultipleEmployees,
   resolveRelevantManagers
 } = require('../nlEntityResolver');
@@ -368,8 +369,26 @@ function registerMeetingAlertExtendedTools(registry) {
           : /\bannouncements?\b/.test(lower)
             ? 'INTERNAL_ANNOUNCEMENT'
             : null);
-      const status = args.status || (/\bresolved\b/.test(lower) ? 'resolved' : /\bactive\b/.test(lower) ? 'active' : null);
-      const severity = args.severity || (/\bhigh\b/.test(lower) ? 'high' : /\bmedium\b/.test(lower) ? 'medium' : /\blow\b/.test(lower) ? 'low' : null);
+      const status =
+        args.status ||
+        (/\bunresolved\b|\bopen\b/.test(lower)
+          ? 'unresolved'
+          : /\bresolved\b/.test(lower)
+            ? 'resolved'
+            : /\bactive\b/.test(lower)
+              ? 'active'
+              : null);
+      const severity =
+        args.severity ||
+        (/\bcritical\b/.test(lower)
+          ? 'critical'
+          : /\bhigh\b/.test(lower)
+            ? 'high'
+            : /\bmedium\b/.test(lower)
+              ? 'medium'
+              : /\blow\b/.test(lower)
+                ? 'low'
+                : null);
       const unackOnly = /\bunacknowledged\b/.test(lower);
       return {
         actionLabel: 'Search Alerts & Incidents',
@@ -381,8 +400,14 @@ function registerMeetingAlertExtendedTools(registry) {
       const scoped = data || (await scopedContextService.loadScopedWorkspaceData(user));
       let list = [...(scoped.alerts || [])];
       if (args.type) list = list.filter((a) => a.type === args.type);
-      if (args.status) list = list.filter((a) => a.status === args.status);
-      if (args.severity) list = list.filter((a) => a.severity === args.severity);
+      if (args.status === 'unresolved') {
+        list = list.filter(
+          (a) => a.status !== 'resolved' && !['resolved', 'closed'].includes(String(a.lifecycleStatus || '').toLowerCase())
+        );
+      } else if (args.status) {
+        list = list.filter((a) => a.status === args.status);
+      }
+      if (args.severity) list = list.filter((a) => String(a.severity || '').toLowerCase() === String(args.severity).toLowerCase());
       if (args.unackOnly) list = list.filter((a) => !a.acknowledged);
       if (list.length === 0) {
         return {
@@ -423,6 +448,9 @@ function registerMeetingAlertExtendedTools(registry) {
       const priorSlaOutput = [...(priorImmediateOutputs || [])]
         .reverse()
         .find((o) => o?.recordType === 'incident_sla' && o?.record);
+      const priorTasksOutput = [...(priorImmediateOutputs || [])]
+        .reverse()
+        .find((o) => o?.recordType === 'tasks' && Array.isArray(o?.record));
       const fallbackDept = lastIncident?.args?.department || null;
 
       let recipients = [];
@@ -431,6 +459,22 @@ function registerMeetingAlertExtendedTools(registry) {
       if (Array.isArray(args.userIds) && args.userIds.length > 0) {
         const set = new Set(args.userIds.map(String));
         recipients = (data.employees || []).filter((e) => e.status !== 'inactive' && set.has(String(e.userId)));
+      } else if (priorTasksOutput?.record) {
+        const matchedTasks = priorTasksOutput.record;
+        if (matchedTasks.length === 0) {
+          return { skipConfirmationProposal: true };
+        }
+        const assigneeIds = new Set(matchedTasks.map((t) => t.assignedTo).filter(Boolean).map(String));
+        recipients = (data.employees || []).filter((e) => e.status !== 'inactive' && assigneeIds.has(String(e.userId)));
+        if (recipients.length === 0) {
+          throw new ClarificationError(
+            `Found ${matchedTasks.length} matching task(s), but none have an active assigned employee to notify.`,
+            { toolName: 'notify_users', missingFields: ['recipients'] }
+          );
+        }
+        const taskLabels = matchedTasks.slice(0, 6).map((t) => `#${t.id} ${t.title}`).join('; ');
+        derivedTitle = `Overdue Task Reminder (${matchedTasks.length} task${matchedTasks.length > 1 ? 's' : ''})`;
+        derivedMessage = `Please review and update your pending/overdue task(s): ${taskLabels}`;
       } else if (priorSlaOutput?.record) {
         const sla = priorSlaOutput.record;
         const lower = String(promptText || '').toLowerCase();
@@ -601,6 +645,244 @@ function registerMeetingAlertExtendedTools(registry) {
           (participantLines.length ? `\n**Participant Statuses:**\n${participantLines.join('\n')}\n` : '') +
           (conflictLines.length ? `\n**Conflicts:**\n${conflictLines.join('\n')}\n` : '') +
           (altLines.length ? `\n**Candidate Time Windows:**\n${altLines.join('\n')}` : ''),
+        record: res
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'create_google_meet_link',
+    module: 'meetings',
+    label: 'Generate Google Meet Link',
+    description: 'Create or retrieve a verified Google Meet conference link for an existing meeting or instant session.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string' }
+      }
+    },
+    async prepare({ promptText, args, data, memoryContext, user, ClarificationError }) {
+      let meeting =
+        (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
+        resolveMeeting(promptText, data.meetings, memoryContext, { user, data });
+
+      if (!meeting) {
+        const scheduledWithoutLink = (data.meetings || []).filter((m) => m.status === 'scheduled' && !m.meetingLink);
+        const candidates = scheduledWithoutLink.length > 0 ? scheduledWithoutLink : (data.meetings || []).filter((m) => m.status === 'scheduled');
+        if (candidates.length === 0) {
+          throw new ClarificationError(
+            'There are no scheduled meetings to attach a Google Meet link to. Would you like me to schedule a new meeting with Google Meet? Tell me the topic, date, and time.',
+            { toolName: 'schedule_meeting', missingFields: ['title', 'date', 'startTime'] }
+          );
+        }
+        const listStr = candidates.slice(0, 5).map((m) => `#${m.id} (${m.title} on ${m.date})`).join(', ');
+        throw new ClarificationError(
+          `Which meeting should I generate a Google Meet link for? Upcoming meetings: ${listStr}.`,
+          { toolName: 'create_google_meet_link', missingFields: ['meetingId'] }
+        );
+      }
+
+      return {
+        actionLabel: 'Generate Google Meet Link',
+        summary: `Generate and verify a Google Meet conference link for meeting #${meeting.id} ("${meeting.title}").`,
+        reasoning: `Resolved meeting #${meeting.id}.`,
+        warnings: [],
+        args: { meetingId: String(meeting.id) }
+      };
+    },
+    async execute({ args, user }) {
+      const { meeting, warnings } = await meetingService.retryCalendarSync(String(args.meetingId), user);
+      if (!meeting.meetingLink) {
+        return {
+          recordType: 'meeting',
+          recordId: meeting.id,
+          route: '/meetings',
+          message: `Google Calendar sync attempted for meeting #${meeting.id} ("${meeting.title}"), but no Google Meet link was returned. Sync status: ${meeting.syncStatus}. ${warnings?.[0] || 'Check Google Calendar OAuth connection in Meetings.'}`,
+          warnings,
+          record: meeting
+        };
+      }
+      return {
+        recordType: 'meeting',
+        recordId: meeting.id,
+        route: '/meetings',
+        message: `Google Meet link verified for meeting #${meeting.id} ("${meeting.title}"): ${meeting.meetingLink}`,
+        warnings,
+        record: meeting
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'update_meeting_participants',
+    module: 'meetings',
+    label: 'Update Meeting Participants',
+    description: 'Add or remove participants (internal employees or external emails) on an existing meeting and sync Google Calendar.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string' },
+        addUserIds: { type: 'array', items: { type: 'string' } },
+        removeUserIds: { type: 'array', items: { type: 'string' } },
+        addEmails: { type: 'array', items: { type: 'string' } }
+      },
+      required: ['meetingId']
+    },
+    async prepare({ promptText, args, data, memoryContext, user, ClarificationError }) {
+      const meeting =
+        (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
+        resolveMeeting(promptText, data.meetings, memoryContext, { user, data });
+      if (!meeting) {
+        throw new ClarificationError('Which meeting should I update participants for? Specify its ID or title.', {
+          toolName: 'update_meeting_participants',
+          missingFields: ['meetingId']
+        });
+      }
+
+      const lower = String(promptText || '').toLowerCase();
+      const addUserIds = Array.isArray(args.addUserIds) ? [...args.addUserIds] : [];
+      const removeUserIds = Array.isArray(args.removeUserIds) ? [...args.removeUserIds] : [];
+      const addEmails = Array.isArray(args.addEmails) ? [...args.addEmails] : [];
+
+      if (addUserIds.length === 0 && removeUserIds.length === 0) {
+        const isRemove = /\bremove\b|\bdrop\b|\buninvite\b/.test(lower);
+        const ordMap = { first: 0, '1st': 0, second: 1, '2nd': 1, third: 2, '3rd': 2, fourth: 3, '4th': 3 };
+        const ordMatch = lower.match(/\b(first|1st|second|2nd|third|3rd|fourth|4th)\s+participant\b/);
+        if (isRemove && ordMatch && Array.isArray(meeting.participants)) {
+          const targetId = meeting.participants[ordMap[ordMatch[1]]];
+          if (targetId) removeUserIds.push(String(targetId));
+        } else {
+          const emp = resolveEmployee(promptText, data.employees || [], memoryContext);
+          if (emp.employee) {
+            if (isRemove) removeUserIds.push(String(emp.employee.userId));
+            else addUserIds.push(String(emp.employee.userId));
+          }
+        }
+      }
+
+      if (addEmails.length === 0) {
+        const emailMatches = String(promptText || '').match(/\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi) || [];
+        addEmails.push(...emailMatches);
+      }
+
+      if (addUserIds.length === 0 && removeUserIds.length === 0 && addEmails.length === 0) {
+        throw new ClarificationError(
+          `Which participant should I add or remove from meeting #${meeting.id} ("${meeting.title}")?`,
+          { toolName: 'update_meeting_participants', missingFields: ['participants'], draftArgs: { meetingId: String(meeting.id) } }
+        );
+      }
+
+      const addNames = addUserIds.map((id) => data.employeeNameByUserId.get(String(id)) || id);
+      const remNames = removeUserIds.map((id) => data.employeeNameByUserId.get(String(id)) || id);
+      const descParts = [];
+      if (addNames.length) descParts.push(`add ${addNames.join(', ')}`);
+      if (addEmails.length) descParts.push(`invite ${addEmails.join(', ')}`);
+      if (remNames.length) descParts.push(`remove ${remNames.join(', ')}`);
+
+      return {
+        actionLabel: 'Update Meeting Participants',
+        summary: `Update meeting #${meeting.id} ("${meeting.title}"): ${descParts.join('; ')} and sync Google Calendar.`,
+        reasoning: `Resolved meeting #${meeting.id} and participant changes.`,
+        warnings: [],
+        args: { meetingId: String(meeting.id), addUserIds, removeUserIds, addEmails }
+      };
+    },
+    async execute({ args, user }) {
+      const res = await meetingService.updateMeetingParticipants(
+        String(args.meetingId),
+        {
+          addUserIds: args.addUserIds || [],
+          removeUserIds: args.removeUserIds || [],
+          addEmails: args.addEmails || []
+        },
+        user
+      );
+      return {
+        recordType: 'meeting',
+        recordId: res.meeting.id,
+        route: '/meetings',
+        message: `Updated participants for meeting #${res.meeting.id} ("${res.meeting.title}") (Sync: ${res.meeting.syncStatus}).`,
+        warnings: res.warnings || [],
+        record: res.meeting
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'verify_meeting_sync',
+    module: 'meetings',
+    label: 'Verify Meeting CentralOps & Google Calendar Sync',
+    description: 'Verify that a meeting exists in both CentralOps and Google Calendar and inspect its Google Meet link status.',
+    allowedRoles: ['admin', 'manager', 'employee'],
+    kind: 'query',
+    requiresConfirmation: false,
+    riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string' }
+      },
+      required: ['meetingId']
+    },
+    async prepare({ promptText, args, data, memoryContext, user, ClarificationError }) {
+      const meeting =
+        (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
+        resolveMeeting(promptText, data.meetings, memoryContext, { user, data });
+      if (!meeting) {
+        throw new ClarificationError('Which meeting should I verify in CentralOps and Google Calendar?', {
+          toolName: 'verify_meeting_sync',
+          missingFields: ['meetingId']
+        });
+      }
+      return {
+        actionLabel: 'Verify Meeting Sync',
+        summary: `Verify meeting #${meeting.id} ("${meeting.title}") across CentralOps and Google Calendar`,
+        args: { meetingId: String(meeting.id) }
+      };
+    },
+    async execute({ args, user }) {
+      const v = await meetingService.verifyMeetingSync(String(args.meetingId), user);
+      return {
+        recordType: 'meeting_verification',
+        recordId: v.meetingId,
+        route: '/meetings',
+        message:
+          `### Sync Verification: Meeting #${v.meetingId} — **${v.title}**\n` +
+          `- **CentralOps Record**: Present (${v.date} ${v.startTime}–${v.endTime})\n` +
+          `- **Google Calendar Event**: ${v.existsInGoogleCalendar ? `Verified (${v.googleEventId})` : `Not verified (${v.reason || v.syncStatus})`}\n` +
+          `- **Google Meet Link**: ${v.meetUrl || 'Not generated'} (Status: \`${v.meetStatus}\`)`,
+        record: v
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'sync_google_calendar_events',
+    module: 'meetings',
+    label: 'Two-Way Google Calendar Sync',
+    description: 'Pull incremental changes from connected Google Calendar into CentralOps using sync tokens.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: false,
+    riskLevel: 'low',
+    async execute({ user }) {
+      const res = await meetingService.syncFromGoogleCalendar(user.id);
+      return {
+        recordType: 'google_sync',
+        route: '/meetings',
+        message:
+          `### Two-Way Google Calendar Sync Completed\n` +
+          `- **Changes Reconciled**: ${res.syncedCount} (${res.updatedMeetings.length} updated, ${res.cancelledMeetings.length} cancelled)\n` +
+          `- **Sync Mode**: ${res.fullSyncPerformed ? 'Full sync (sync token initialized)' : 'Incremental sync token'}` +
+          (res.recoveredFromExpiredSyncToken ? ' (recovered from expired sync token)' : ''),
         record: res
       };
     }

@@ -149,8 +149,9 @@ function resolveTimeWindow(text, { defaultStart = '10:00', defaultDurationMin = 
     }
   }
 
-  const durMinMatch = raw.match(/\bfor\s+(\d{1,3})\s*(?:min|mins|minutes)\b/i);
-  const durHrMatch = raw.match(/\bfor\s+(\d(?:\.\d)?)\s*(?:hr|hrs|hour|hours)\b/i);
+  const durMinMatch = raw.match(/\b(?:for\s+)?(\d{1,3})\s*(?:min|mins|minutes?)\b/i);
+  const durHrMatch = raw.match(/\b(?:for\s+)?(\d(?:\.\d)?)\s*(?:hr|hrs|hours?)\b/i);
+  const durationExplicit = Boolean(durMinMatch || durHrMatch);
   const durationMin = durMinMatch
     ? Math.max(15, Math.min(480, Number(durMinMatch[1])))
     : durHrMatch
@@ -158,7 +159,7 @@ function resolveTimeWindow(text, { defaultStart = '10:00', defaultDurationMin = 
       : defaultDurationMin;
 
   if (/\bat\s+noon\b/i.test(raw)) {
-    return { startTime: '12:00', endTime: addMinutesToHHMM('12:00', durationMin), explicit: true };
+    return { startTime: '12:00', endTime: addMinutesToHHMM('12:00', durationMin), explicit: true, durationMin, durationExplicit };
   }
 
   const match24 = raw.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
@@ -167,7 +168,9 @@ function resolveTimeWindow(text, { defaultStart = '10:00', defaultDurationMin = 
     return {
       startTime,
       endTime: addMinutesToHHMM(startTime, durationMin),
-      explicit: true
+      explicit: true,
+      durationMin,
+      durationExplicit
     };
   }
 
@@ -178,7 +181,9 @@ function resolveTimeWindow(text, { defaultStart = '10:00', defaultDurationMin = 
       return {
         startTime,
         endTime: addMinutesToHHMM(startTime, durationMin),
-        explicit: true
+        explicit: true,
+        durationMin,
+        durationExplicit
       };
     }
   }
@@ -186,7 +191,9 @@ function resolveTimeWindow(text, { defaultStart = '10:00', defaultDurationMin = 
   return {
     startTime: defaultStart,
     endTime: addMinutesToHHMM(defaultStart, durationMin),
-    explicit: false
+    explicit: false,
+    durationMin,
+    durationExplicit
   };
 }
 
@@ -388,6 +395,32 @@ function resolveMeeting(text, meetings = [], memoryContext = {}, { user = null, 
   );
   if (byTitle) return byTitle;
 
+  // Explicit ordinal reference: "the second meeting", "2nd meeting", "first meeting", "third meeting"
+  const ordinalMap = {
+    first: 0, '1st': 0,
+    second: 1, '2nd': 1,
+    third: 2, '3rd': 2,
+    fourth: 3, '4th': 3,
+    fifth: 4, '5th': 4
+  };
+  const ordMatch = lower.match(/\b(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th)\s+(?:scheduled\s+)?meeting\b/);
+  if (ordMatch) {
+    const idx = ordinalMap[ordMatch[1]];
+    if (Array.isArray(memoryContext?.lastMeetingIds) && memoryContext.lastMeetingIds.length > idx) {
+      const memMtg = meetings.find((m) => String(m.id) === String(memoryContext.lastMeetingIds[idx]));
+      if (memMtg) return memMtg;
+    }
+    const scheduled = [...meetings]
+      .filter((m) => m.status === 'scheduled')
+      .sort((a, b) => {
+        const ta = new Date(`${String(a.date).slice(0, 10)}T${a.startTime || '00:00'}`).getTime();
+        const tb = new Date(`${String(b.date).slice(0, 10)}T${b.startTime || '00:00'}`).getTime();
+        return ta - tb;
+      });
+    if (scheduled[idx]) return scheduled[idx];
+    if (meetings[idx]) return meetings[idx];
+  }
+
   // Ordinal / temporal / topic selector: e.g. "my next engineering meeting", "next meeting", "upcoming standup"
   if (/\b(next|upcoming|earliest|first|previous|last|latest)\b/.test(lower)) {
     const isPastLookup = /\b(previous|last|latest)\b/.test(lower);
@@ -545,6 +578,20 @@ function resolveAlert(text, alerts = [], memoryContext = {}) {
   if (/\b(this|that|the)\s+(alert|incident|announcement|issue)\b|\bit\b/.test(lower) && memoryContext?.lastAlertIds?.length) {
     const memAlert = alerts.find((a) => String(a.id) === String(memoryContext.lastAlertIds[0]));
     if (memAlert) return memAlert;
+  }
+
+  if (/\b(oldest|earliest)\s+(?:unresolved|open|active|critical)?\s*(?:alert|incident)\b/.test(lower)) {
+    const wantCritical = /\bcritical\b/.test(lower);
+    const unresolved = alerts
+      .filter((a) => {
+        if (a.status === 'resolved' || ['resolved', 'closed'].includes(String(a.lifecycleStatus || '').toLowerCase())) {
+          return false;
+        }
+        if (wantCritical && String(a.severity).toLowerCase() !== 'critical') return false;
+        return a.type === 'INCIDENT_REPORT' || /\bincident\b/.test(lower);
+      })
+      .sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
+    if (unresolved.length > 0) return unresolved[0];
   }
 
   if (/\b(latest|most\s+recent|last|this|current)\s+(alert|incident|announcement)\b/.test(lower)) {

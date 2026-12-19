@@ -738,6 +738,11 @@ class MeetingService {
       location: meetingData.location || 'Virtual',
       organizer: createdBy,
       participants: activeParticipantIds,
+      externalAttendees: Array.isArray(meetingData.externalAttendees) ? meetingData.externalAttendees : [],
+      reminders: Array.isArray(meetingData.reminders) && meetingData.reminders.length > 0 ? meetingData.reminders : [1440, 60, 15],
+      sentReminders: [],
+      ...(meetingData.recurrence ? { recurrence: meetingData.recurrence, isRecurring: true } : {}),
+      ...(meetingData.seriesId ? { seriesId: meetingData.seriesId } : {}),
       agenda: meetingData.agenda || [],
       notes: meetingData.notes || '',
       status: 'scheduled',
@@ -790,12 +795,44 @@ class MeetingService {
       }
     }
 
+    let organizerName = 'Organizer';
+    try {
+      const orgUser = await dbService.findById('users', createdMeeting.organizer);
+      if (orgUser?.name) organizerName = orgUser.name;
+    } catch (_) {}
+
+    const meetingUrl = `/meetings?meetingId=${createdMeeting.id}`;
+    const hasMeetLink = Boolean(createdMeeting.meetingLink);
+    const locationText = hasMeetLink
+      ? `Google Meet (${createdMeeting.meetingLink})`
+      : createdMeeting.location || 'See meeting details';
+
     for (const participantId of activeParticipantIds) {
       notificationService.createNotification(participantId, {
         type: 'info',
         category: 'meeting',
-        title: 'New meeting invitation',
-        message: `"${createdMeeting.title}" on ${new Date(createdMeeting.date).toLocaleDateString()} at ${createdMeeting.startTime}`,
+        priority: 'normal',
+        title: `New Meeting Scheduled: ${createdMeeting.title}`,
+        message: `Organizer: ${organizerName} · ${createdMeeting.date} at ${createdMeeting.startTime}–${createdMeeting.endTime} · ${locationText}`,
+        actionUrl: meetingUrl,
+        actions: [
+          { label: 'VIEW MEETING', action: 'navigate', url: meetingUrl },
+          ...(hasMeetLink ? [{ label: 'JOIN MEETING', action: 'external_link', url: createdMeeting.meetingLink }] : []),
+          ...(createdMeeting.googleCalendarHtmlLink
+            ? [{ label: 'ADD TO CALENDAR', action: 'external_link', url: createdMeeting.googleCalendarHtmlLink }]
+            : [])
+        ],
+        sender: { id: String(createdMeeting.organizer), name: organizerName },
+        idempotencyKey: `meeting_created:${createdMeeting.id}:${participantId}`,
+        metadata: {
+          meetingId: String(createdMeeting.id),
+          meetingLink: createdMeeting.meetingLink || null,
+          googleCalendarHtmlLink: createdMeeting.googleCalendarHtmlLink || null,
+          location: createdMeeting.location || null,
+          date: createdMeeting.date,
+          startTime: createdMeeting.startTime,
+          endTime: createdMeeting.endTime
+        }
       }).catch(() => {});
     }
 
@@ -1138,6 +1175,73 @@ class MeetingService {
       details: { updates: safeUpdates }
     });
 
+    // Dispatch meeting update / reschedule / cancel / location / description notifications
+    const notifyTargets = Array.from(
+      new Set([...(updatedMeeting.participants || []), updatedMeeting.organizer].map(String).filter(Boolean))
+    ).filter((uid) => uid !== String(updatedBy));
+
+    const meetingUrl = `/meetings?meetingId=${id}`;
+    if (safeUpdates.status === 'cancelled' && existing.status !== 'cancelled') {
+      notificationService.createNotificationsForUsers(notifyTargets, {
+        type: 'warning',
+        category: 'meeting',
+        priority: 'high',
+        title: `Meeting Cancelled: ${updatedMeeting.title}`,
+        message: `"${updatedMeeting.title}" scheduled for ${updatedMeeting.date} at ${updatedMeeting.startTime} has been cancelled.`,
+        actionUrl: meetingUrl,
+        idempotencyKey: `meeting_cancelled:${id}`,
+        metadata: { meetingId: String(id) }
+      }).catch(() => {});
+    } else {
+      const timeChanged =
+        (safeUpdates.date !== undefined && safeUpdates.date !== existing.date) ||
+        (safeUpdates.startTime !== undefined && safeUpdates.startTime !== existing.startTime) ||
+        (safeUpdates.endTime !== undefined && safeUpdates.endTime !== existing.endTime);
+      const locChanged = safeUpdates.location !== undefined && safeUpdates.location !== existing.location;
+      const descChanged = safeUpdates.description !== undefined && safeUpdates.description !== existing.description;
+
+      if (timeChanged) {
+        notificationService.createNotificationsForUsers(notifyTargets, {
+          type: 'warning',
+          category: 'meeting',
+          priority: 'high',
+          title: `Meeting Rescheduled: ${updatedMeeting.title}`,
+          message: `"${updatedMeeting.title}" moved to ${updatedMeeting.date} at ${updatedMeeting.startTime}–${updatedMeeting.endTime}.`,
+          actionUrl: meetingUrl,
+          actions: [
+            { label: 'VIEW MEETING', action: 'navigate', url: meetingUrl },
+            ...(updatedMeeting.meetingLink
+              ? [{ label: 'JOIN MEETING', action: 'external_link', url: updatedMeeting.meetingLink }]
+              : [])
+          ],
+          idempotencyKey: `meeting_rescheduled:${id}:${updatedMeeting.date}:${updatedMeeting.startTime}`,
+          metadata: { meetingId: String(id), meetingLink: updatedMeeting.meetingLink || null }
+        }).catch(() => {});
+      } else if (locChanged) {
+        notificationService.createNotificationsForUsers(notifyTargets, {
+          type: 'info',
+          category: 'meeting',
+          priority: 'high',
+          title: `Meeting Location Changed: ${updatedMeeting.title}`,
+          message: `New location for "${updatedMeeting.title}": ${updatedMeeting.location || 'Updated'}`,
+          actionUrl: meetingUrl,
+          idempotencyKey: `meeting_loc:${id}:${updatedMeeting.updatedAt}`,
+          metadata: { meetingId: String(id), location: updatedMeeting.location }
+        }).catch(() => {});
+      } else if (descChanged) {
+        notificationService.createNotificationsForUsers(notifyTargets, {
+          type: 'info',
+          category: 'meeting',
+          priority: 'normal',
+          title: `Meeting Updated: ${updatedMeeting.title}`,
+          message: `Description/agenda updated for "${updatedMeeting.title}" on ${updatedMeeting.date}.`,
+          actionUrl: meetingUrl,
+          idempotencyKey: `meeting_desc:${id}:${updatedMeeting.updatedAt}`,
+          metadata: { meetingId: String(id) }
+        }).catch(() => {});
+      }
+    }
+
     const [enriched] = await this.enrichMeetingsWithDetails([updatedMeeting]);
     return { meeting: enriched, warnings };
   }
@@ -1159,6 +1263,22 @@ class MeetingService {
     }
 
     await dbService.delete(COLLECTION, id);
+
+    const notifyTargets = Array.from(
+      new Set([...(meeting.participants || []), meeting.organizer].map(String).filter(Boolean))
+    ).filter((uid) => uid !== String(deletedBy));
+    if (notifyTargets.length > 0) {
+      notificationService.createNotificationsForUsers(notifyTargets, {
+        type: 'warning',
+        category: 'meeting',
+        priority: 'high',
+        title: `Meeting Cancelled: ${meeting.title}`,
+        message: `"${meeting.title}" on ${meeting.date} at ${meeting.startTime} has been cancelled.`,
+        actionUrl: '/meetings',
+        idempotencyKey: `meeting_deleted:${id}`,
+        metadata: { meetingId: String(id) }
+      }).catch(() => {});
+    }
 
     await auditService.log({
       action: 'MEETING_DELETED',
@@ -1197,6 +1317,214 @@ class MeetingService {
       const meetingDateTime = new Date(`${this.normalizeDate(m.date)}T${m.startTime}`);
       return meetingDateTime > now && m.status === 'scheduled';
     });
+  }
+
+  /**
+   * Two-way incremental sync: pulls Google Calendar changes and reconciles them into CentralOps.
+   */
+  async syncFromGoogleCalendar(userId, options = {}) {
+    const changes = await googleCalendarService.listCalendarChanges(userId, options);
+    const allMeetings = await dbService.findAll(COLLECTION);
+
+    const updatedMeetings = [];
+    const cancelledMeetings = [];
+
+    for (const ev of changes.items || []) {
+      const priv = ev?.extendedProperties?.private || {};
+      const matched = allMeetings.find(
+        (m) =>
+          (ev.id && m.googleEventId && String(m.googleEventId) === String(ev.id)) ||
+          (priv.centralOpsMeetingId && String(m.id) === String(priv.centralOpsMeetingId)) ||
+          (priv.centralOpsSyncId && m.syncRequestId && String(m.syncRequestId) === String(priv.centralOpsSyncId))
+      );
+
+      if (!matched) continue;
+
+      if (ev.status === 'cancelled' && matched.status !== 'cancelled') {
+        const updated = await dbService.update(COLLECTION, matched.id, {
+          status: 'cancelled',
+          syncStatus: 'SYNCED',
+          syncError: null,
+          lastSyncedAt: new Date().toISOString()
+        });
+        cancelledMeetings.push(updated);
+        for (const pid of matched.participants || []) {
+          notificationService.createNotification(pid, {
+            type: 'warning',
+            category: 'meeting',
+            title: 'Meeting cancelled via Google Calendar',
+            message: `"${matched.title}" on ${matched.date} at ${matched.startTime} was cancelled in Google Calendar.`
+          }).catch(() => {});
+        }
+        await auditService.log({
+          action: 'MEETING_SYNCED_FROM_GOOGLE',
+          performedBy: userId,
+          targetResource: 'meetings',
+          targetId: matched.id,
+          details: { change: 'cancelled', googleEventId: ev.id }
+        });
+        continue;
+      }
+
+      if (ev.status && ev.status !== 'cancelled') {
+        const patch = {
+          syncStatus: 'SYNCED',
+          syncError: null,
+          lastSyncedAt: new Date().toISOString(),
+          ...(ev.htmlLink ? { googleCalendarHtmlLink: ev.htmlLink } : {})
+        };
+        let changed = false;
+
+        if (ev.summary && ev.summary !== matched.title) {
+          patch.title = ev.summary;
+          changed = true;
+        }
+        if (ev.location && ev.location !== matched.location) {
+          patch.location = ev.location;
+          changed = true;
+        }
+        if (ev.start?.dateTime && ev.end?.dateTime) {
+          const newDate = String(ev.start.dateTime).slice(0, 10);
+          const newStart = String(ev.start.dateTime).slice(11, 16);
+          const newEnd = String(ev.end.dateTime).slice(11, 16);
+          if (newDate !== matched.date || newStart !== matched.startTime || newEnd !== matched.endTime) {
+            patch.date = newDate;
+            patch.startTime = newStart;
+            patch.endTime = newEnd;
+            changed = true;
+          }
+        }
+        const meetDetails = googleCalendarService.extractMeetDetails(ev);
+        if (meetDetails.meetUrl && meetDetails.meetUrl !== matched.meetingLink) {
+          patch.meetingLink = meetDetails.meetUrl;
+          patch.meetStatus = 'ready';
+          changed = true;
+        }
+
+        if (changed) {
+          const updated = await dbService.update(COLLECTION, matched.id, patch);
+          updatedMeetings.push(updated);
+          for (const pid of matched.participants || []) {
+            notificationService.createNotification(pid, {
+              type: 'info',
+              category: 'meeting',
+              title: 'Meeting updated via Google Calendar',
+              message: `"${updated.title}" was updated in Google Calendar (${updated.date} ${updated.startTime}–${updated.endTime}).`
+            }).catch(() => {});
+          }
+          await auditService.log({
+            action: 'MEETING_SYNCED_FROM_GOOGLE',
+            performedBy: userId,
+            targetResource: 'meetings',
+            targetId: matched.id,
+            details: { change: 'updated', googleEventId: ev.id, fields: Object.keys(patch) }
+          });
+        }
+      }
+    }
+
+    return {
+      syncedCount: updatedMeetings.length + cancelledMeetings.length,
+      updatedMeetings,
+      cancelledMeetings,
+      nextSyncToken: changes.nextSyncToken || null,
+      fullSyncPerformed: Boolean(changes.fullSyncPerformed),
+      recoveredFromExpiredSyncToken: Boolean(changes.recoveredFromExpiredSyncToken)
+    };
+  }
+
+  /**
+   * Verifies that a meeting exists in both CentralOps and Google Calendar.
+   */
+  async verifyMeetingSync(meetingId, actingUser) {
+    const meeting = await this.getMeetingByIdForUser(meetingId, actingUser);
+    const ownerUserId = meeting.googleOwnerUserId || meeting.organizer || actingUser.id;
+    let googleCheck;
+    try {
+      googleCheck = await googleCalendarService.verifyEventExists(ownerUserId, meeting);
+    } catch (err) {
+      googleCheck = {
+        existsInCentralOps: true,
+        existsInGoogleCalendar: false,
+        reason: err.message || 'Failed to verify Google Calendar event.'
+      };
+    }
+
+    return {
+      meetingId: String(meeting.id),
+      title: meeting.title,
+      date: meeting.date,
+      startTime: meeting.startTime,
+      endTime: meeting.endTime,
+      syncStatus: meeting.syncStatus,
+      meetStatus: meeting.meetStatus,
+      meetingLink: meeting.meetingLink || null,
+      ...googleCheck
+    };
+  }
+
+  /**
+   * Adds or removes participants on an existing meeting and synchronizes Google Calendar + notifications.
+   */
+  async updateMeetingParticipants(meetingId, { addUserIds = [], removeUserIds = [], addEmails = [] } = {}, actingUser) {
+    const existing = await this.getMeetingById(meetingId);
+    if (actingUser.role === 'manager' && String(existing.organizer) !== String(actingUser.id)) {
+      const error = new Error('You can only update participants for meetings you organized');
+      error.statusCode = 403;
+      throw error;
+    }
+
+    const currentIds = new Set((existing.participants || []).map(String));
+    const addedIds = [];
+    const removedIds = [];
+
+    for (const uid of addUserIds) {
+      const s = String(uid);
+      if (!currentIds.has(s)) {
+        currentIds.add(s);
+        addedIds.push(s);
+      }
+    }
+    for (const uid of removeUserIds) {
+      const s = String(uid);
+      if (currentIds.has(s)) {
+        currentIds.delete(s);
+        removedIds.push(s);
+      }
+    }
+
+    const nextIds = Array.from(currentIds);
+    await this.enforceManagerParticipantScope(nextIds, actingUser);
+
+    const validExtraEmails = (addEmails || [])
+      .map((e) => String(e || '').trim().toLowerCase())
+      .filter((e) => EMAIL_REGEX.test(e));
+    const nextExternal = Array.from(new Set([...(existing.externalAttendees || []), ...validExtraEmails]));
+
+    const result = await this.updateMeeting(
+      meetingId,
+      { participants: nextIds, externalAttendees: nextExternal },
+      actingUser
+    );
+
+    for (const uid of addedIds) {
+      notificationService.createNotification(uid, {
+        type: 'info',
+        category: 'meeting',
+        title: 'Added to meeting',
+        message: `You were added to "${existing.title}" on ${existing.date} at ${existing.startTime}${result.meeting.meetingLink ? ` · Meet: ${result.meeting.meetingLink}` : ''}.`
+      }).catch(() => {});
+    }
+    for (const uid of removedIds) {
+      notificationService.createNotification(uid, {
+        type: 'info',
+        category: 'meeting',
+        title: 'Removed from meeting',
+        message: `You were removed from "${existing.title}" on ${existing.date}.`
+      }).catch(() => {});
+    }
+
+    return { ...result, addedIds, removedIds };
   }
 }
 

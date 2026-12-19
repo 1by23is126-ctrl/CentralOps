@@ -30,6 +30,7 @@ const updateMeetingValidation = [
 
 // Public OAuth callback redirected by Google (validated via signed JWT state parameter)
 router.get('/google/oauth/callback', meetingController.handleGoogleOAuthCallback);
+router.post('/google/webhook', meetingController.handleGoogleWebhook);
 
 router.use(authenticate);
 
@@ -37,6 +38,7 @@ router.use(authenticate);
 router.get('/google/status', authorize('admin', 'manager'), meetingController.getGoogleStatus);
 router.get('/google/oauth/url', authorize('admin', 'manager'), meetingController.getGoogleOAuthUrl);
 router.post('/google/disconnect', authorize('admin', 'manager'), meetingController.disconnectGoogle);
+router.post('/google/sync', authorize('admin', 'manager'), meetingController.syncFromGoogle);
 
 // Eligible invitees & participant FreeBusy availability (Admin & Manager)
 router.get('/invitees', authorize('admin', 'manager'), meetingController.getEligibleInvitees);
@@ -68,5 +70,7 @@ router.post('/', authorize('admin', 'manager'), createMeetingValidation, meeting
 router.put('/:id', authorize('admin', 'manager'), updateMeetingValidation, meetingController.updateMeeting);
 router.delete('/:id', authorize('admin', 'manager'), meetingController.deleteMeeting);
 router.post('/:id/calendar/retry', authorize('admin', 'manager'), meetingController.retryCalendarSync);
+router.get('/:id/calendar/verify', meetingController.verifyMeetingSync);
+router.patch('/:id/participants', authorize('admin', 'manager'), meetingController.updateParticipants);
 
 module.exports = router;

@@ -1,6 +1,5 @@
 import api from './api';
-
-const API_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000/api';
+import { API_URL } from '../config/api';
 
 const syncSessionTokens = (data) => {
   if (!data) return;

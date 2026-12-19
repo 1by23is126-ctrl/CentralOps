@@ -25,17 +25,29 @@ class GoogleCalendarService {
   getOAuthConfig() {
     const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
     const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
-    const redirectUri = (
-      process.env.GOOGLE_REDIRECT_URI ||
-      `http://localhost:${process.env.PORT || 5000}/api/meetings/google/oauth/callback`
-    ).trim();
+    const redirectUri = (process.env.GOOGLE_REDIRECT_URI || '').trim();
     const calendarId = (process.env.GOOGLE_CALENDAR_ID || 'primary').trim();
     const defaultTimeZone = (process.env.DEFAULT_TIMEZONE || 'UTC').trim();
 
     const missingEnvVars = [];
     if (!clientId) missingEnvVars.push('GOOGLE_CLIENT_ID');
     if (!clientSecret) missingEnvVars.push('GOOGLE_CLIENT_SECRET');
-    if (!redirectUri) missingEnvVars.push('GOOGLE_REDIRECT_URI');
+    if (!redirectUri) {
+      if (process.env.NODE_ENV === 'production') {
+        missingEnvVars.push('GOOGLE_REDIRECT_URI');
+      } else {
+        return {
+          clientId,
+          clientSecret,
+          redirectUri: `http://localhost:${process.env.PORT || 5000}/api/meetings/google/oauth/callback`,
+          calendarId,
+          defaultTimeZone,
+          configured: missingEnvVars.length === 0,
+          missingEnvVars,
+          scopes: GOOGLE_SCOPES
+        };
+      }
+    }
 
     return {
       clientId,
@@ -288,36 +300,103 @@ class GoogleCalendarService {
     };
   }
 
-  createAuthUrl(userId) {
+  createAuthUrl(userId, { loginHint = null } = {}) {
     if (process.env.NODE_ENV === 'production' || getConfiguredRawKey()) {
       parseEncryptionKey(getConfiguredRawKey());
     }
     const oauth2Client = this.createOAuthClient();
     const state = jwt.sign(
-      { userId: String(userId), purpose: 'google-calendar-oauth' },
+      {
+        userId: String(userId),
+        purpose: 'google-calendar-oauth',
+        nonce: crypto.randomBytes(24).toString('base64url'),
+        redirectUri: this.getOAuthConfig().redirectUri
+      },
       getAccessTokenSecret(),
-      { expiresIn: '10m' }
+      { expiresIn: '10m', issuer: 'centralops', audience: 'google-oauth-callback' }
     );
 
-    return oauth2Client.generateAuthUrl({
+    const authOptions = {
       access_type: 'offline',
       prompt: 'consent',
       include_granted_scopes: true,
       scope: GOOGLE_SCOPES,
       state
-    });
+    };
+    if (loginHint && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(loginHint).trim())) {
+      authOptions.login_hint = String(loginHint).trim();
+    }
+
+    return oauth2Client.generateAuthUrl(authOptions);
+  }
+
+  classifyOAuthError(oauthError, errorDescription = '') {
+    const code = String(oauthError || 'oauth_error').trim();
+    const desc = String(errorDescription || '').trim();
+    const combined = `${code} ${desc}`.toLowerCase();
+
+    if (code === 'access_denied' || /\baccess_denied\b/.test(combined)) {
+      return {
+        code: 'access_denied',
+        message:
+          desc ||
+          'Google denied Calendar access (access_denied). Ensure your Google account is added to OAuth Consent Screen -> Test Users in Google Cloud Console (if the app is in Testing mode), confirm you clicked Allow on all Calendar permissions, and verify no Workspace admin policy blocks unverified apps.'
+      };
+    }
+    if (code === 'redirect_uri_mismatch' || /redirect_uri_mismatch/.test(combined)) {
+      return {
+        code: 'redirect_uri_mismatch',
+        message: `OAuth redirect URI mismatch. Ensure "${this.getOAuthConfig().redirectUri}" is registered under Authorized redirect URIs in Google Cloud Console.`
+      };
+    }
+    if (code === 'invalid_client' || code === 'unauthorized_client') {
+      return {
+        code,
+        message: 'Invalid Google OAuth client configuration. Verify GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.'
+      };
+    }
+    if (code === 'INVALID_GOOGLE_OAUTH_STATE' || /state/i.test(code)) {
+      return {
+        code: 'invalid_state',
+        message: 'OAuth security state was invalid or expired. Please click Connect Google Calendar again.'
+      };
+    }
+    if (code === 'invalid_grant' || /invalid_grant/.test(combined)) {
+      return {
+        code: 'invalid_grant',
+        message: 'Authorization code expired or was already used. Please retry connecting Google Calendar.'
+      };
+    }
+    if (/enotfound|etimedout|econnreset|network/i.test(combined)) {
+      return {
+        code: 'network_error',
+        message: 'Network error communicating with Google OAuth servers. Please retry.'
+      };
+    }
+    return {
+      code,
+      message: desc || code || 'Google Calendar authorization failed.'
+    };
   }
 
   verifyOAuthState(stateToken) {
     try {
-      const decoded = jwt.verify(stateToken, getAccessTokenSecret());
-      if (decoded.purpose !== 'google-calendar-oauth' || !decoded.userId) {
+      const decoded = jwt.verify(stateToken, getAccessTokenSecret(), {
+        issuer: 'centralops',
+        audience: 'google-oauth-callback'
+      });
+      if (decoded.purpose !== 'google-calendar-oauth' || !decoded.userId || !decoded.nonce) {
         throw new Error('Invalid OAuth state');
       }
+      if (decoded.redirectUri && decoded.redirectUri !== this.getOAuthConfig().redirectUri) {
+        throw new Error('OAuth callback URL changed after authorization started');
+      }
       return decoded;
-    } catch {
+    } catch (error) {
       const err = new Error('Invalid or expired Google OAuth state token');
       err.statusCode = 400;
+      err.code = 'INVALID_GOOGLE_OAUTH_STATE';
+      err.cause = error?.message;
       throw err;
     }
   }
@@ -636,6 +715,22 @@ class GoogleCalendarService {
       };
     }
 
+    if (Array.isArray(meeting.reminders) && meeting.reminders.length > 0) {
+      const validMinutes = Array.from(
+        new Set(
+          meeting.reminders
+            .map((m) => Number(m))
+            .filter((m) => Number.isFinite(m) && m >= 0 && m <= 40320)
+        )
+      ).slice(0, 5);
+      if (validMinutes.length > 0) {
+        body.reminders = {
+          useDefault: false,
+          overrides: validMinutes.map((minutes) => ({ method: 'popup', minutes }))
+        };
+      }
+    }
+
     return body;
   }
 
@@ -872,6 +967,10 @@ class GoogleCalendarService {
         lastSyncedAt: new Date().toISOString()
       };
     } catch (error) {
+      const status = error?.code || error?.status || error?.response?.status;
+      if (status === 404 || status === 410) {
+        return this.createOrSyncEvent(userId, meeting, attendees);
+      }
       if (this.isRevokedOrInvalidGrant(error)) {
         await this.clearUserTokenRecord(userId);
       }
@@ -1051,6 +1150,197 @@ class GoogleCalendarService {
       const err = new Error(this.extractGoogleErrorMessage(error, 'Failed to query Google Calendar FreeBusy'));
       err.statusCode = error?.code || error?.status || error?.response?.status || 502;
       throw err;
+    }
+  }
+
+  async withRetry(fn, { maxAttempts = 3, baseDelayMs = 200 } = {}) {
+    let lastError;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await fn();
+      } catch (err) {
+        lastError = err;
+        const status = Number(err?.code || err?.status || err?.response?.status || 0);
+        const retryable = status === 429 || (status >= 500 && status <= 599) || /ECONNRESET|ETIMEDOUT|EAI_AGAIN/i.test(String(err?.code || err?.message || ''));
+        if (!retryable || attempt >= maxAttempts) {
+          throw err;
+        }
+        await new Promise((r) => setTimeout(r, baseDelayMs * Math.pow(2, attempt - 1)));
+      }
+    }
+    throw lastError;
+  }
+
+  /**
+   * Reads incremental changes (or initial window) from the user's connected Google Calendar.
+   * Automatically recovers from HTTP 410 Gone (expired syncToken) by performing a fresh sync.
+   */
+  async listCalendarChanges(userId, { syncToken = null, timeMin = null, maxResults = 100 } = {}) {
+    const status = await this.getConnectionStatus(userId);
+    if (!status.connected) {
+      const err = new Error(status.configured ? 'Google Calendar is not connected for this account.' : 'Google Calendar OAuth is not configured.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const calendar = await this.getAuthorizedCalendarClient(userId);
+    const calendarId = status.calendarId || 'primary';
+    const tokenRecord = await this.getUserTokenRecord(userId);
+    let activeSyncToken = syncToken || tokenRecord?.syncToken || null;
+    let fullSyncPerformed = !activeSyncToken;
+
+    const fetchAllPages = async (useSyncToken) => {
+      const items = [];
+      let pageToken = null;
+      let nextSyncToken = null;
+      do {
+        const params = {
+          calendarId,
+          maxResults,
+          singleEvents: false,
+          showDeleted: true,
+          ...(pageToken ? { pageToken } : {}),
+          ...(useSyncToken
+            ? { syncToken: useSyncToken }
+            : { timeMin: timeMin || new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString() })
+        };
+        const res = await this.withRetry(() => calendar.events.list(params));
+        if (Array.isArray(res?.data?.items)) {
+          items.push(...res.data.items);
+        }
+        pageToken = res?.data?.nextPageToken || null;
+        if (res?.data?.nextSyncToken) {
+          nextSyncToken = res.data.nextSyncToken;
+        }
+      } while (pageToken);
+      return { items, nextSyncToken };
+    };
+
+    try {
+      const result = await fetchAllPages(activeSyncToken);
+      if (result.nextSyncToken && tokenRecord) {
+        await this.saveUserTokenRecord(userId, {
+          ...tokenRecord,
+          syncToken: result.nextSyncToken,
+          lastIncrementalSyncAt: new Date().toISOString()
+        });
+      }
+      return { ...result, calendarId, fullSyncPerformed };
+    } catch (error) {
+      const statusCode = Number(error?.code || error?.status || error?.response?.status || 0);
+      if (statusCode === 410 && activeSyncToken) {
+        // Expired sync token: clear it and fall back to a clean full sync
+        fullSyncPerformed = true;
+        const result = await fetchAllPages(null);
+        if (result.nextSyncToken && tokenRecord) {
+          await this.saveUserTokenRecord(userId, {
+            ...tokenRecord,
+            syncToken: result.nextSyncToken,
+            lastIncrementalSyncAt: new Date().toISOString()
+          });
+        }
+        return { ...result, calendarId, fullSyncPerformed, recoveredFromExpiredSyncToken: true };
+      }
+      if (this.isRevokedOrInvalidGrant(error)) {
+        await this.clearUserTokenRecord(userId);
+      }
+      const err = new Error(this.extractGoogleErrorMessage(error, 'Failed to list Google Calendar changes'));
+      err.statusCode = statusCode || 502;
+      throw err;
+    }
+  }
+
+  /**
+   * Registers a Google Calendar push notification webhook channel when a public HTTPS webhook URL is configured.
+   */
+  async watchCalendarEvents(userId, { webhookUrl = process.env.GOOGLE_WEBHOOK_URL, channelId = null, token = null } = {}) {
+    if (!webhookUrl) {
+      return { registered: false, reason: 'GOOGLE_WEBHOOK_URL is not configured.' };
+    }
+    const status = await this.getConnectionStatus(userId);
+    if (!status.connected) {
+      return { registered: false, reason: 'Google Calendar is not connected.' };
+    }
+    const calendar = await this.getAuthorizedCalendarClient(userId);
+    const calendarId = status.calendarId || 'primary';
+    const id = channelId || `centralops-cal-${userId}-${crypto.randomBytes(6).toString('hex')}`;
+    const res = await this.withRetry(() =>
+      calendar.events.watch({
+        calendarId,
+        requestBody: {
+          id,
+          type: 'web_hook',
+          address: webhookUrl,
+          ...(token ? { token } : {})
+        }
+      })
+    );
+    const tokenRecord = await this.getUserTokenRecord(userId);
+    if (tokenRecord) {
+      await this.saveUserTokenRecord(userId, {
+        ...tokenRecord,
+        watchChannel: {
+          channelId: res.data?.id || id,
+          resourceId: res.data?.resourceId || null,
+          expiration: res.data?.expiration || null
+        }
+      });
+    }
+    return { registered: true, channel: res.data };
+  }
+
+  /**
+   * Verifies that a CentralOps meeting's linked Google Calendar event actually exists and inspects its Meet link.
+   */
+  async verifyEventExists(userId, meeting) {
+    if (!meeting?.googleEventId) {
+      return {
+        existsInCentralOps: true,
+        existsInGoogleCalendar: false,
+        reason: 'Meeting does not have a Google Calendar event ID yet.'
+      };
+    }
+    const status = await this.getConnectionStatus(userId);
+    if (!status.connected) {
+      return {
+        existsInCentralOps: true,
+        existsInGoogleCalendar: false,
+        reason: 'Google Calendar is not connected for the meeting owner.'
+      };
+    }
+    const calendar = await this.getAuthorizedCalendarClient(userId);
+    const calendarId = meeting.googleCalendarId || status.calendarId || 'primary';
+    try {
+      const res = await this.withRetry(() =>
+        calendar.events.get({
+          calendarId,
+          eventId: meeting.googleEventId,
+          conferenceDataVersion: 1
+        })
+      );
+      const ev = res?.data;
+      const meet = this.extractMeetDetails(ev);
+      return {
+        existsInCentralOps: true,
+        existsInGoogleCalendar: ev?.status !== 'cancelled',
+        googleStatus: ev?.status || 'confirmed',
+        googleEventId: ev?.id || meeting.googleEventId,
+        htmlLink: ev?.htmlLink || meeting.googleCalendarHtmlLink || null,
+        meetUrl: meet.meetUrl || meeting.meetingLink || null,
+        meetStatus: meet.meetStatus,
+        summary: ev?.summary || meeting.title
+      };
+    } catch (error) {
+      const code = Number(error?.code || error?.status || error?.response?.status || 0);
+      if (code === 404 || code === 410) {
+        return {
+          existsInCentralOps: true,
+          existsInGoogleCalendar: false,
+          googleStatus: 'not_found',
+          reason: 'Event was deleted or no longer exists in Google Calendar.'
+        };
+      }
+      throw error;
     }
   }
 }

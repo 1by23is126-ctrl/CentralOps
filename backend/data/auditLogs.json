@@ -1164,5 +1164,173 @@
     "id": "118",
     "createdAt": "2026-12-12T11:03:20.200Z",
     "updatedAt": "2026-12-12T11:03:20.200Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-12T15:35:44.034Z",
+    "id": "119",
+    "createdAt": "2026-12-12T15:35:44.039Z",
+    "updatedAt": "2026-12-12T15:35:44.039Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-19T11:52:12.068Z",
+    "id": "120",
+    "createdAt": "2026-12-19T11:52:12.081Z",
+    "updatedAt": "2026-12-19T11:52:12.081Z"
+  },
+  {
+    "action": "AI_ACTION_PROPOSED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "ai_assistant",
+    "targetId": "58938102-ffab-49e9-ac1d-06892acb41ef",
+    "details": {
+      "toolName": "schedule_meeting",
+      "isMultiStep": false,
+      "stepCount": 1
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-19T12:06:04.538Z",
+    "id": "121",
+    "createdAt": "2026-12-19T12:06:04.546Z",
+    "updatedAt": "2026-12-19T12:06:04.546Z"
+  },
+  {
+    "action": "MEETING_CREATED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "title": "For",
+      "date": "2026-12-20",
+      "syncStatus": "FAILED",
+      "googleEventId": null
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-19T12:06:20.744Z",
+    "id": "122",
+    "createdAt": "2026-12-19T12:06:20.750Z",
+    "updatedAt": "2026-12-19T12:06:20.750Z"
+  },
+  {
+    "action": "AI_OPERATOR_ACTION_EXECUTED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "meeting",
+    "targetId": "8",
+    "details": {
+      "toolName": "schedule_meeting",
+      "module": "meetings",
+      "recovered": false,
+      "summary": "Meeting #8 (\"For\") scheduled for 2026-12-20 at 10:00–11:00. Sync status: FAILED."
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-19T12:06:20.791Z",
+    "id": "123",
+    "createdAt": "2026-12-19T12:06:20.798Z",
+    "updatedAt": "2026-12-19T12:06:20.798Z"
+  },
+  {
+    "action": "MEETING_DELETED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "title": "For",
+      "googleEventId": null
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-19T12:14:18.457Z",
+    "id": "124",
+    "createdAt": "2026-12-19T12:14:18.475Z",
+    "updatedAt": "2026-12-19T12:14:18.475Z"
+  },
+  {
+    "action": "AI_ACTION_PROPOSED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "ai_assistant",
+    "targetId": "20962ec4-9ad0-46e4-8e2e-b440da3aa797",
+    "details": {
+      "toolName": "schedule_meeting",
+      "isMultiStep": false,
+      "stepCount": 1
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-19T12:18:27.418Z",
+    "id": "125",
+    "createdAt": "2026-12-19T12:18:27.429Z",
+    "updatedAt": "2026-12-19T12:18:27.429Z"
+  },
+  {
+    "action": "MEETING_CREATED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "title": "For  including everyone",
+      "date": "2026-12-20",
+      "syncStatus": "FAILED",
+      "googleEventId": null
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-19T12:18:31.193Z",
+    "id": "126",
+    "createdAt": "2026-12-19T12:18:31.199Z",
+    "updatedAt": "2026-12-19T12:18:31.199Z"
+  },
+  {
+    "action": "AI_OPERATOR_ACTION_EXECUTED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "meeting",
+    "targetId": "8",
+    "details": {
+      "toolName": "schedule_meeting",
+      "module": "meetings",
+      "recovered": false,
+      "summary": "Meeting #8 (\"For  including everyone\") scheduled for 2026-12-20 at 12:00–13:00. Sync status: FAILED."
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-19T12:18:31.220Z",
+    "id": "127",
+    "createdAt": "2026-12-19T12:18:31.226Z",
+    "updatedAt": "2026-12-19T12:18:31.226Z"
+  },
+  {
+    "action": "MEETING_CALENDAR_SYNCED",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "meetings",
+    "targetId": "8",
+    "details": {
+      "syncStatus": "SYNCED",
+      "googleEventId": "3kebnss5clkvvqcfa9dkcq1qvo"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-19T13:01:02.594Z",
+    "id": "128",
+    "createdAt": "2026-12-19T13:01:02.607Z",
+    "updatedAt": "2026-12-19T13:01:02.607Z"
   }
 ]

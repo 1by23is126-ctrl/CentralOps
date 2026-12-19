@@ -16,6 +16,7 @@ const { registerOperationsAndPlatformTools } = require('./tools/operationsAndPla
 const { registerPlatformExtendedTools } = require('./tools/platformExtendedTools');
 const { registerIncidentAndIntelligenceTools } = require('./tools/incidentAndIntelligenceTools');
 const { registerAutomationTools } = require('./tools/automationTools');
+const { registerSummonAndReminderTools } = require('./tools/summonAndReminderTools');
 
 registerWorkforceAndTaskTools(actionRegistry);
 registerWorkforceTaskExtendedTools(actionRegistry);
@@ -25,6 +26,7 @@ registerOperationsAndPlatformTools(actionRegistry);
 registerPlatformExtendedTools(actionRegistry);
 registerIncidentAndIntelligenceTools(actionRegistry);
 registerAutomationTools(actionRegistry);
+registerSummonAndReminderTools(actionRegistry);
 
 class AIToolService {
   get registry() {

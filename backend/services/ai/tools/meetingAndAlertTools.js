@@ -49,11 +49,12 @@ function registerMeetingAndAlertTools(registry) {
         location: { type: 'string' },
         participants: { type: 'array', items: { type: 'string' } },
         syncWithGoogle: { type: 'boolean' },
-        generateMeet: { type: 'boolean' }
+        generateMeet: { type: 'boolean' },
+        recurrence: { type: 'object' }
       },
       required: ['title', 'date', 'startTime', 'endTime']
     },
-    async prepare({ promptText, args, user, data, memoryContext }) {
+    async prepare({ promptText, args, user, data, memoryContext, ClarificationError }) {
       const invitees = await meetingService.getEligibleInvitees(user);
       let selected = [];
 
@@ -62,25 +63,46 @@ function registerMeetingAndAlertTools(registry) {
         selected = invitees.filter((e) => idSet.has(String(e.userId)) || idSet.has(String(e.id)));
       }
       if (selected.length === 0) {
-        const byNames = resolveMultipleEmployees(promptText, invitees, memoryContext);
-        if (byNames.length > 0) {
-          selected = byNames;
+        const lowerP = String(promptText || '').toLowerCase();
+        if (/\ball\s+managers?\b|\bwith\s+managers?\b/.test(lowerP)) {
+          const users = data.users || [];
+          const mgrUserIds = new Set(users.filter((u) => u.role === 'manager' && u.isActive !== false).map((u) => String(u.id)));
+          selected = invitees.filter((e) => mgrUserIds.has(String(e.userId)) || /\bmanager\b/i.test(String(e.position || '')));
         } else {
+          const byNames = resolveMultipleEmployees(promptText, invitees, memoryContext);
           const dept = resolveDepartment(promptText, data);
-          if (dept) {
-            selected = invitees.filter((e) => e.department === dept).slice(0, 6);
+          if (byNames.length > 0 && dept) {
+            const deptMembers = invitees.filter((e) => e.department === dept);
+            const map = new Map();
+            [...byNames, ...deptMembers].forEach((m) => map.set(String(m.userId), m));
+            selected = Array.from(map.values());
+          } else if (byNames.length > 0) {
+            selected = byNames;
+          } else if (dept) {
+            const wantAll = /\b(all|entire|whole|every)\b/.test(lowerP);
+            const deptMembers = invitees.filter((e) => e.department === dept);
+            selected = wantAll ? deptMembers : deptMembers.slice(0, 6);
           } else {
             selected = invitees.slice(0, Math.min(3, invitees.length));
           }
         }
       }
 
-      const date = args.date || resolveDateISO(promptText, { defaultOffsetDays: 3 }).date;
+      const externalEmailMatches = String(promptText || '').match(/\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi) || [];
+      const knownEmails = new Set(invitees.map((e) => String(e.email || '').toLowerCase()));
+      const externalAttendees = Array.from(
+        new Set([
+          ...(Array.isArray(args.externalEmails) ? args.externalEmails : []),
+          ...externalEmailMatches
+        ].map((e) => String(e).trim().toLowerCase()).filter((e) => e && !knownEmails.has(e)))
+      );
+
+      let date = args.date || resolveDateISO(promptText, { defaultOffsetDays: 1 }).date;
       const timeWindow =
-        args.startTime && args.endTime
-          ? { startTime: args.startTime, endTime: args.endTime }
+        args.startTime && args.endTime && !args._requireDurationClarification
+          ? { startTime: args.startTime, endTime: args.endTime, explicit: true, durationExplicit: true, durationMin: 60 }
           : resolveTimeWindow(promptText);
-      const { startTime, endTime } = timeWindow;
+      let { startTime, endTime } = timeWindow;
 
       const existingSameDay = data.meetings.filter(
         (m) => String(m.date).startsWith(date) && m.status !== 'cancelled'
@@ -115,18 +137,73 @@ function registerMeetingAndAlertTools(registry) {
               `Google Calendar availability is Unknown / Not Verified for one or more participants (${availability.googleFreeBusy?.reason || 'unverified'}).`
             );
           }
+          // Intelligent best-slot selection when user didn't specify a fixed time and a conflict exists
+          if (!timeWindow.explicit && !availability.available && alternatives.length > 0) {
+            const best = alternatives[0];
+            date = best.date || date;
+            startTime = best.startTime || startTime;
+            endTime = best.endTime || endTime;
+            conflicts = [];
+            warnings.push(`Auto-selected next conflict-free common slot: ${date} ${startTime}–${endTime} (${best.statusLabel || 'Available'}).`);
+          }
         }
       } catch {
         // Fallback to local overlap check if availability lookup fails transiently
       }
 
       const cleanedTitle = String(args.title || promptText || '')
-        .replace(/^(please\s+)?(schedule|book|set\s+up|create|arrange)\s+(a\s+)?(new\s+)?(google\s+meet\s+)?(meeting|sync|call|review|standup)\s*(with\s+my\s+[\w\s]*team|with\s+[\w\s,&]+?)?(?:\s+(?:to|about|for|on)\s+)?/i, '')
-        .replace(/\b(next\s+week|tomorrow|today|on\s+\w+|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|from\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s+to\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|\d{4}-\d{2}-\d{2})\b/gi, '')
+        .replace(/^(please\s+)?(schedule|book|set\s+up|create|arrange)\s+(a\s+)?(new\s+)?(weekly|daily|biweekly|recurring\s+)?(google\s+meet\s+)?(meeting|sync|call|review|standup)?\s*(?:with\s+(?:my\s+|the\s+)?[\w\s,&-]+?(?=\s+(?:tomorrow|today|next\s+week|on\s+\w+|at\s+\d|from\s+\d|to\s+|about\s+|for\s+|\d{4}-\d{2}-\d{2}|$)))?(?:\s+(?:to|about|for|on)\s+)?/i, '')
+        .replace(/\b(every\s+(?:day|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|weekly|daily|biweekly|next\s+week|tomorrow|today|on\s+\w+|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|from\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s+to\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|\d{4}-\d{2}-\d{2}|for\s+\d+\s*(?:min|mins|minutes?|hrs?|hours?))\b/gi, '')
+        .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '')
         .trim();
-      const title = cleanedTitle
-        ? `${cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1)}`.slice(0, 100)
-        : 'Team Alignment Review';
+
+      if (!args.title && (!cleanedTitle || cleanedTitle.length < 2)) {
+        throw new ClarificationError('What should the meeting be about?', {
+          toolName: 'schedule_meeting',
+          missingFields: ['title'],
+          draftArgs: {
+            date,
+            startTime,
+            endTime,
+            durationExplicit: Boolean(timeWindow.durationExplicit || (args.startTime && args.endTime)),
+            participants: selected.map((s) => String(s.userId)),
+            _requireDurationClarification: !timeWindow.durationExplicit && !(args.startTime && args.endTime)
+          }
+        });
+      }
+
+      if (args._requireDurationClarification && !timeWindow.durationExplicit && !args._durationClarified) {
+        throw new ClarificationError(
+          `What duration would you like for **"${cleanedTitle}"** on ${date} at ${startTime}? (e.g., 30 minutes, 1 hour)`,
+          {
+            toolName: 'schedule_meeting',
+            missingFields: ['duration'],
+            draftArgs: {
+              title: cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1),
+              date,
+              startTime,
+              participants: selected.map((s) => String(s.userId)),
+              _requireDurationClarification: true
+            }
+          }
+        );
+      }
+
+      const title = `${cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1)}`.slice(0, 100);
+
+      // Detect recurring schedule ("weekly ... every Monday", "daily", "biweekly")
+      const lowerPrompt = String(promptText || '').toLowerCase();
+      let recurrence = args.recurrence || null;
+      if (!recurrence && /\b(weekly|every\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week)|biweekly|daily|every\s+day)\b/.test(lowerPrompt)) {
+        const countMatch = lowerPrompt.match(/\bfor\s+(\d{1,2})\s+(?:weeks?|days?|sessions?|occurrences?)\b/);
+        if (/\bdaily\b|\bevery\s+day\b/.test(lowerPrompt)) {
+          recurrence = { frequency: 'daily', intervalDays: 1, count: countMatch ? Math.min(12, Math.max(2, Number(countMatch[1]))) : 5 };
+        } else if (/\bbiweekly\b|\bevery\s+other\s+week\b/.test(lowerPrompt)) {
+          recurrence = { frequency: 'biweekly', intervalDays: 14, count: countMatch ? Math.min(12, Math.max(2, Number(countMatch[1]))) : 4 };
+        } else {
+          recurrence = { frequency: 'weekly', intervalDays: 7, count: countMatch ? Math.min(12, Math.max(2, Number(countMatch[1]))) : 4 };
+        }
+      }
 
       if (conflicts.length > 0) {
         const first = conflicts[0];
@@ -145,9 +222,15 @@ function registerMeetingAndAlertTools(registry) {
         warnings.push('No specific attendees were named; selected initial eligible team members.');
       }
 
+      const recurrenceDesc = recurrence
+        ? ` (Recurring ${recurrence.frequency}: ${recurrence.count} occurrences starting ${date})`
+        : '';
+
       return {
-        actionLabel: 'Schedule Meeting',
-        summary: `Schedule "${title}" on ${date} (${startTime}–${endTime}) with ${selected.map((s) => s.name).join(', ') || 'team'} (Google Calendar + Google Meet auto-sync).`,
+        actionLabel: recurrence ? 'Schedule Recurring Meeting Series' : 'Schedule Meeting',
+        isBulk: Boolean(recurrence && recurrence.count > 1),
+        affectedCount: recurrence ? recurrence.count : 1,
+        summary: `Schedule "${title}" on ${date} (${startTime}–${endTime})${recurrenceDesc} with ${selected.map((s) => s.name).join(', ') || 'team'} (Google Calendar + Google Meet auto-sync).`,
         reasoning: `Selected ${selected.length} authorized team member(s) from your scheduling scope${fbStatusLabel ? ` (${fbStatusLabel})` : fbQueried ? ' and checked Google Calendar FreeBusy availability' : ''}.`,
         warnings,
         args: {
@@ -161,12 +244,74 @@ function registerMeetingAndAlertTools(registry) {
           location: args.location || 'Virtual',
           participants: selected.map((s) => String(s.userId)),
           participantNames: selected.map((s) => s.name),
+          externalAttendees,
           syncWithGoogle: args.syncWithGoogle !== false,
-          generateMeet: args.generateMeet !== false
+          generateMeet: args.generateMeet !== false,
+          ...(recurrence ? { recurrence } : {})
         }
       };
     },
     async execute({ args, user }) {
+      if (args.recurrence && Number(args.recurrence.count) > 1) {
+        const count = Math.min(12, Math.max(2, Number(args.recurrence.count)));
+        const intervalDays = Math.max(1, Number(args.recurrence.intervalDays) || 7);
+        const baseDate = new Date(`${args.date}T00:00:00Z`);
+        const created = [];
+        const failed = [];
+        const allWarnings = [];
+
+        for (let i = 0; i < count; i += 1) {
+          const occDate = new Date(baseDate.getTime() + i * intervalDays * 24 * 3600 * 1000)
+            .toISOString()
+            .slice(0, 10);
+          try {
+            const { meeting, warnings } = await meetingService.createMeeting(
+              {
+                title: args.title,
+                description: `${args.description || ''} [Recurring ${args.recurrence.frequency} #${i + 1}/${count}]`.trim(),
+                date: occDate,
+                startTime: args.startTime,
+                endTime: args.endTime,
+                location: args.location || 'Virtual',
+                participants: Array.isArray(args.participants) ? args.participants : [],
+                syncWithGoogle: args.syncWithGoogle !== false,
+                generateMeet: args.generateMeet !== false
+              },
+              user
+            );
+            created.push(meeting);
+            if (Array.isArray(warnings) && warnings.length) {
+              allWarnings.push(...warnings.map((w) => `[${occDate}] ${w}`));
+            }
+          } catch (err) {
+            failed.push({ date: occDate, error: err.message });
+          }
+        }
+
+        if (created.length === 0) {
+          throw new Error(`Failed to schedule recurring series "${args.title}": ${failed[0]?.error || 'unknown error'}`);
+        }
+
+        const lines = created.map(
+          (m) => `- #${m.id} on **${m.date}** (${m.startTime}–${m.endTime}) — Sync: ${m.syncStatus}${m.meetingLink ? ` · [Meet](${m.meetingLink})` : ''}`
+        );
+        if (failed.length > 0) {
+          allWarnings.push(`${failed.length} occurrence(s) failed: ${failed.map((f) => `${f.date} (${f.error})`).join('; ')}`);
+        }
+
+        return {
+          recordType: 'meetings',
+          recordId: created[0].id,
+          route: '/meetings',
+          partialFailure: failed.length > 0,
+          message:
+            `Scheduled **${created.length} of ${count}** recurring **${args.recurrence.frequency}** occurrences of **"${args.title}"**:\n` +
+            lines.join('\n'),
+          warnings: Array.from(new Set(allWarnings)),
+          record: created
+        };
+      }
+
       const { meeting, warnings } = await meetingService.createMeeting(
         {
           title: args.title,
@@ -246,6 +391,11 @@ function registerMeetingAndAlertTools(registry) {
         if (tw.explicit) {
           updates.startTime = tw.startTime;
           updates.endTime = tw.endTime;
+        } else if (tw.durationExplicit && meeting.startTime) {
+          const [h, m] = String(meeting.startTime).split(':').map(Number);
+          const total = Math.min(23 * 60 + 59, h * 60 + m + tw.durationMin);
+          updates.startTime = meeting.startTime;
+          updates.endTime = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
         }
       }
 

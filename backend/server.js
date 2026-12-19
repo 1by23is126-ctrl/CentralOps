@@ -1,4 +1,5 @@
 const express = require('express');
+const http = require('http');
 const cors = require('cors');
 const helmet = require('helmet');
 const dotenv = require('dotenv');
@@ -33,7 +34,10 @@ app.set('trust proxy', 1);
 app.use(helmet());
 
 const configuredCorsOrigins = [
-  ...(process.env.CORS_ORIGINS || 'http://localhost:3000').split(','),
+  ...(process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(',')
+    : (process.env.NODE_ENV === 'production' ? [] : ['http://localhost:3000'])
+  ),
   process.env.FRONTEND_URL || ''
 ]
   .map((o) => o.trim().replace(/\/+$/, ''))
@@ -105,6 +109,9 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/teams', require('./routes/teamRoutes'));
 app.use('/api/profile', require('./routes/profileRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/summons', require('./routes/summonRoutes'));
+app.use('/api/reminders', require('./routes/reminderRoutes'));
+app.use('/api/push', require('./routes/pushRoutes'));
 app.use('/api/ai', require('./routes/aiRoutes'));
 
 // Root API route to avoid noisy 404s when /api is opened directly
@@ -149,7 +156,11 @@ if (require.main === module) {
     console.warn(`⚠️ Security config notice: ${w}`);
   }
   const automationScheduler = require('./services/automation/automationScheduler');
-  const server = app.listen(PORT, () => {
+  const realtimeService = require('./services/realtimeService');
+  const server = http.createServer(app);
+  realtimeService.init(server, { isOriginAllowed });
+
+  server.listen(PORT, () => {
     console.log(`🚀 CentralOps Backend running on port ${PORT}`);
     console.log(`📅 Started at: ${new Date().toISOString()}`);
     console.log(`🌍 Environment: ${process.env.NODE_ENV}`);

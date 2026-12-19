@@ -154,11 +154,38 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   }
 
   // 5. Workload & Capacity Comparison ("Compare employee workloads and identify who has capacity", "Who has capacity / bandwidth / lowest workload?")
+  if (/\bworkload\s+distribution\s+across\s+departments\b|\bdepartment(?:s)?\s+workload\b/.test(lower)) {
+    return 'get_analytics_summary';
+  }
   if (
     (/\b(compare|analyze|check)\b.*\b(employee|team|member|staff)\s+workloads?\b/.test(lower) && !/\bacross\s+departments\b/.test(lower)) ||
     /\b(who\s+has\s+(?:available\s+|free\s+|the\s+most\s+)?(?:capacity|bandwidth)|identify\s+who\s+has\s+capacity|least\s+(?:busy|loaded)|lowest\s+workload|available\s+capacity\s+to\s+take)\b/.test(lower)
   ) {
     return 'compare_workloads_and_capacity';
+  }
+
+  // 5b. Employee Summon (High-priority immediate attention request)
+  const isNonSummonCall =
+    /\b(schedule\s+(?:a\s+)?call|video\s+call|conference\s+call|phone\s+call|on-call|api\s+call|what\s+is\s+this\s+called|book\s+(?:a\s+)?call)\b/i.test(
+      lower
+    );
+  if (
+    !isNonSummonCall &&
+    (/\b(?:summon)\b/i.test(lower) ||
+      /^(?:call)\s+(?:the\s+employee\s+responsible|[a-z])/i.test(lower) ||
+      /\b(?:ask|tell)\s+.+?\s+to\s+(?:meet\s+me|come\s+to|join\s+me)\b/i.test(lower) ||
+      /\bnotify\s+(?:the\s+)?[a-z]+\s+department\s+that\s+i\s+need\s+an?\s+urgent\b/i.test(lower))
+  ) {
+    return 'summon_employee';
+  }
+
+  // 5c. Smart Conditional & Timed Reminders
+  if (
+    /\b(?:remind|notify)\b.*\b(?:if\s+(?:he|she|they|it|the)\b|hasn't\s+acknowledged|still\s+unresolved|within\s+\d+|after\s+(?:one|two|\d+)\s+(?:hour|minute))\b/i.test(
+      lower
+    )
+  ) {
+    return 'create_smart_reminder';
   }
 
   // 6. Targeted Notifications ("notify the relevant managers", "send a notification to Engineering manager", "ping Ananya Menon about ...")
@@ -183,6 +210,11 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     return 'deactivate_employee';
   }
   if (
+    /\bassign\s+[a-z]+(?:\s+[a-z]+)?\s+to\s+(?:the\s+)?[\w\s&-]+\bproject\b/.test(lower)
+  ) {
+    return 'assign_employee_to_project';
+  }
+  if (
     /^(?:update|edit|promote|transfer)\s+(?:employee|staff)\b/.test(lower) ||
     /\b(?:promote|transfer|assign)\s+[a-z]+(?:\s+[a-z]+)?\s+(?:to|into)\s+(?:the\s+)?[\w\s&-]+(?:department|team|role|position)\b/.test(lower) ||
     /\b(?:put|mark|set)\s+(?:employee\s+)?[a-z]+(?:\s+[a-z]+)?\s+(?:on\s+leave|as\s+active|back\s+from\s+leave)\b/.test(lower)
@@ -204,9 +236,10 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     return 'get_employee_stats';
   }
   if (
-    /^(?:find|search|filter|list)\s+(?:all\s+)?(?:active\s+|on[- ]leave\s+|inactive\s+)?employees?\b/.test(lower) &&
+    /\b(?:employees?|staff|people)\s+(?:who\s+(?:have|haven't|have\s+not)|with)\s+(?:pending\s+tasks?|incomplete\s+(?:work|tasks?)|unfinished\s+(?:work|tasks?)|completed\s+their\s+assigned\s+work)\b/.test(lower) ||
+    (/^(?:find|search|filter|list)\s+(?:all\s+)?(?:active\s+|on[- ]leave\s+|inactive\s+)?employees?\b/.test(lower) &&
     (/\b(with\s+skill|skilled\s+in|on\s+leave|inactive|role|position|under\s+manager|reporting\s+to|who\s+know|in\s+[a-z]+)\b/.test(lower) ||
-      /^search\s+employees?\b/.test(lower))
+      /^search\s+employees?\b/.test(lower)))
   ) {
     return 'search_employees';
   }
@@ -367,10 +400,20 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     return 'update_meeting_action_item';
   }
   if (
-    /\b(?:reschedule|postpone|move|push|shift)\b.*\b(?:meeting|standup|sync|review|call|checkpoint|briefing)\b/.test(lower) ||
+    /\b(?:reschedule|postpone|move|push|shift)\b.*\b(?:meeting|standup|sync|review|call|checkpoint|briefing|it)\b/.test(lower) ||
+    /\bchange\s+(?:the\s+)?(?:duration|time|date)\b/.test(lower) ||
     /^update\s+meeting\b/.test(lower)
   ) {
     return 'reschedule_meeting';
+  }
+  if (/\b(?:add|remove|invite|drop)\b.*\b(?:to|from)\s+(?:the\s+|this\s+|that\s+)?meeting\b|\bremove\s+(?:the\s+)?(?:first|1st|second|2nd|third|3rd|fourth|4th)\s+participant\b/.test(lower)) {
+    return 'update_meeting_participants';
+  }
+  if (/\bverify\b.*\b(?:meeting|centralops)\b.*\bgoogle\s+calendar\b/.test(lower)) {
+    return 'verify_meeting_sync';
+  }
+  if (/\b(?:sync|pull)\b.*\bgoogle\s+calendar\b/.test(lower)) {
+    return 'sync_google_calendar_events';
   }
   if (/\bcancel\b.*\b(?:meeting|standup|sync|review|call)\b/.test(lower)) {
     return 'cancel_meeting';
@@ -382,8 +425,8 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
     return 'delete_meeting';
   }
   if (
-    /\b(?:schedule|book|set\s+up|arrange)\s+(?:a\s+)?(?:new\s+)?(?:google\s+meet\s+)?(?:meeting|review|sync|call|standup)\b/.test(lower) ||
-    /\bschedule\s+(?:a\s+)?[\w\s]*meeting\b/.test(lower)
+    /\b(?:schedule|book|set\s+up|arrange)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:weekly|daily|biweekly|recurring\s+)?(?:google\s+meet\s+)?(?:[\w\s-]*\s+)?(?:meeting|review|sync|call|standup)\b/.test(lower) ||
+    /\b(?:schedule|arrange)\s+(?:a\s+)?[\w\s-]*meeting\b/.test(lower)
   ) {
     return 'schedule_meeting';
   }
@@ -394,17 +437,24 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   ) {
     return 'retry_meeting_calendar_sync';
   }
+  if (/\b(?:create|generate|make|get)\s+(?:a\s+)?google\s+meet\s+link\b/.test(lower)) {
+    return 'create_google_meet_link';
+  }
   if (/\b(?:check|verify)\s+google\s+calendar\s+(?:status|connection)\b|\bis\s+google\s+calendar\s+connected\b/.test(lower)) {
     return 'check_google_calendar_status';
   }
   if (/\b(?:prepare|generate|get|show)\s+meeting\s+prep\b|\bprep\s+(?:me\s+)?for\s+(?:the\s+|my\s+)?(?:next\s+)?meeting\b/.test(lower)) {
     return 'get_meeting_prep';
   }
-  if (/\b(?:suggest|find)\s+(?:available\s+|free\s+|open\s+)?meeting\s+(?:slots|times)\b/.test(lower)) {
+  if (
+    /\b(?:suggest|find)\s+(?:available\s+|free\s+|open\s+|a\s+suitable\s+|the\s+next\s+(?:common\s+)?available\s+)?(?:meeting\s+)?(?:slots?|times?)\b/.test(lower) ||
+    /\bfind\s+(?:a\s+)?suitable\s+time\s+when\s+everyone\s+is\s+available\b/.test(lower) ||
+    /\bfind\s+the\s+next\s+(?:common\s+)?available\s+slot\b/.test(lower)
+  ) {
     return 'suggest_meeting_slots';
   }
   if (
-    /\b(?:check|verify)\s+(?:participant\s+|team\s+|calendar\s+)?availability\b/.test(lower) ||
+    /\b(?:check|verify)\s+(?:(?:everyone'?s|all|participant|team)\s+)?(?:calendar\s+)?availability\b/.test(lower) ||
     /\bcheck\s+(?:for\s+)?(?:meeting|calendar|scheduling)\s+conflicts\b/.test(lower)
   ) {
     return 'check_meeting_availability';
@@ -415,7 +465,12 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
 
   // 13. Incidents, Alerts & Announcements
   if (
-    /\bescalate\s+(?:the\s+|this\s+|that\s+|latest\s+)?incident\b/.test(lower) ||
+    /\b(?:identify|find)\b.*\bcritical\s+incidents?\b.*\bescalate\b|\bescalate\s+(?:all\s+)?unresolved\s+critical\s+incidents?\b/.test(lower)
+  ) {
+    return 'escalate_unresolved_critical_incidents';
+  }
+  if (
+    /\bescalate\s+(?:(?:the|this|that)\s+)?(?:latest|oldest|earliest)?\s*(?:unresolved|open|critical)?\s*incident\b/.test(lower) ||
     /\bescalate\s+incident\s*#?\d+/.test(lower)
   ) {
     return 'escalate_incident';
@@ -462,7 +517,7 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   if (/\b(?:sync|publish)\s+predictive\s+alerts?\b/.test(lower)) {
     return 'scan_predictive_alerts';
   }
-  if (/^(?:find|search|filter|list|show)\s+(?:all\s+|active\s+|resolved\s+|unacknowledged\s+|high[- ]severity\s+)?(?:alerts|incidents|announcements)\b/.test(lower)) {
+  if (/^(?:find|search|filter|list|show)\s+(?:me\s+)?(?:all\s+)?(?:active\s+|resolved\s+|unresolved\s+|open\s+|unacknowledged\s+)?(?:critical\s+|high[- ]severity\s+|medium[- ]severity\s+|low[- ]severity\s+)?(?:alerts|incidents|announcements)\b/.test(lower)) {
     return 'search_alerts';
   }
 
@@ -505,10 +560,13 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   if (/\b(?:team\s+productivity|which\s+team\s+(?:is\s+performing|has\s+the\s+highest\s+overdue))\b/.test(lower)) {
     return 'get_team_productivity';
   }
-  if (/\b(?:operational\s+risks?|biggest\s+operational\s+risks?|operational\s+areas\s+require\s+management\s+attention)\b/.test(lower)) {
+  if (/\b(?:operational\s+risks?|biggest\s+operational\s+risks?|operational\s+areas\s+require\s+management\s+attention|operational\s+bottlenecks?)\b/.test(lower)) {
     return 'get_operational_risks';
   }
-  if (/\b(?:generate|export|create|build)\s+(?:an?\s+|the\s+)?(?:executive|weekly|monthly|employee\s+performance|task\s+completion|project\s+status|department(?:\s+performance)?|risk(?:\s+and\s+compliance)?|operational)\s+report\b/.test(lower)) {
+  if (/\b(?:which\s+department\s+has\s+the\s+most\s+overdue\s+tasks?|task\s+completion\s+rate|current\s+completion\s+rate)\b/.test(lower)) {
+    return 'get_analytics_summary';
+  }
+  if (/\b(?:generate|export|create|build|give\s+me)\s+(?:an?\s+|the\s+|a\s+complete\s+)?(?:executive|weekly|monthly|employee\s+performance|task\s+completion|project\s+status|department(?:\s+performance)?|risk(?:\s+and\s+compliance)?|operational(?:\s+performance)?)\s+report\b/.test(lower)) {
     return 'generate_report';
   }
   if (/\bdraft\s+(?:a\s+|an\s+|the\s+)?(?:daily\s+)?(?:standup|risk\s+escalation|compliance\s+reminder|meeting\s+agenda)(?:\s+brief)?\b/.test(lower)) {
@@ -738,6 +796,30 @@ function resolveClarificationTurn(pendingClarification, message, data = {}, cont
     if (dept && !mergedArgs.department) mergedArgs.department = dept;
   }
 
+  if (pendingClarification.toolName === 'schedule_meeting') {
+    const missing = pendingClarification.missingFields || [];
+    if (missing.includes('title') && !mergedArgs.title) {
+      mergedArgs.title = trimmed.replace(/^(?:it(?:'s|\s+is)\s+(?:about\s+)?|about\s+)/i, '').replace(/[.!?]+$/, '').trim();
+    }
+    const tw = resolveTimeWindow(trimmed);
+    if (tw.durationExplicit) {
+      const baseStart = mergedArgs.startTime || tw.startTime || '10:00';
+      const [h, m] = baseStart.split(':').map(Number);
+      const total = Math.min(23 * 60 + 59, h * 60 + m + tw.durationMin);
+      mergedArgs.startTime = baseStart;
+      mergedArgs.endTime = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+      mergedArgs.durationExplicit = true;
+      mergedArgs._durationClarified = true;
+    } else if (tw.explicit) {
+      mergedArgs.startTime = tw.startTime;
+      mergedArgs.endTime = tw.endTime;
+    }
+    const d = resolveDateISO(trimmed, { defaultOffsetDays: null });
+    if (d.explicit && d.date && !mergedArgs.date) {
+      mergedArgs.date = d.date;
+    }
+  }
+
   const remaining = Array.isArray(pendingClarification.remainingSteps)
     ? pendingClarification.remainingSteps
     : [];
@@ -786,6 +868,60 @@ function planOperatorActions(
         steps: modified.steps
       };
     }
+  }
+
+  const normalized = normalizeConversationalClause(message);
+  const lowerMsg = normalized.toLowerCase();
+
+  // Contextual follow-up: "Change that to 3 PM." / "Move that to 3 PM."
+  if (
+    /^(?:change|move|reschedule|shift|push)\s+(?:that|it)\s+(?:to|for)\s+/i.test(lowerMsg) &&
+    memoryContext?.lastMeetingIds?.length
+  ) {
+    return {
+      abortedClarification: false,
+      modifyingPendingAction: false,
+      fromClarification: false,
+      steps: [{ toolName: 'reschedule_meeting', promptText: `Reschedule that meeting ${normalized}`, args: {} }]
+    };
+  }
+
+  // Contextual follow-up: "Show me the remaining ones." / "Show the rest."
+  if (
+    /^(?:show(?:\s+me)?|list|get)\s+(?:the\s+)?(?:remaining|rest|next\s+page|more)(?:\s+ones)?\.?$/i.test(lowerMsg) &&
+    memoryContext?.lastToolName
+  ) {
+    const nextOffset = (Number(memoryContext.lastResultOffset) || 0) + (Number(memoryContext.lastResultLimit) || 15);
+    return {
+      abortedClarification: false,
+      modifyingPendingAction: false,
+      fromClarification: false,
+      steps: [{
+        toolName: memoryContext.lastToolName,
+        promptText: memoryContext.lastQueryPrompt || normalized,
+        args: { ...(memoryContext.lastToolArgs || {}), offset: nextOffset }
+      }]
+    };
+  }
+
+  // Contextual follow-up: "Do the same for the IT department."
+  if (
+    /^(?:do\s+the\s+same|same\s+thing|repeat\s+that)\s+(?:for|in)\s+/i.test(lowerMsg) &&
+    memoryContext?.lastToolName
+  ) {
+    const dept = resolveDepartment(normalized, data);
+    const nextArgs = { ...(memoryContext.lastToolArgs || {}), offset: 0 };
+    if (dept) nextArgs.department = dept;
+    return {
+      abortedClarification: false,
+      modifyingPendingAction: false,
+      fromClarification: false,
+      steps: [{
+        toolName: memoryContext.lastToolName,
+        promptText: normalized,
+        args: nextArgs
+      }]
+    };
   }
 
   const clauses = splitIntoWorkflowClauses(message);

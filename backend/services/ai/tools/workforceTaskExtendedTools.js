@@ -41,7 +41,11 @@ function registerWorkforceTaskExtendedTools(registry) {
         status: { type: 'string', enum: ['active', 'leave', 'inactive'] },
         department: { type: 'string' },
         skill: { type: 'string' },
-        query: { type: 'string' }
+        query: { type: 'string' },
+        hasPendingTasks: { type: 'boolean' },
+        hasIncompleteWork: { type: 'boolean' },
+        offset: { type: 'number' },
+        limit: { type: 'number' }
       }
     },
     async prepare({ promptText, args, data }) {
@@ -61,10 +65,27 @@ function registerWorkforceTaskExtendedTools(registry) {
         const sm = String(promptText || '').match(/\b(?:with\s+skill(?:s)?|skilled\s+in|who\s+know)\s+([A-Za-z0-9.+/#&\s-]{2,40})/i);
         if (sm) skill = sm[1].trim();
       }
+      const hasPendingTasks =
+        args.hasPendingTasks !== undefined
+          ? Boolean(args.hasPendingTasks)
+          : /\b(pending\s+tasks?|uncompleted\s+tasks?|open\s+tasks?)\b/.test(lower);
+      const hasIncompleteWork =
+        args.hasIncompleteWork !== undefined
+          ? Boolean(args.hasIncompleteWork)
+          : /\b(haven't\s+completed|have\s+not\s+completed|incomplete\s+(?:work|tasks?)|unfinished\s+(?:work|tasks?))\b/.test(lower);
       return {
         actionLabel: 'Search Employees',
         summary: 'Search employees in authorized scope',
-        args: { status, department, skill, query: args.query || '' }
+        args: {
+          status,
+          department,
+          skill,
+          query: args.query || '',
+          hasPendingTasks,
+          hasIncompleteWork,
+          offset: Number(args.offset) || 0,
+          limit: Number(args.limit) || 15
+        }
       };
     },
     async execute({ args, user, data }) {
@@ -95,6 +116,17 @@ function registerWorkforceTaskExtendedTools(registry) {
         );
       }
 
+      const tasks = scoped.tasks || [];
+      if (args.hasPendingTasks || args.hasIncompleteWork) {
+        pool = pool.filter((e) => {
+          const empTasks = tasks.filter((t) => String(t.assignedTo) === String(e.userId));
+          if (args.hasPendingTasks) {
+            return empTasks.some((t) => t.status === 'pending' || isTaskActive(t));
+          }
+          return empTasks.some((t) => isTaskActive(t));
+        });
+      }
+
       if (pool.length === 0) {
         return {
           recordType: 'employees',
@@ -104,17 +136,26 @@ function registerWorkforceTaskExtendedTools(registry) {
         };
       }
 
-      const rows = pool
-        .slice(0, 15)
-        .map((e) => `| ${e.name} | ${e.department} | ${e.position} | ${e.status} | ${(e.skills || []).slice(0, 3).join(', ') || '—'} |`)
+      const offset = Math.max(0, Number(args.offset) || 0);
+      const limit = Math.max(1, Math.min(50, Number(args.limit) || 15));
+      const slice = pool.slice(offset, offset + limit);
+
+      const rows = slice
+        .map((e) => {
+          const openCount = tasks.filter((t) => String(t.assignedTo) === String(e.userId) && isTaskActive(t)).length;
+          return `| ${e.name} | ${e.department} | ${e.position} | ${e.status} | ${openCount} open | ${(e.skills || []).slice(0, 3).join(', ') || '—'} |`;
+        })
         .join('\n');
 
       return {
         recordType: 'employees',
         route: '/employees',
+        totalCount: pool.length,
+        offset,
+        limit,
         message:
-          `### Matching Employees (${pool.length})\n\n` +
-          `| Name | Department | Position | Status | Skills |\n|---|---|---|---|---|\n${rows}`,
+          `### Matching Employees (${pool.length}${offset > 0 ? `, showing ${offset + 1}–${offset + slice.length}` : ''})\n\n` +
+          `| Name | Department | Position | Status | Active Tasks | Skills |\n|---|---|---|---|---|---|\n${rows}`,
         record: pool
       };
     }
@@ -307,7 +348,10 @@ function registerWorkforceTaskExtendedTools(registry) {
         priority: { type: 'string' },
         projectName: { type: 'string' },
         department: { type: 'string' },
-        overdueOnly: { type: 'boolean' }
+        overdueOnly: { type: 'boolean' },
+        staleDays: { type: 'number' },
+        offset: { type: 'number' },
+        limit: { type: 'number' }
       }
     },
     async prepare({ promptText, args, data, memoryContext }) {
@@ -333,10 +377,29 @@ function registerWorkforceTaskExtendedTools(registry) {
       const projectName = args.projectName || resolveProject(promptText, data);
       const department = args.department || resolveDepartment(promptText, data);
 
+      let staleDays = args.staleDays !== undefined ? Number(args.staleDays) : null;
+      if (staleDays === null) {
+        const wordNums = { seven: 7, five: 5, three: 3, ten: 10, fourteen: 14, thirty: 30 };
+        const staleMatch = lower.match(/\b(?:not\s+(?:been\s+)?updated|stale|untouched|no\s+updates?)\b.*?\b(\d+|seven|five|three|ten|fourteen|thirty)\s+days?\b/);
+        if (staleMatch) {
+          staleDays = wordNums[staleMatch[1]] || Number(staleMatch[1]);
+        }
+      }
+
       return {
         actionLabel: 'Search Tasks',
         summary: 'Search tasks in authorized scope',
-        args: { assigneeId, status, priority, projectName, department, overdueOnly }
+        args: {
+          assigneeId,
+          status,
+          priority,
+          projectName,
+          department,
+          overdueOnly,
+          staleDays,
+          offset: Number(args.offset) || 0,
+          limit: Number(args.limit) || 15
+        }
       };
     },
     async execute({ args, user, data }) {
@@ -367,6 +430,13 @@ function registerWorkforceTaskExtendedTools(registry) {
       if (args.overdueOnly) {
         list = list.filter((t) => isTaskOverdue(t, now));
       }
+      if (args.staleDays && Number(args.staleDays) > 0) {
+        const cutoff = now - Number(args.staleDays) * 24 * 3600 * 1000;
+        list = list.filter((t) => {
+          const ts = new Date(t.updatedAt || t.createdAt || 0).getTime();
+          return Number.isFinite(ts) && ts < cutoff && isTaskActive(t);
+        });
+      }
 
       if (list.length === 0) {
         return {
@@ -377,8 +447,11 @@ function registerWorkforceTaskExtendedTools(registry) {
         };
       }
 
-      const rows = list
-        .slice(0, 15)
+      const offset = Math.max(0, Number(args.offset) || 0);
+      const limit = Math.max(1, Math.min(50, Number(args.limit) || 15));
+      const slice = list.slice(offset, offset + limit);
+
+      const rows = slice
         .map(
           (t) =>
             `| #${t.id} | ${t.title} | ${scoped.employeeNameByUserId.get(String(t.assignedTo)) || 'Unassigned'} | ${t.priority} | ${t.status} | ${t.deadline ? String(t.deadline).slice(0, 10) : '—'} |`
@@ -388,8 +461,11 @@ function registerWorkforceTaskExtendedTools(registry) {
       return {
         recordType: 'tasks',
         route: '/tasks',
+        totalCount: list.length,
+        offset,
+        limit,
         message:
-          `### Matching Tasks (${list.length})\n\n` +
+          `### Matching Tasks (${list.length} total${offset > 0 ? `, showing ${offset + 1}–${offset + slice.length}` : ''})\n\n` +
           `| ID | Task | Assignee | Priority | Status | Deadline |\n|---|---|---|---|---|---|\n${rows}`,
         record: list
       };
@@ -884,6 +960,108 @@ function registerWorkforceTaskExtendedTools(registry) {
         route: '/teams',
         message: `### Teams in Scope (${teams.length})\n\n| Team | Lead | Members |\n|---|---|---|\n${rows}`,
         record: teams
+      };
+    }
+  });
+
+  registry.registerTool({
+    name: 'assign_employee_to_project',
+    module: 'employees',
+    label: 'Assign Employee to Project',
+    description: 'Assign an employee to an existing CentralOps project and create an onboarding project task if needed.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        employeeId: { type: 'string' },
+        userId: { type: 'string' },
+        projectName: { type: 'string' }
+      },
+      required: ['userId', 'projectName']
+    },
+    async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
+      const empMatch = args.userId
+        ? { employee: (data.employees || []).find((e) => String(e.userId) === String(args.userId)) }
+        : resolveEmployee(promptText, data.employees || [], memoryContext);
+      if (empMatch.ambiguous) {
+        throw new ClarificationError(
+          `Multiple employees match that name (${empMatch.ambiguous.map((e) => e.name).join(', ')}). Please specify the full name.`,
+          { toolName: 'assign_employee_to_project', missingFields: ['userId'], draftArgs: { ...args } }
+        );
+      }
+      if (!empMatch.employee) {
+        throw new ClarificationError('Which employee should I assign to the project?', {
+          toolName: 'assign_employee_to_project',
+          missingFields: ['userId'],
+          draftArgs: { ...args }
+        });
+      }
+      let projectName = args.projectName || resolveProject(promptText, data);
+      if (!projectName) {
+        const pm = String(promptText || '').match(/\bto\s+(?:the\s+)?([A-Za-z0-9\s&-]{3,50}?)\s+project\b/i);
+        if (pm) projectName = pm[1].trim();
+      }
+      if (!projectName) {
+        throw new ClarificationError(
+          `Which project should **${empMatch.employee.name}** be assigned to?`,
+          { toolName: 'assign_employee_to_project', missingFields: ['projectName'], draftArgs: { userId: String(empMatch.employee.userId) } }
+        );
+      }
+      const matchedProject = (data.projects || []).find((p) =>
+        String(p.name || '').toLowerCase().includes(projectName.toLowerCase())
+      );
+      const finalProjectName = matchedProject ? matchedProject.name : projectName;
+      return {
+        actionLabel: 'Assign Employee to Project',
+        summary: `Assign **${empMatch.employee.name}** (${empMatch.employee.department}) to project **${finalProjectName}**.`,
+        reasoning: `Resolved employee ${empMatch.employee.name} and project "${finalProjectName}".`,
+        warnings: matchedProject ? [] : [`Project "${finalProjectName}" was not found in existing projects; will record assignment on employee profile and create an initial project task.`],
+        args: {
+          employeeId: String(empMatch.employee.id),
+          userId: String(empMatch.employee.userId),
+          employeeName: empMatch.employee.name,
+          projectId: matchedProject ? String(matchedProject.id) : null,
+          projectName: finalProjectName
+        }
+      };
+    },
+    async execute({ args, user }) {
+      const dbService = require('../../utils/dbService');
+      const emp = await employeeService.getEmployeeById(args.employeeId);
+      const currentProjects = Array.isArray(emp.assignedProjects) ? emp.assignedProjects : [];
+      const updatedProjects = Array.from(new Set([...currentProjects, args.projectName]));
+      await employeeService.updateEmployee(args.employeeId, { assignedProjects: updatedProjects }, user.id);
+
+      if (args.projectId) {
+        const proj = await dbService.findById('projects', args.projectId);
+        if (proj) {
+          const teamMembers = Array.isArray(proj.assignedEmployees) ? proj.assignedEmployees : [];
+          if (!teamMembers.map(String).includes(String(args.userId))) {
+            await dbService.update('projects', args.projectId, {
+              assignedEmployees: [...teamMembers, String(args.userId)]
+            });
+          }
+        }
+      }
+
+      await notificationService.createNotification({
+        userId: String(args.userId),
+        type: 'project_assignment',
+        title: `Assigned to ${args.projectName}`,
+        message: `${user.name} assigned you to the "${args.projectName}" project.`,
+        priority: 'medium',
+        metadata: { projectName: args.projectName }
+      });
+
+      return {
+        recordType: 'employee',
+        recordId: String(args.employeeId),
+        route: '/employees',
+        message: `Assigned **${args.employeeName}** to project **${args.projectName}** and sent an assignment notification.`,
+        record: { ...emp, assignedProjects: updatedProjects }
       };
     }
   });

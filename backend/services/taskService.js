@@ -29,13 +29,35 @@ class TaskService {
 
       const createdTask = await dbService.create(COLLECTION, task);
 
-      // Notify assignee
+      // Resolve assigner name for rich notification
+      let assignerName = 'Manager';
+      try {
+        const assigner = await dbService.findById('users', createdBy);
+        if (assigner?.name) assignerName = assigner.name;
+      } catch (_) {}
+
+      const taskUrl = `/tasks?taskId=${createdTask.id}`;
+      const deadlineStr = task.deadline ? new Date(task.deadline).toLocaleDateString() : 'No deadline';
       notificationService.createNotification(task.assignedTo, {
         type: 'info',
         category: 'task',
-        priority: task.priority === 'high' ? 'high' : 'normal',
-        title: 'New task assigned',
-        message: `"${task.title}" — due ${new Date(task.deadline).toLocaleDateString()}`,
+        priority: task.priority === 'critical' ? 'critical' : task.priority === 'high' ? 'high' : 'normal',
+        title: `New Task Assigned: ${task.title}`,
+        message: `Assigned by ${assignerName} · Priority: ${String(task.priority || 'medium').toUpperCase()} · Deadline: ${deadlineStr}`,
+        actionUrl: taskUrl,
+        actions: [
+          { label: 'VIEW TASK', action: 'navigate', url: taskUrl },
+          { label: 'ACKNOWLEDGE', action: 'ack' }
+        ],
+        sender: { id: String(createdBy), name: assignerName },
+        idempotencyKey: `task_assigned:${createdTask.id}:${task.assignedTo}`,
+        metadata: {
+          taskId: String(createdTask.id),
+          assignedBy: String(createdBy),
+          assignedByName: assignerName,
+          priority: task.priority,
+          deadline: task.deadline
+        }
       }).catch(() => {});
 
       // Update employee performance
@@ -120,10 +142,136 @@ class TaskService {
       const oldStatus = task.status;
 
       const updatedTask = await dbService.update(COLLECTION, id, updates);
+      const taskUrl = `/tasks?taskId=${id}`;
+      let actorName = 'Team Member';
+      try {
+        const actor = await dbService.findById('users', updatedBy);
+        if (actor?.name) actorName = actor.name;
+      } catch (_) {}
 
-      // If status changed to completed
+      // 1. Task Reassigned
+      if (updates.assignedTo && String(updates.assignedTo) !== String(task.assignedTo)) {
+        notificationService.createNotification(updates.assignedTo, {
+          type: 'info',
+          category: 'task',
+          priority: updatedTask.priority === 'high' || updatedTask.priority === 'critical' ? updatedTask.priority : 'normal',
+          title: `Task Assigned to You: ${updatedTask.title}`,
+          message: `Reassigned by ${actorName} · Priority: ${String(updatedTask.priority || 'medium').toUpperCase()}`,
+          actionUrl: taskUrl,
+          actions: [
+            { label: 'VIEW TASK', action: 'navigate', url: taskUrl },
+            { label: 'ACKNOWLEDGE', action: 'ack' }
+          ],
+          idempotencyKey: `task_reassigned:${id}:${updates.assignedTo}:${updatedTask.updatedAt}`,
+          metadata: { taskId: String(id), reassignedBy: String(updatedBy) }
+        }).catch(() => {});
+      }
+
+      // 2. Priority Changed
+      if (updates.priority && updates.priority !== task.priority && updatedTask.assignedTo) {
+        notificationService.createNotification(updatedTask.assignedTo, {
+          type: 'warning',
+          category: 'task',
+          priority: updates.priority === 'critical' ? 'critical' : updates.priority === 'high' ? 'high' : 'normal',
+          title: `Task Priority Updated: ${updatedTask.title}`,
+          message: `Priority changed from ${task.priority} to ${updates.priority} by ${actorName}.`,
+          actionUrl: taskUrl,
+          actions: [{ label: 'VIEW TASK', action: 'navigate', url: taskUrl }],
+          idempotencyKey: `task_priority:${id}:${updates.priority}:${updatedTask.updatedAt}`,
+          metadata: { taskId: String(id), oldPriority: task.priority, newPriority: updates.priority }
+        }).catch(() => {});
+      }
+
+      // 3. Deadline Changed
+      if (updates.deadline && updates.deadline !== task.deadline && updatedTask.assignedTo) {
+        notificationService.createNotification(updatedTask.assignedTo, {
+          type: 'info',
+          category: 'task',
+          priority: 'high',
+          title: `Task Deadline Changed: ${updatedTask.title}`,
+          message: `Deadline updated to ${new Date(updates.deadline).toLocaleDateString()} by ${actorName}.`,
+          actionUrl: taskUrl,
+          actions: [{ label: 'VIEW TASK', action: 'navigate', url: taskUrl }],
+          idempotencyKey: `task_deadline_changed:${id}:${updates.deadline}`,
+          metadata: { taskId: String(id), deadline: updates.deadline }
+        }).catch(() => {});
+      }
+
+      // 4. Task Completed -> notify assigner
       if (updates.status === 'completed' && oldStatus !== 'completed') {
         await this.updateEmployeeTaskCount(task.assignedTo);
+        if (task.assignedBy && String(task.assignedBy) !== String(updatedBy)) {
+          notificationService.createNotification(task.assignedBy, {
+            type: 'success',
+            category: 'task',
+            priority: 'normal',
+            title: `Task Completed: ${updatedTask.title}`,
+            message: `${actorName} marked "${updatedTask.title}" as completed.`,
+            actionUrl: taskUrl,
+            actions: [{ label: 'VIEW TASK', action: 'navigate', url: taskUrl }],
+            idempotencyKey: `task_completed:${id}`,
+            metadata: { taskId: String(id), completedBy: String(updatedBy) }
+          }).catch(() => {});
+        }
+      }
+
+      // 5. Task Rejected / Sent Back from review
+      if (
+        oldStatus === 'in-review' &&
+        (updates.status === 'pending' || updates.status === 'in-progress' || updates.status === 'blocked') &&
+        updatedTask.assignedTo &&
+        String(updatedTask.assignedTo) !== String(updatedBy)
+      ) {
+        notificationService.createNotification(updatedTask.assignedTo, {
+          type: 'warning',
+          category: 'task',
+          priority: 'high',
+          title: `Task Sent Back: ${updatedTask.title}`,
+          message: `${actorName} returned "${updatedTask.title}" to ${updates.status}.`,
+          actionUrl: taskUrl,
+          actions: [{ label: 'VIEW TASK', action: 'navigate', url: taskUrl }],
+          idempotencyKey: `task_sent_back:${id}:${updatedTask.updatedAt}`,
+          metadata: { taskId: String(id), status: updates.status }
+        }).catch(() => {});
+      }
+
+      // 6. Comment Added
+      if (Array.isArray(updates.comments) && updates.comments.length > (task.comments || []).length) {
+        const targetUid =
+          String(updatedBy) === String(updatedTask.assignedTo) ? task.assignedBy : updatedTask.assignedTo;
+        if (targetUid && String(targetUid) !== String(updatedBy)) {
+          notificationService.createNotification(targetUid, {
+            type: 'info',
+            category: 'task',
+            priority: 'normal',
+            title: `New Comment on Task: ${updatedTask.title}`,
+            message: `${actorName} added a comment on "${updatedTask.title}".`,
+            actionUrl: taskUrl,
+            actions: [{ label: 'VIEW TASK', action: 'navigate', url: taskUrl }],
+            idempotencyKey: `task_comment:${id}:${updates.comments.length}`,
+            metadata: { taskId: String(id) }
+          }).catch(() => {});
+        }
+      }
+
+      // 7. Description Updated
+      if (
+        updates.description !== undefined &&
+        updates.description !== task.description &&
+        updatedTask.assignedTo &&
+        String(updatedTask.assignedTo) !== String(updatedBy)
+      ) {
+        notificationService.createNotification(updatedTask.assignedTo, {
+          type: 'info',
+          category: 'task',
+          priority: 'normal',
+          title: `Task Description Updated: ${updatedTask.title}`,
+          message: `${actorName} updated the details for "${updatedTask.title}".`,
+          actionUrl: taskUrl,
+          actions: [{ label: 'VIEW TASK', action: 'navigate', url: taskUrl }],
+          idempotencyKey: `task_desc:${id}:${updatedTask.updatedAt}`,
+          metadata: { taskId: String(id) }
+        }).catch(() => {});
       }
 
       // Check for delay risk after update

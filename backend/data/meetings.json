@@ -207,5 +207,46 @@
     "meetStatus": "ready",
     "syncError": null,
     "lastSyncedAt": "2026-12-09T13:25:14.500Z"
+  },
+  {
+    "title": "For  including everyone",
+    "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+    "date": "2026-12-20",
+    "startTime": "12:00",
+    "endTime": "13:00",
+    "timeZone": "UTC",
+    "location": "Virtual",
+    "organizer": "1",
+    "participants": [
+      "1",
+      "2",
+      "3"
+    ],
+    "externalAttendees": [],
+    "reminders": [
+      1440,
+      60,
+      15
+    ],
+    "sentReminders": [],
+    "agenda": [],
+    "notes": "",
+    "status": "scheduled",
+    "meetingLink": "https://meet.google.com/fjc-neit-qkm",
+    "generateMeet": true,
+    "meetStatus": "ready",
+    "googleEventId": "3kebnss5clkvvqcfa9dkcq1qvo",
+    "googleCalendarId": "primary",
+    "googleCalendarHtmlLink": "https://www.google.com/calendar/event?eid=M2tlYm5zczVjbGt2dnFjZmE5ZGtjcTFxdm8gbXJpbmFua3QuY2hhbmRydUBt",
+    "googleConferenceId": "fjc-neit-qkm",
+    "conferenceRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+    "googleOwnerUserId": "1",
+    "syncRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+    "syncStatus": "SYNCED",
+    "syncError": null,
+    "lastSyncedAt": "2026-12-19T13:01:02.583Z",
+    "id": "8",
+    "createdAt": "2026-12-19T12:18:31.152Z",
+    "updatedAt": "2026-12-19T13:01:02.584Z"
   }
 ]

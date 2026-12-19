@@ -44,6 +44,14 @@ function validateRuntimeSecurity({ env = process.env } = {}) {
     if (corsOrigins.includes('*')) {
       errors.push('CORS_ORIGINS cannot include wildcard "*" with credentials enabled in production.');
     }
+
+    const frontendUrl = String(env.FRONTEND_URL || '').trim();
+    const googleRedirectUri = String(env.GOOGLE_REDIRECT_URI || '').trim();
+    const googleOAuthEnabled = Boolean(String(env.GOOGLE_CLIENT_ID || '').trim() || String(env.GOOGLE_CLIENT_SECRET || '').trim());
+    if (googleOAuthEnabled) {
+      if (!frontendUrl) errors.push('FRONTEND_URL must be configured in production.');
+      if (!googleRedirectUri) errors.push('GOOGLE_REDIRECT_URI must be configured in production.');
+    }
   } else {
     if (!jwtSecret || isWeakOrPlaceholderSecret(jwtSecret)) {
       warnings.push('JWT_SECRET is missing or weak; acceptable only in local development.');

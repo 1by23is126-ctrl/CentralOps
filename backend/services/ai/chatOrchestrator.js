@@ -131,6 +131,13 @@ function extractMemoryPatchFromOutputs(outputs = []) {
   if (alertIds.length) patch.lastAlertIds = Array.from(new Set(alertIds));
   if (policyIds.length) patch.lastPolicyIds = Array.from(new Set(policyIds));
   if (interviewIds.length) patch.lastInterviewIds = Array.from(new Set(interviewIds));
+
+  const lastOut = [...(outputs || [])].reverse().find((o) => o && o.toolName);
+  if (lastOut) {
+    patch.lastToolName = lastOut.toolName;
+    if (lastOut.offset !== undefined) patch.lastResultOffset = Number(lastOut.offset) || 0;
+    if (lastOut.limit !== undefined) patch.lastResultLimit = Number(lastOut.limit) || 15;
+  }
   return patch;
 }
 
@@ -1062,6 +1069,12 @@ class ChatOrchestrator {
         }
 
         const immediateMemoryPatch = extractMemoryPatchFromOutputs(immediateOutputs);
+        if (immediateSteps.length > 0) {
+          const lastStep = immediateSteps[immediateSteps.length - 1];
+          immediateMemoryPatch.lastToolName = lastStep.toolName;
+          immediateMemoryPatch.lastToolArgs = lastStep.args || {};
+          immediateMemoryPatch.lastQueryPrompt = trimmed;
+        }
 
         if (pendingAction) {
           const immediateSection =

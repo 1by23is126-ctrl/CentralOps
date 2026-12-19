@@ -180,236 +180,585 @@
     "updatedAt": "2026-12-08T07:22:42.530Z"
   },
   {
-    "id": "0d4658f7-2c76-46dc-9c53-16a5e708b34c",
+    "id": "54b12f11-ed56-4a8a-8038-d0a138bd603f",
     "userId": "1",
-    "title": "Which employees have the highest workload?",
+    "title": "Create a meeting tomorrow at an unspecified time with an uns",
     "messages": [
       {
-        "id": "e9cc31ba-578a-4189-a3c7-7fc5db747e0a",
+        "id": "e3f8e6c9-d0d6-43a0-9004-62e01deba40a",
         "role": "user",
-        "content": "Which employees have the highest workload?",
-        "createdAt": "2026-12-09T12:38:14.169Z"
+        "content": "Create a meeting tomorrow at an unspecified time with an unspecified participant.",
+        "createdAt": "2026-12-19T12:05:32.110Z"
       },
       {
-        "id": "f6d053d7-fbde-4680-9ebb-d153b0d34a65",
+        "id": "40addc59-9944-4852-8549-1ad1314729a8",
         "role": "assistant",
-        "content": "### Workload & Assignment Distribution (organization scope)\nHighest current workload: **Ananya Menon** (Engineering) with **8 active task(s)**, **54 estimated hours**, and **3 high/critical priority task(s)** (status: `overloaded`).\n*(Assessment basis: active non-completed tasks, estimatedHours sum, and high/critical priority counts; thresholds: `overloaded` ≥ 8 tasks or ≥ 45h, `high` ≥ 5 tasks or ≥ 30h.)*\n\n**Elevated Load Members (2):** Ananya Menon (8 tasks, 54h), Aditya Pillai (5 tasks, 34h)\n\n| Employee | Department | Active Tasks | High/Crit | Est. Hours | Load Status |\n|---|---|---|---|---|---|\n| Ananya Menon | Engineering | 8 | 3 | 54h | overloaded |\n| Aditya Pillai | Engineering | 5 | 1 | 34h | high |\n| Aman Choudhury | Quality Assurance | 1 | 1 | 12h | balanced |\n| Kabir Sethi | Engineering | 1 | 1 | 10h | balanced |\n| Rahul Verma | Product & Design | 1 | 0 | 8h | available |\n| Arjun Rao | Executive Management | 1 | 1 | 6h | available |\n| Karthik Jain | Engineering | 1 | 0 | 6h | available |\n| Rohan Iyer | Engineering | 1 | 0 | 4h | available |\n| Zoya Khan | Operations & Customer Success | 1 | 0 | 4h | available |\n| Diya Nair | Engineering | 0 | 0 | 0h | available |\n| Ishita Kapoor | Product & Design | 0 | 0 | 0h | available |\n| Aditi Sen | Product & Design | 0 | 0 | 0h | available |",
+        "content": "There are **0 meetings scheduled for tomorrow (2026-12-20)** in your organization scope. (5 total active meeting(s) exist on other dates.)",
         "citations": [],
         "links": [
           {
-            "label": "Analytics & BI",
-            "path": "/analytics"
-          },
-          {
-            "label": "Tasks",
-            "path": "/tasks"
+            "label": "Meetings Schedule",
+            "path": "/meetings"
           }
         ],
-        "chart": {
-          "type": "bar",
-          "title": "Active Tasks per Employee (Top 8)",
-          "xKey": "name",
-          "yKey": "activeTasks",
-          "data": [
+        "chart": null,
+        "suggestedFollowUps": [
+          "Tell me more about the previous meeting",
+          "Summarise the latest management meetings"
+        ],
+        "intent": "meetings_query",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "createdAt": "2026-12-19T12:05:32.142Z"
+      },
+      {
+        "id": "769a1b7b-4ef0-4486-8036-85e53bc95dfa",
+        "role": "user",
+        "content": "schedule a meeting for tomorrow",
+        "createdAt": "2026-12-19T12:06:03.859Z"
+      },
+      {
+        "id": "ff801fe5-5f4a-40b1-aaf7-71dc9ce3f15f",
+        "role": "assistant",
+        "content": "### Action Prepared — Confirmation Required\nSchedule \"For\" on 2026-12-20 (10:00–11:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).\n\n- **Basis**: Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).\n- **Warnings**: Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar permissions were revoked or expired. Please reconnect your Google account.).; No specific attendees were named; selected initial eligible team members.\n\nClick **Confirm & Execute** below to commit this change through CentralOps backend services.",
+        "pendingAction": {
+          "confirmationId": "58938102-ffab-49e9-ac1d-06892acb41ef",
+          "status": "pending",
+          "isMultiStep": false,
+          "isBulk": false,
+          "affectedCount": 1,
+          "requiresElevatedAuth": false,
+          "toolName": "schedule_meeting",
+          "module": "meetings",
+          "riskLevel": "standard",
+          "actionLabel": "Schedule Meeting",
+          "summary": "Schedule \"For\" on 2026-12-20 (10:00–11:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
+          "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+          "warnings": [
+            "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar permissions were revoked or expired. Please reconnect your Google account.).",
+            "No specific attendees were named; selected initial eligible team members."
+          ],
+          "args": {
+            "title": "For",
+            "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow\"",
+            "date": "2026-12-20",
+            "startTime": "10:00",
+            "endTime": "11:00",
+            "location": "Virtual",
+            "participants": [
+              "1",
+              "2",
+              "3"
+            ],
+            "participantNames": [
+              "Arjun Rao",
+              "Rohan Iyer",
+              "Ananya Menon"
+            ],
+            "syncWithGoogle": true,
+            "generateMeet": true
+          },
+          "steps": [
             {
-              "name": "Ananya",
-              "activeTasks": 8
-            },
+              "stepId": "bd825f36-f055-4027-86e8-686d209a35ef",
+              "toolName": "schedule_meeting",
+              "module": "meetings",
+              "kind": "mutation",
+              "idempotent": false,
+              "requiresConfirmation": true,
+              "riskLevel": "standard",
+              "isBulk": false,
+              "affectedCount": 1,
+              "actionLabel": "Schedule Meeting",
+              "summary": "Schedule \"For\" on 2026-12-20 (10:00–11:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
+              "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+              "warnings": [
+                "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar permissions were revoked or expired. Please reconnect your Google account.).",
+                "No specific attendees were named; selected initial eligible team members."
+              ],
+              "args": {
+                "title": "For",
+                "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow\"",
+                "date": "2026-12-20",
+                "startTime": "10:00",
+                "endTime": "11:00",
+                "location": "Virtual",
+                "participants": [
+                  "1",
+                  "2",
+                  "3"
+                ],
+                "participantNames": [
+                  "Arjun Rao",
+                  "Rohan Iyer",
+                  "Ananya Menon"
+                ],
+                "syncWithGoogle": true,
+                "generateMeet": true
+              }
+            }
+          ],
+          "expiresAt": "2026-12-19T12:21:04.525Z"
+        },
+        "intent": "operator_action_proposed",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "createdAt": "2026-12-19T12:06:04.526Z"
+      },
+      {
+        "id": "2daf5195-bc7d-4424-99fe-ca533b5feb40",
+        "role": "assistant",
+        "content": "### Action Executed\nMeeting #8 (\"For\") scheduled for 2026-12-20 at 10:00–11:00. Sync status: FAILED.\n\n**Notes:**  Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync.",
+        "links": [
+          {
+            "label": "Open Meetings",
+            "path": "/meetings"
+          }
+        ],
+        "actionResult": {
+          "status": "succeeded",
+          "toolName": "schedule_meeting",
+          "module": "meetings",
+          "actionLabel": "Schedule Meeting",
+          "recordType": "meeting",
+          "recordId": "8",
+          "route": "/meetings",
+          "message": "Meeting #8 (\"For\") scheduled for 2026-12-20 at 10:00–11:00. Sync status: FAILED.",
+          "warnings": [
+            "",
+            "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
+          ],
+          "record": {
+            "title": "For",
+            "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow\"",
+            "date": "2026-12-20",
+            "startTime": "10:00",
+            "endTime": "11:00",
+            "timeZone": "UTC",
+            "location": "Virtual",
+            "organizer": "1",
+            "participants": [
+              "1",
+              "2",
+              "3"
+            ],
+            "agenda": [],
+            "notes": "",
+            "status": "scheduled",
+            "meetingLink": null,
+            "generateMeet": true,
+            "meetStatus": "failed",
+            "googleEventId": null,
+            "googleCalendarId": null,
+            "googleCalendarHtmlLink": null,
+            "googleConferenceId": null,
+            "conferenceRequestId": "a7a4c407-b0dc-4d84-80af-90b5c5b3ffcc",
+            "googleOwnerUserId": "1",
+            "syncRequestId": "a7a4c407-b0dc-4d84-80af-90b5c5b3ffcc",
+            "syncStatus": "FAILED",
+            "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
+            "lastSyncedAt": null,
+            "id": "8",
+            "createdAt": "2026-12-19T12:06:20.703Z",
+            "updatedAt": "2026-12-19T12:06:20.733Z",
+            "organizerName": "Arjun Rao",
+            "participantDetails": [
+              {
+                "userId": "1",
+                "name": "Arjun Rao",
+                "email": "arjun.rao@nexoratech.in",
+                "status": "active"
+              },
+              {
+                "userId": "2",
+                "name": "Rohan Iyer",
+                "email": "rohan.iyer@nexoratech.in",
+                "status": "active"
+              },
+              {
+                "userId": "3",
+                "name": "Ananya Menon",
+                "email": "ananya.menon@nexoratech.in",
+                "status": "active"
+              }
+            ]
+          },
+          "isMultiStep": false,
+          "partialFailure": false,
+          "stepResults": [
             {
-              "name": "Aditya",
-              "activeTasks": 5
-            },
-            {
-              "name": "Aman",
-              "activeTasks": 1
-            },
-            {
-              "name": "Kabir",
-              "activeTasks": 1
-            },
-            {
-              "name": "Rahul",
-              "activeTasks": 1
-            },
-            {
-              "name": "Arjun",
-              "activeTasks": 1
-            },
-            {
-              "name": "Karthik",
-              "activeTasks": 1
-            },
-            {
-              "name": "Rohan",
-              "activeTasks": 1
+              "stepIndex": 1,
+              "status": "succeeded",
+              "toolName": "schedule_meeting",
+              "module": "meetings",
+              "actionLabel": "Schedule Meeting",
+              "recordType": "meeting",
+              "recordId": "8",
+              "route": "/meetings",
+              "message": "Meeting #8 (\"For\") scheduled for 2026-12-20 at 10:00–11:00. Sync status: FAILED.",
+              "warnings": [
+                "",
+                "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
+              ],
+              "record": {
+                "title": "For",
+                "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow\"",
+                "date": "2026-12-20",
+                "startTime": "10:00",
+                "endTime": "11:00",
+                "timeZone": "UTC",
+                "location": "Virtual",
+                "organizer": "1",
+                "participants": [
+                  "1",
+                  "2",
+                  "3"
+                ],
+                "agenda": [],
+                "notes": "",
+                "status": "scheduled",
+                "meetingLink": null,
+                "generateMeet": true,
+                "meetStatus": "failed",
+                "googleEventId": null,
+                "googleCalendarId": null,
+                "googleCalendarHtmlLink": null,
+                "googleConferenceId": null,
+                "conferenceRequestId": "a7a4c407-b0dc-4d84-80af-90b5c5b3ffcc",
+                "googleOwnerUserId": "1",
+                "syncRequestId": "a7a4c407-b0dc-4d84-80af-90b5c5b3ffcc",
+                "syncStatus": "FAILED",
+                "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
+                "lastSyncedAt": null,
+                "id": "8",
+                "createdAt": "2026-12-19T12:06:20.703Z",
+                "updatedAt": "2026-12-19T12:06:20.733Z",
+                "organizerName": "Arjun Rao",
+                "participantDetails": [
+                  {
+                    "userId": "1",
+                    "name": "Arjun Rao",
+                    "email": "arjun.rao@nexoratech.in",
+                    "status": "active"
+                  },
+                  {
+                    "userId": "2",
+                    "name": "Rohan Iyer",
+                    "email": "rohan.iyer@nexoratech.in",
+                    "status": "active"
+                  },
+                  {
+                    "userId": "3",
+                    "name": "Ananya Menon",
+                    "email": "ananya.menon@nexoratech.in",
+                    "status": "active"
+                  }
+                ]
+              }
             }
           ]
         },
-        "suggestedFollowUps": [
-          "Show their tasks",
-          "Compare the workload across departments"
+        "createdAt": "2026-12-19T12:06:20.812Z"
+      },
+      {
+        "id": "b823c8e8-4ccb-4c4a-ad13-c8c8c74335b2",
+        "role": "user",
+        "content": "Create a meeting tomorrow at an unspecified time with an unspecified participant.",
+        "createdAt": "2026-12-19T12:17:22.280Z"
+      },
+      {
+        "id": "08bf99ed-ada0-47fd-a102-34655db7c32f",
+        "role": "assistant",
+        "content": "There are **0 meetings scheduled for tomorrow (2026-12-20)** in your organization scope. (5 total active meeting(s) exist on other dates.)",
+        "citations": [],
+        "links": [
+          {
+            "label": "Meetings Schedule",
+            "path": "/meetings"
+          }
         ],
-        "intent": "workload_analysis",
+        "chart": null,
+        "suggestedFollowUps": [
+          "Tell me more about the previous meeting",
+          "Summarise the latest management meetings"
+        ],
+        "intent": "meetings_query",
         "provider": "local-engine",
         "model": "centralops-grounded-v2",
-        "createdAt": "2026-12-09T12:38:14.176Z"
+        "createdAt": "2026-12-19T12:17:22.352Z"
+      },
+      {
+        "id": "eeee417f-613b-4d97-8fe2-23b3e50cea8d",
+        "role": "user",
+        "content": "schedule a meeting for tomorrow including everyone at 12pm",
+        "createdAt": "2026-12-19T12:18:27.284Z"
+      },
+      {
+        "id": "11867903-4af7-413f-82e2-c69571a2e58f",
+        "role": "assistant",
+        "content": "### Action Prepared — Confirmation Required\nSchedule \"For  including everyone\" on 2026-12-20 (12:00–13:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).\n\n- **Basis**: Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).\n- **Warnings**: Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar is not connected for this user account.).; No specific attendees were named; selected initial eligible team members.\n\nClick **Confirm & Execute** below to commit this change through CentralOps backend services.",
+        "pendingAction": {
+          "confirmationId": "20962ec4-9ad0-46e4-8e2e-b440da3aa797",
+          "status": "pending",
+          "isMultiStep": false,
+          "isBulk": false,
+          "affectedCount": 1,
+          "requiresElevatedAuth": false,
+          "toolName": "schedule_meeting",
+          "module": "meetings",
+          "riskLevel": "standard",
+          "actionLabel": "Schedule Meeting",
+          "summary": "Schedule \"For  including everyone\" on 2026-12-20 (12:00–13:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
+          "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+          "warnings": [
+            "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar is not connected for this user account.).",
+            "No specific attendees were named; selected initial eligible team members."
+          ],
+          "args": {
+            "title": "For  including everyone",
+            "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+            "date": "2026-12-20",
+            "startTime": "12:00",
+            "endTime": "13:00",
+            "location": "Virtual",
+            "participants": [
+              "1",
+              "2",
+              "3"
+            ],
+            "participantNames": [
+              "Arjun Rao",
+              "Rohan Iyer",
+              "Ananya Menon"
+            ],
+            "externalAttendees": [],
+            "syncWithGoogle": true,
+            "generateMeet": true
+          },
+          "steps": [
+            {
+              "stepId": "aef425ff-ffd3-4129-8ccf-c0fdaf6aad9a",
+              "toolName": "schedule_meeting",
+              "module": "meetings",
+              "kind": "mutation",
+              "idempotent": false,
+              "requiresConfirmation": true,
+              "riskLevel": "standard",
+              "isBulk": false,
+              "affectedCount": 1,
+              "actionLabel": "Schedule Meeting",
+              "summary": "Schedule \"For  including everyone\" on 2026-12-20 (12:00–13:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
+              "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+              "warnings": [
+                "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar is not connected for this user account.).",
+                "No specific attendees were named; selected initial eligible team members."
+              ],
+              "args": {
+                "title": "For  including everyone",
+                "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+                "date": "2026-12-20",
+                "startTime": "12:00",
+                "endTime": "13:00",
+                "location": "Virtual",
+                "participants": [
+                  "1",
+                  "2",
+                  "3"
+                ],
+                "participantNames": [
+                  "Arjun Rao",
+                  "Rohan Iyer",
+                  "Ananya Menon"
+                ],
+                "externalAttendees": [],
+                "syncWithGoogle": true,
+                "generateMeet": true
+              }
+            }
+          ],
+          "expiresAt": "2026-12-19T12:33:27.401Z"
+        },
+        "intent": "operator_action_proposed",
+        "provider": "local-engine",
+        "model": "centralops-grounded-v2",
+        "createdAt": "2026-12-19T12:18:27.401Z"
+      },
+      {
+        "id": "a5941a4a-5a95-43e8-bce4-0c98e5314945",
+        "role": "assistant",
+        "content": "### Action Executed\nMeeting #8 (\"For  including everyone\") scheduled for 2026-12-20 at 12:00–13:00. Sync status: FAILED.\n\n**Notes:**  Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync.",
+        "links": [
+          {
+            "label": "Open Meetings",
+            "path": "/meetings"
+          }
+        ],
+        "actionResult": {
+          "status": "succeeded",
+          "toolName": "schedule_meeting",
+          "module": "meetings",
+          "actionLabel": "Schedule Meeting",
+          "recordType": "meeting",
+          "recordId": "8",
+          "route": "/meetings",
+          "message": "Meeting #8 (\"For  including everyone\") scheduled for 2026-12-20 at 12:00–13:00. Sync status: FAILED.",
+          "warnings": [
+            "",
+            "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
+          ],
+          "record": {
+            "title": "For  including everyone",
+            "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+            "date": "2026-12-20",
+            "startTime": "12:00",
+            "endTime": "13:00",
+            "timeZone": "UTC",
+            "location": "Virtual",
+            "organizer": "1",
+            "participants": [
+              "1",
+              "2",
+              "3"
+            ],
+            "externalAttendees": [],
+            "reminders": [
+              1440,
+              60,
+              15
+            ],
+            "sentReminders": [],
+            "agenda": [],
+            "notes": "",
+            "status": "scheduled",
+            "meetingLink": null,
+            "generateMeet": true,
+            "meetStatus": "failed",
+            "googleEventId": null,
+            "googleCalendarId": null,
+            "googleCalendarHtmlLink": null,
+            "googleConferenceId": null,
+            "conferenceRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+            "googleOwnerUserId": "1",
+            "syncRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+            "syncStatus": "FAILED",
+            "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
+            "lastSyncedAt": null,
+            "id": "8",
+            "createdAt": "2026-12-19T12:18:31.152Z",
+            "updatedAt": "2026-12-19T12:18:31.180Z",
+            "organizerName": "Arjun Rao",
+            "participantDetails": [
+              {
+                "userId": "1",
+                "name": "Arjun Rao",
+                "email": "arjun.rao@nexoratech.in",
+                "status": "active"
+              },
+              {
+                "userId": "2",
+                "name": "Rohan Iyer",
+                "email": "rohan.iyer@nexoratech.in",
+                "status": "active"
+              },
+              {
+                "userId": "3",
+                "name": "Ananya Menon",
+                "email": "ananya.menon@nexoratech.in",
+                "status": "active"
+              }
+            ]
+          },
+          "isMultiStep": false,
+          "partialFailure": false,
+          "stepResults": [
+            {
+              "stepIndex": 1,
+              "status": "succeeded",
+              "toolName": "schedule_meeting",
+              "module": "meetings",
+              "actionLabel": "Schedule Meeting",
+              "recordType": "meeting",
+              "recordId": "8",
+              "route": "/meetings",
+              "message": "Meeting #8 (\"For  including everyone\") scheduled for 2026-12-20 at 12:00–13:00. Sync status: FAILED.",
+              "warnings": [
+                "",
+                "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
+              ],
+              "record": {
+                "title": "For  including everyone",
+                "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+                "date": "2026-12-20",
+                "startTime": "12:00",
+                "endTime": "13:00",
+                "timeZone": "UTC",
+                "location": "Virtual",
+                "organizer": "1",
+                "participants": [
+                  "1",
+                  "2",
+                  "3"
+                ],
+                "externalAttendees": [],
+                "reminders": [
+                  1440,
+                  60,
+                  15
+                ],
+                "sentReminders": [],
+                "agenda": [],
+                "notes": "",
+                "status": "scheduled",
+                "meetingLink": null,
+                "generateMeet": true,
+                "meetStatus": "failed",
+                "googleEventId": null,
+                "googleCalendarId": null,
+                "googleCalendarHtmlLink": null,
+                "googleConferenceId": null,
+                "conferenceRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+                "googleOwnerUserId": "1",
+                "syncRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+                "syncStatus": "FAILED",
+                "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
+                "lastSyncedAt": null,
+                "id": "8",
+                "createdAt": "2026-12-19T12:18:31.152Z",
+                "updatedAt": "2026-12-19T12:18:31.180Z",
+                "organizerName": "Arjun Rao",
+                "participantDetails": [
+                  {
+                    "userId": "1",
+                    "name": "Arjun Rao",
+                    "email": "arjun.rao@nexoratech.in",
+                    "status": "active"
+                  },
+                  {
+                    "userId": "2",
+                    "name": "Rohan Iyer",
+                    "email": "rohan.iyer@nexoratech.in",
+                    "status": "active"
+                  },
+                  {
+                    "userId": "3",
+                    "name": "Ananya Menon",
+                    "email": "ananya.menon@nexoratech.in",
+                    "status": "active"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "createdAt": "2026-12-19T12:18:31.251Z"
       }
     ],
     "memoryContext": {
-      "lastEmployeeIds": [
-        "3",
-        "5",
-        "12"
-      ],
+      "lastEmployeeIds": [],
       "lastTaskIds": [],
-      "lastMeetingIds": [],
-      "lastTeamIds": [],
-      "lastProjectNames": [],
-      "lastDepartment": null,
-      "lastTopic": null
-    },
-    "pendingAction": null,
-    "createdAt": "2026-12-08T07:55:37.745Z",
-    "updatedAt": "2026-12-09T12:38:14.179Z"
-  },
-  {
-    "id": "d186c618-324b-4214-9af1-97258522918f",
-    "userId": "1",
-    "title": "How many employees are currently active?",
-    "messages": [
-      {
-        "id": "4dd1809e-1ffb-44b2-93ed-3871cf5fe159",
-        "role": "user",
-        "content": "How many employees are currently active?",
-        "createdAt": "2026-12-12T11:05:05.882Z"
-      },
-      {
-        "id": "f2107483-ac62-4e21-be36-0e57aef6abf0",
-        "role": "assistant",
-        "content": "There are currently **15 active employee(s)** (and 1 on leave, 16 total) in your organization scope.\n\n| Department | Employees | Active Tasks |\n|---|---|---|\n| Executive Management | 1 | 1 |\n| Engineering | 6 | 16 |\n| Product & Design | 3 | 1 |\n| Quality Assurance | 2 | 1 |\n| Operations & Customer Success | 4 | 1 |",
-        "citations": [],
-        "links": [
-          {
-            "label": "Employee Directory",
-            "path": "/employees"
-          }
-        ],
-        "chart": {
-          "type": "bar",
-          "title": "Headcount by Department",
-          "xKey": "department",
-          "yKey": "count",
-          "data": [
-            {
-              "department": "Executive Management",
-              "count": 1
-            },
-            {
-              "department": "Engineering",
-              "count": 6
-            },
-            {
-              "department": "Product",
-              "count": 3
-            },
-            {
-              "department": "Quality Assurance",
-              "count": 2
-            },
-            {
-              "department": "Operations",
-              "count": 4
-            }
-          ]
-        },
-        "suggestedFollowUps": [
-          "Who has the highest workload this week?",
-          "Compare the workload across departments"
-        ],
-        "intent": "active_employees",
-        "provider": "local-engine",
-        "model": "centralops-grounded-v2",
-        "createdAt": "2026-12-12T11:05:05.986Z"
-      },
-      {
-        "id": "6af8eb12-b33d-4a29-b11f-71e16f686e9f",
-        "role": "user",
-        "content": "Who has the highest workload this week?",
-        "createdAt": "2026-12-12T11:05:15.126Z"
-      },
-      {
-        "id": "01ada7d3-d1dd-440d-8610-d2696bbd64c1",
-        "role": "assistant",
-        "content": "### Workload & Assignment Distribution (organization scope)\nHighest current workload: **Ananya Menon** (Engineering) with **8 active task(s)**, **54 estimated hours**, and **3 high/critical priority task(s)** (status: `overloaded`).\n*(Assessment basis: active non-completed tasks, estimatedHours sum, and high/critical priority counts; thresholds: `overloaded` ≥ 8 tasks or ≥ 45h, `high` ≥ 5 tasks or ≥ 30h.)*\n\n**Elevated Load Members (2):** Ananya Menon (8 tasks, 54h), Aditya Pillai (5 tasks, 34h)\n\n| Employee | Department | Active Tasks | High/Crit | Est. Hours | Load Status |\n|---|---|---|---|---|---|\n| Ananya Menon | Engineering | 8 | 3 | 54h | overloaded |\n| Aditya Pillai | Engineering | 5 | 1 | 34h | high |\n| Aman Choudhury | Quality Assurance | 1 | 1 | 12h | balanced |\n| Kabir Sethi | Engineering | 1 | 1 | 10h | balanced |\n| Rahul Verma | Product & Design | 1 | 0 | 8h | available |\n| Arjun Rao | Executive Management | 1 | 1 | 6h | available |\n| Karthik Jain | Engineering | 1 | 0 | 6h | available |\n| Rohan Iyer | Engineering | 1 | 0 | 4h | available |\n| Zoya Khan | Operations & Customer Success | 1 | 0 | 4h | available |\n| Diya Nair | Engineering | 0 | 0 | 0h | available |\n| Ishita Kapoor | Product & Design | 0 | 0 | 0h | available |\n| Aditi Sen | Product & Design | 0 | 0 | 0h | available |",
-        "citations": [],
-        "links": [
-          {
-            "label": "Analytics & BI",
-            "path": "/analytics"
-          },
-          {
-            "label": "Tasks",
-            "path": "/tasks"
-          }
-        ],
-        "chart": {
-          "type": "bar",
-          "title": "Active Tasks per Employee (Top 8)",
-          "xKey": "name",
-          "yKey": "activeTasks",
-          "data": [
-            {
-              "name": "Ananya",
-              "activeTasks": 8
-            },
-            {
-              "name": "Aditya",
-              "activeTasks": 5
-            },
-            {
-              "name": "Aman",
-              "activeTasks": 1
-            },
-            {
-              "name": "Kabir",
-              "activeTasks": 1
-            },
-            {
-              "name": "Rahul",
-              "activeTasks": 1
-            },
-            {
-              "name": "Arjun",
-              "activeTasks": 1
-            },
-            {
-              "name": "Karthik",
-              "activeTasks": 1
-            },
-            {
-              "name": "Rohan",
-              "activeTasks": 1
-            }
-          ]
-        },
-        "suggestedFollowUps": [
-          "Show their tasks",
-          "Compare the workload across departments"
-        ],
-        "intent": "workload_analysis",
-        "provider": "local-engine",
-        "model": "centralops-grounded-v2",
-        "createdAt": "2026-12-12T11:05:15.164Z"
-      }
-    ],
-    "memoryContext": {
-      "lastEmployeeIds": [
-        "3",
-        "5",
-        "12"
+      "lastMeetingIds": [
+        "8"
       ],
-      "lastTaskIds": [],
-      "lastMeetingIds": [],
       "lastTeamIds": [],
       "lastAlertIds": [],
       "lastPolicyIds": [],
@@ -419,8 +768,245 @@
       "lastTopic": null,
       "pendingClarification": null
     },
-    "pendingAction": null,
-    "createdAt": "2026-12-09T12:38:25.532Z",
-    "updatedAt": "2026-12-12T11:05:15.172Z"
+    "pendingAction": {
+      "confirmationId": "20962ec4-9ad0-46e4-8e2e-b440da3aa797",
+      "status": "executed",
+      "isMultiStep": false,
+      "isBulk": false,
+      "affectedCount": 1,
+      "requiresElevatedAuth": false,
+      "toolName": "schedule_meeting",
+      "module": "meetings",
+      "riskLevel": "standard",
+      "actionLabel": "Schedule Meeting",
+      "summary": "Schedule \"For  including everyone\" on 2026-12-20 (12:00–13:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
+      "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+      "warnings": [
+        "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar is not connected for this user account.).",
+        "No specific attendees were named; selected initial eligible team members."
+      ],
+      "args": {
+        "title": "For  including everyone",
+        "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+        "date": "2026-12-20",
+        "startTime": "12:00",
+        "endTime": "13:00",
+        "location": "Virtual",
+        "participants": [
+          "1",
+          "2",
+          "3"
+        ],
+        "participantNames": [
+          "Arjun Rao",
+          "Rohan Iyer",
+          "Ananya Menon"
+        ],
+        "externalAttendees": [],
+        "syncWithGoogle": true,
+        "generateMeet": true
+      },
+      "steps": [
+        {
+          "stepId": "aef425ff-ffd3-4129-8ccf-c0fdaf6aad9a",
+          "toolName": "schedule_meeting",
+          "module": "meetings",
+          "kind": "mutation",
+          "idempotent": false,
+          "requiresConfirmation": true,
+          "riskLevel": "standard",
+          "isBulk": false,
+          "affectedCount": 1,
+          "actionLabel": "Schedule Meeting",
+          "summary": "Schedule \"For  including everyone\" on 2026-12-20 (12:00–13:00) with Arjun Rao, Rohan Iyer, Ananya Menon (Google Calendar + Google Meet auto-sync).",
+          "reasoning": "Selected 3 authorized team member(s) from your scheduling scope (Unknown / Not Verified).",
+          "warnings": [
+            "Google Calendar availability is Unknown / Not Verified for one or more participants (Google Calendar is not connected for this user account.).",
+            "No specific attendees were named; selected initial eligible team members."
+          ],
+          "args": {
+            "title": "For  including everyone",
+            "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+            "date": "2026-12-20",
+            "startTime": "12:00",
+            "endTime": "13:00",
+            "location": "Virtual",
+            "participants": [
+              "1",
+              "2",
+              "3"
+            ],
+            "participantNames": [
+              "Arjun Rao",
+              "Rohan Iyer",
+              "Ananya Menon"
+            ],
+            "externalAttendees": [],
+            "syncWithGoogle": true,
+            "generateMeet": true
+          }
+        }
+      ],
+      "expiresAt": "2026-12-19T12:33:27.401Z",
+      "result": {
+        "status": "succeeded",
+        "toolName": "schedule_meeting",
+        "module": "meetings",
+        "actionLabel": "Schedule Meeting",
+        "recordType": "meeting",
+        "recordId": "8",
+        "route": "/meetings",
+        "message": "Meeting #8 (\"For  including everyone\") scheduled for 2026-12-20 at 12:00–13:00. Sync status: FAILED.",
+        "warnings": [
+          "",
+          "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
+        ],
+        "record": {
+          "title": "For  including everyone",
+          "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+          "date": "2026-12-20",
+          "startTime": "12:00",
+          "endTime": "13:00",
+          "timeZone": "UTC",
+          "location": "Virtual",
+          "organizer": "1",
+          "participants": [
+            "1",
+            "2",
+            "3"
+          ],
+          "externalAttendees": [],
+          "reminders": [
+            1440,
+            60,
+            15
+          ],
+          "sentReminders": [],
+          "agenda": [],
+          "notes": "",
+          "status": "scheduled",
+          "meetingLink": null,
+          "generateMeet": true,
+          "meetStatus": "failed",
+          "googleEventId": null,
+          "googleCalendarId": null,
+          "googleCalendarHtmlLink": null,
+          "googleConferenceId": null,
+          "conferenceRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+          "googleOwnerUserId": "1",
+          "syncRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+          "syncStatus": "FAILED",
+          "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
+          "lastSyncedAt": null,
+          "id": "8",
+          "createdAt": "2026-12-19T12:18:31.152Z",
+          "updatedAt": "2026-12-19T12:18:31.180Z",
+          "organizerName": "Arjun Rao",
+          "participantDetails": [
+            {
+              "userId": "1",
+              "name": "Arjun Rao",
+              "email": "arjun.rao@nexoratech.in",
+              "status": "active"
+            },
+            {
+              "userId": "2",
+              "name": "Rohan Iyer",
+              "email": "rohan.iyer@nexoratech.in",
+              "status": "active"
+            },
+            {
+              "userId": "3",
+              "name": "Ananya Menon",
+              "email": "ananya.menon@nexoratech.in",
+              "status": "active"
+            }
+          ]
+        },
+        "isMultiStep": false,
+        "partialFailure": false,
+        "stepResults": [
+          {
+            "stepIndex": 1,
+            "status": "succeeded",
+            "toolName": "schedule_meeting",
+            "module": "meetings",
+            "actionLabel": "Schedule Meeting",
+            "recordType": "meeting",
+            "recordId": "8",
+            "route": "/meetings",
+            "message": "Meeting #8 (\"For  including everyone\") scheduled for 2026-12-20 at 12:00–13:00. Sync status: FAILED.",
+            "warnings": [
+              "",
+              "Internal meeting created. Google Calendar is not connected for your account. Connect your Google account and retry sync."
+            ],
+            "record": {
+              "title": "For  including everyone",
+              "description": "Scheduled via CentralOps AI Assistant from prompt: \"schedule a meeting for tomorrow including everyone at 12pm\"",
+              "date": "2026-12-20",
+              "startTime": "12:00",
+              "endTime": "13:00",
+              "timeZone": "UTC",
+              "location": "Virtual",
+              "organizer": "1",
+              "participants": [
+                "1",
+                "2",
+                "3"
+              ],
+              "externalAttendees": [],
+              "reminders": [
+                1440,
+                60,
+                15
+              ],
+              "sentReminders": [],
+              "agenda": [],
+              "notes": "",
+              "status": "scheduled",
+              "meetingLink": null,
+              "generateMeet": true,
+              "meetStatus": "failed",
+              "googleEventId": null,
+              "googleCalendarId": null,
+              "googleCalendarHtmlLink": null,
+              "googleConferenceId": null,
+              "conferenceRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+              "googleOwnerUserId": "1",
+              "syncRequestId": "d54e4e3b-b2ca-4577-93f7-4af1730f0b36",
+              "syncStatus": "FAILED",
+              "syncError": "Google Calendar is not connected for your account. Connect your Google account and retry sync.",
+              "lastSyncedAt": null,
+              "id": "8",
+              "createdAt": "2026-12-19T12:18:31.152Z",
+              "updatedAt": "2026-12-19T12:18:31.180Z",
+              "organizerName": "Arjun Rao",
+              "participantDetails": [
+                {
+                  "userId": "1",
+                  "name": "Arjun Rao",
+                  "email": "arjun.rao@nexoratech.in",
+                  "status": "active"
+                },
+                {
+                  "userId": "2",
+                  "name": "Rohan Iyer",
+                  "email": "rohan.iyer@nexoratech.in",
+                  "status": "active"
+                },
+                {
+                  "userId": "3",
+                  "name": "Ananya Menon",
+                  "email": "ananya.menon@nexoratech.in",
+                  "status": "active"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "createdAt": "2026-12-19T12:05:32.089Z",
+    "updatedAt": "2026-12-19T12:18:31.266Z"
   }
 ]

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -77,7 +77,8 @@ const copyTextToClipboard = async (text) => {
 
 const Meetings = () => {
   const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [meetings, setMeetings] = useState([]);
   const [googleStatus, setGoogleStatus] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -88,9 +89,11 @@ const Meetings = () => {
   const [editingMeeting, setEditingMeeting] = useState(null);
   const [detailMeetingId, setDetailMeetingId] = useState(null);
   const [connectingGoogle, setConnectingGoogle] = useState(false);
+  const [syncingGoogle, setSyncingGoogle] = useState(false);
   const [retryingId, setRetryingId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [viewMode, setViewMode] = useState('list');
+  const [listFilter, setListFilter] = useState('all');
   const [calendarCursor, setCalendarCursor] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -154,22 +157,30 @@ const Meetings = () => {
   useEffect(() => {
     const oauthState = searchParams.get('google_oauth');
     const reason = searchParams.get('reason');
+    const detail = searchParams.get('detail');
     if (oauthState === 'success') {
       setBanner({ type: 'success', text: 'Google Calendar connected with Calendar Events and FreeBusy permissions.' });
+      setShowCalendarSettings(false);
       fetchGoogleStatus();
-      setSearchParams({}, { replace: true });
+      fetchMeetings({ preserveError: true });
+      navigate('/meetings', { replace: true });
     } else if (oauthState === 'partial') {
       setBanner({
         type: 'error',
         text: 'Google Calendar connected, but FreeBusy permission (calendar.events.freebusy) was not granted. Participant availability will show as Unknown / Not Verified until re-authorized.'
       });
       fetchGoogleStatus();
-      setSearchParams({}, { replace: true });
+      navigate('/meetings', { replace: true });
     } else if (oauthState === 'error') {
-      setBanner({ type: 'error', text: `Google Calendar authorization failed: ${reason || 'Unknown error'}` });
-      setSearchParams({}, { replace: true });
+      const friendlyText = detail
+        ? `Google Calendar authorization failed (${reason || 'error'}): ${detail}`
+        : reason === 'access_denied'
+          ? 'Google Calendar authorization was denied (access_denied). If the app is in Testing mode in Google Cloud Console, ensure your Google account is listed under OAuth Consent Screen -> Test Users, and approve all requested Calendar permissions.'
+          : `Google Calendar authorization failed: ${reason || 'Unknown error'}`;
+      setBanner({ type: 'error', text: friendlyText });
+      navigate('/meetings', { replace: true });
     }
-  }, [searchParams, setSearchParams, fetchGoogleStatus]);
+  }, [searchParams, navigate, fetchGoogleStatus, fetchMeetings]);
 
   const handleConnectGoogle = async () => {
     setConnectingGoogle(true);
@@ -193,6 +204,28 @@ const Meetings = () => {
       fetchGoogleStatus();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to disconnect Google Calendar.');
+    }
+  };
+
+  const handleSyncFromGoogle = async () => {
+    setSyncingGoogle(true);
+    setError('');
+    try {
+      const res = await api.post('/meetings/google/sync');
+      const d = res.data?.data;
+      setBanner({
+        type: 'success',
+        text: res.data?.message || `Two-way Google Calendar sync complete (${d?.syncedCount || 0} change(s)).`
+      });
+      await fetchMeetings({ preserveError: true });
+      await fetchGoogleStatus(false);
+      setShowCalendarSettings(false);
+      setDetailMeetingId(null);
+      navigate('/meetings', { replace: true });
+    } catch (err) {
+      setError(err.response?.data?.message || 'Two-way Google Calendar sync failed.');
+    } finally {
+      setSyncingGoogle(false);
     }
   };
 
@@ -293,6 +326,18 @@ const Meetings = () => {
   const selectedDayMeetings = meetingsByDay[selectedDayIso] || [];
   const todayIso = new Date().toISOString().split('T')[0];
 
+  const filteredListMeetings = (() => {
+    const nowIso = new Date().toISOString();
+    return meetings.filter((m) => {
+      const mDate = String(m.date || '').split('T')[0];
+      if (listFilter === 'today') return mDate === todayIso;
+      if (listFilter === 'upcoming') return `${mDate}T${m.startTime || '00:00'}` >= nowIso.slice(0, 16) && m.status === 'scheduled';
+      if (listFilter === 'past') return `${mDate}T${m.endTime || '23:59'}` < nowIso.slice(0, 16) || m.status === 'completed';
+      if (listFilter === 'recurring') return Boolean(m.isRecurring || m.recurrence || m.seriesId);
+      return true;
+    });
+  })();
+
   return (
     <div className="space-y-5" data-testid="meetings-page">
       <PageHeader
@@ -305,7 +350,29 @@ const Meetings = () => {
             : ''
         }`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {canSchedule && (
+              <button
+                type="button"
+                data-testid="schedule-ai-btn"
+                onClick={() => navigate('/ai-assistant?q=Schedule%20a%20meeting%20')}
+                className="ops-btn-secondary px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5"
+              >
+                <SparklesIcon className="w-3.5 h-3.5 text-[#d4af37]" /> Schedule with AI
+              </button>
+            )}
+            {canSchedule && googleStatus?.connected && (
+              <button
+                type="button"
+                data-testid="two-way-sync-btn"
+                onClick={handleSyncFromGoogle}
+                disabled={syncingGoogle}
+                className="ops-btn-secondary px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <ArrowPathIcon className={`w-3.5 h-3.5 ${syncingGoogle ? 'animate-spin' : ''}`} />
+                {syncingGoogle ? 'Syncing...' : 'Sync Calendar'}
+              </button>
+            )}
             {canSchedule && (
               <button
                 type="button"
@@ -505,13 +572,39 @@ const Meetings = () => {
         />
       ) : (
         <SectionCard>
+          <div className="px-5 py-3 border-b app-border flex items-center gap-1.5 flex-wrap">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'today', label: 'Today' },
+              { id: 'upcoming', label: 'Upcoming' },
+              { id: 'past', label: 'Past' },
+              { id: 'recurring', label: 'Recurring' }
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setListFilter(f.id)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                  listFilter === f.id
+                    ? 'bg-[#d4af37]/15 text-[#e8cf88] border border-[#d4af37]/40'
+                    : 'text-muted hover:text-primary border border-transparent'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
           <div className="divide-y app-border">
-            {meetings.map((meeting) => {
+            {filteredListMeetings.map((meeting) => {
               const canModify = canModifyMeeting(meeting);
               const validLink = meeting.meetingLink && !isPlaceholderUrl(meeting.meetingLink) ? meeting.meetingLink : null;
               const isMeet = isGoogleMeetUrl(validLink);
               const meetPending = meeting.status !== 'cancelled' && meeting.meetStatus === 'pending' && !validLink;
               const meetFailed = meeting.status !== 'cancelled' && meeting.meetStatus === 'failed' && !validLink;
+              const [sh, sm] = String(meeting.startTime || '00:00').split(':').map(Number);
+              const [eh, em] = String(meeting.endTime || '00:00').split(':').map(Number);
+              const durMin = Math.max(0, (eh * 60 + em) - (sh * 60 + sm));
+              const durLabel = durMin >= 60 ? `${(durMin / 60).toFixed(durMin % 60 === 0 ? 0 : 1)}h` : `${durMin}m`;
 
               return (
                 <div
@@ -542,13 +635,17 @@ const Meetings = () => {
                           {isMeet && meeting.status !== 'cancelled' && (
                             <StatusPill label="Google Meet" tone="success" />
                           )}
+                          {(meeting.isRecurring || meeting.recurrence) && (
+                            <StatusPill label="Recurring" tone="info" />
+                          )}
                           {meetPending && (
                             <StatusPill label="Meet Pending" tone="warning" />
                           )}
                         </div>
                         <p className="text-xs text-muted mt-1">
-                          {meeting.startTime}–{meeting.endTime} · {meeting.location || 'Virtual'} · {meeting.participants?.length || 0} attendee(s)
+                          {meeting.startTime}–{meeting.endTime} ({durLabel}) · {meeting.location || 'Virtual'} · {meeting.participants?.length || 0} attendee(s)
                           {meeting.organizerName ? ` · Organizer: ${meeting.organizerName}` : ''}
+                          {meeting.googleEventId ? ` · GCal: ${String(meeting.googleEventId).slice(0, 12)}` : ''}
                         </p>
                         {validLink && meeting.status !== 'cancelled' && (
                           <div className="flex items-center gap-2 mt-1.5 flex-wrap" onClick={(e) => e.stopPropagation()}>

@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/NotificationContext';
+import SummonManagerPanel from '../components/notifications/SummonManagerPanel';
+import AdminDispatchPanel from '../components/notifications/AdminDispatchPanel';
+import NotificationPreferencesPanel from '../components/notifications/NotificationPreferencesPanel';
 import {
   PageHeader,
   SectionCard,
@@ -18,21 +22,50 @@ import {
   TrashIcon,
   CheckIcon,
   PlusIcon,
-  BellAlertIcon
+  BellAlertIcon,
+  ArchiveBoxIcon,
+  MagnifyingGlassIcon,
+  ArrowTopRightOnSquareIcon
 } from '@heroicons/react/24/outline';
+
+const NOTIF_CATEGORIES = [
+  { id: 'all', label: 'All' },
+  { id: 'summon', label: 'Summons' },
+  { id: 'meeting', label: 'Meetings' },
+  { id: 'task', label: 'Tasks' },
+  { id: 'reminder', label: 'Reminders' },
+  { id: 'announcement', label: 'Announcements' },
+  { id: 'alert', label: 'Alerts' },
+  { id: 'system', label: 'System' }
+];
 
 const Alerts = () => {
   const { user } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
+  const {
+    notifications: liveNotifications,
+    unreadCount: liveUnreadCount,
+    activeSummons,
+    markAsRead: ctxMarkRead,
+    markAllAsRead: ctxMarkAllRead,
+    acknowledgeNotification: ctxAckNotif,
+    archiveNotification: ctxArchiveNotif,
+    deleteNotification: ctxDeleteNotif,
+    refreshNotifications
+  } = useNotifications();
+
   const [tab, setTab] = useState(location.state?.activeTab || 'notifications');
   const [alerts, setAlerts] = useState([]);
   const [predictiveAlerts, setPredictiveAlerts] = useState([]);
   const [syncingPredictive, setSyncingPredictive] = useState(false);
   const [syncMessage, setSyncMessage] = useState('');
-  const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [alertFilter, setAlertFilter] = useState('all');
+  const [notifCategory, setNotifCategory] = useState('all');
+  const [notifPriority, setNotifPriority] = useState('all');
+  const [notifSearch, setNotifSearch] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newAlert, setNewAlert] = useState({
     title: '',
@@ -47,20 +80,19 @@ const Alerts = () => {
   const fetchAll = useCallback(async () => {
     setError('');
     try {
-      const [aRes, nRes, pRes] = await Promise.all([
+      const [aRes, pRes] = await Promise.all([
         api.get('/alerts'),
-        api.get('/notifications'),
-        api.get('/ai/alerts/predictive').catch(() => null)
+        api.get('/ai/alerts/predictive').catch(() => null),
+        refreshNotifications().catch(() => null)
       ]);
       setAlerts(aRes.data.data.alerts || []);
-      setNotifications(nRes.data.data.notifications || []);
       setPredictiveAlerts(pRes?.data?.data?.predictiveAlerts || []);
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to refresh alerts and notifications.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refreshNotifications]);
 
   useEffect(() => {
     fetchAll();
@@ -110,13 +142,13 @@ const Alerts = () => {
   };
 
   const markNotifRead = async (id) => {
-    try { await api.put(`/notifications/${id}/read`); fetchAll(); } catch {}
+    try { await ctxMarkRead(id); } catch {}
   };
   const markAllNotifRead = async () => {
-    try { await api.put('/notifications/mark-all-read'); fetchAll(); } catch {}
+    try { await ctxMarkAllRead(); } catch {}
   };
   const deleteNotif = async (id) => {
-    try { await api.delete(`/notifications/${id}`); fetchAll(); } catch {}
+    try { await ctxDeleteNotif(id); } catch {}
   };
 
   const createAlert = async () => {
@@ -138,11 +170,27 @@ const Alerts = () => {
     return alerts;
   }, [alerts, alertFilter]);
 
+  const filteredNotifications = useMemo(() => {
+    const q = notifSearch.trim().toLowerCase();
+    return liveNotifications.filter((n) => {
+      if (notifCategory !== 'all') {
+        const cat = n.category === 'meeting_reminder' ? 'meeting' : n.category;
+        if (cat !== notifCategory) return false;
+      }
+      if (notifPriority !== 'all' && n.priority !== notifPriority) return false;
+      if (q) {
+        const hay = `${n.title || ''} ${n.message || ''} ${n.sender?.name || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [liveNotifications, notifCategory, notifPriority, notifSearch]);
+
   if (loading) return <LoadingState label="Loading alerts..." />;
 
-  const unreadNotifs = notifications.filter((n) => !n.read).length;
+  const unreadNotifs = liveUnreadCount;
   const unackAlerts = alerts.filter((a) => !a.acknowledged).length;
-  const sevTone = (s) => (s === 'high' ? 'danger' : s === 'medium' ? 'warning' : 'info');
+  const sevTone = (s) => (s === 'high' || s === 'critical' ? 'danger' : s === 'medium' ? 'warning' : 'info');
 
   return (
     <div className="space-y-6" data-testid="alerts-page">
@@ -172,73 +220,170 @@ const Alerts = () => {
         layoutGroup="alerts-tabs"
         tabs={[
           { id: 'notifications', label: `Notifications (${unreadNotifs})`, testId: 'tab-notifications' },
+          { id: 'summons', label: `Employee Summons${activeSummons.length > 0 ? ` (${activeSummons.length})` : ''}`, testId: 'tab-summons' },
+          ...(canManage ? [{ id: 'dispatch', label: 'Broadcast & Audit', testId: 'tab-dispatch' }] : []),
           { id: 'alerts', label: `Operational Alerts (${unackAlerts})`, testId: 'tab-alerts' },
-          { id: 'predictive', label: `Predictive Radar (${predictiveAlerts.length})`, testId: 'tab-predictive' }
+          { id: 'predictive', label: `Predictive Radar (${predictiveAlerts.length})`, testId: 'tab-predictive' },
+          { id: 'preferences', label: 'Preferences', testId: 'tab-preferences' }
         ]}
       />
 
       {tab === 'notifications' && (
-        notifications.length === 0 ? (
-          <EmptyState icon={BellIcon} title="All caught up" description="You have no notifications." />
-        ) : (
-          <SectionCard
-            title="Notifications"
-            action={
-              unreadNotifs > 0 && (
+        <div className="space-y-4">
+          {/* Category, Priority & Search Filter Bar */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">
+              {NOTIF_CATEGORIES.map((c) => (
                 <button
+                  key={c.id}
                   type="button"
-                  data-testid="alerts-page-mark-all"
-                  onClick={markAllNotifRead}
-                  className="text-xs text-[#d4af37] hover:underline"
+                  onClick={() => setNotifCategory(c.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                    notifCategory === c.id
+                      ? 'bg-[#d4af37]/15 border-[#d4af37]/40 text-[#d4af37]'
+                      : 'surface-bg app-border text-secondary hover:text-primary'
+                  }`}
                 >
-                  Mark all read ({unreadNotifs})
+                  {c.label}
                 </button>
-              )
-            }
-          >
-            <div className="divide-y app-border">
-              {notifications.map((n) => (
-                <div
-                  key={n.id}
-                  data-testid={`full-notif-${n.id}`}
-                  className={`px-5 py-3.5 flex items-start justify-between gap-3 ${n.read ? 'opacity-65' : ''}`}
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-[#d4af37]" />}
-                      <p className="text-xs sm:text-sm font-medium text-primary">{n.title}</p>
-                    </div>
-                    <p className="text-xs text-secondary mt-0.5">{n.message}</p>
-                    <p className="text-[11px] text-muted mt-1">{new Date(n.createdAt).toLocaleString()}</p>
-                  </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    {!n.read && (
-                      <button
-                        type="button"
-                        data-testid={`full-mark-read-${n.id}`}
-                        onClick={() => markNotifRead(n.id)}
-                        className="p-1.5 text-muted hover:text-[#d4af37] rounded-md"
-                        title="Mark as read"
-                      >
-                        <CheckIcon className="w-4 h-4" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      data-testid={`full-delete-${n.id}`}
-                      onClick={() => deleteNotif(n.id)}
-                      className="p-1.5 text-muted hover:text-red-400 rounded-md"
-                      title="Delete"
-                    >
-                      <TrashIcon className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
               ))}
             </div>
-          </SectionCard>
-        )
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 sm:w-56">
+                <MagnifyingGlassIcon className="w-4 h-4 text-secondary absolute left-2.5 top-2" />
+                <input
+                  type="text"
+                  value={notifSearch}
+                  onChange={(e) => setNotifSearch(e.target.value)}
+                  placeholder="Search notifications..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface-subtle)] text-xs text-primary"
+                />
+              </div>
+              <select
+                value={notifPriority}
+                onChange={(e) => setNotifPriority(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface-subtle)] text-xs text-primary"
+              >
+                <option value="all">All Priorities</option>
+                <option value="critical">Critical</option>
+                <option value="high">High</option>
+                <option value="normal">Normal</option>
+                <option value="informational">Informational</option>
+              </select>
+            </div>
+          </div>
+
+          {filteredNotifications.length === 0 ? (
+            <EmptyState icon={BellIcon} title="All caught up" description="No notifications match your current filters." />
+          ) : (
+            <SectionCard
+              title="Notification Centre"
+              action={
+                unreadNotifs > 0 && (
+                  <button
+                    type="button"
+                    data-testid="alerts-page-mark-all"
+                    onClick={markAllNotifRead}
+                    className="text-xs text-[#d4af37] hover:underline"
+                  >
+                    Mark all read ({unreadNotifs})
+                  </button>
+                )
+              }
+            >
+              <div className="divide-y app-border">
+                {filteredNotifications.map((n) => (
+                  <div
+                    key={n.id}
+                    data-testid={`full-notif-${n.id}`}
+                    className={`px-5 py-3.5 flex items-start justify-between gap-3 ${n.read ? 'opacity-70' : ''}`}
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-[#d4af37]" />}
+                        <StatusPill
+                          label={String(n.priority || 'normal').toUpperCase()}
+                          tone={n.priority === 'critical' ? 'danger' : n.priority === 'high' ? 'warning' : 'info'}
+                        />
+                        <span className="text-[11px] uppercase tracking-wider text-muted">{n.category}</span>
+                        <p className="text-xs sm:text-sm font-medium text-primary">{n.title}</p>
+                      </div>
+                      <p className="text-xs text-secondary">{n.message}</p>
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted pt-0.5">
+                        <span>{new Date(n.createdAt).toLocaleString()}</span>
+                        {n.sender?.name && <span>From: {n.sender.name}</span>}
+                        {n.deliveryStatus && <span>Status: {n.deliveryStatus}</span>}
+                        {n.metadata?.meetingLink && (
+                          <a
+                            href={n.metadata.meetingLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-emerald-400 hover:underline inline-flex items-center gap-1 font-medium"
+                          >
+                            Join Meeting <ArrowTopRightOnSquareIcon className="w-3 h-3" />
+                          </a>
+                        )}
+                        {n.actionUrl && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(n.actionUrl)}
+                            className="text-[#d4af37] hover:underline font-medium"
+                          >
+                            Open →
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      {n.requiresAcknowledgement && !n.acknowledged && (
+                        <button
+                          type="button"
+                          onClick={() => ctxAckNotif(n.id, 'acknowledged')}
+                          className="px-2 py-1 rounded-md bg-amber-500/20 text-amber-400 text-[11px] font-semibold hover:bg-amber-500/30"
+                        >
+                          Ack
+                        </button>
+                      )}
+                      {!n.read && (
+                        <button
+                          type="button"
+                          data-testid={`full-mark-read-${n.id}`}
+                          onClick={() => markNotifRead(n.id)}
+                          className="p-1.5 text-muted hover:text-[#d4af37] rounded-md"
+                          title="Mark as read"
+                        >
+                          <CheckIcon className="w-4 h-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => ctxArchiveNotif(n.id)}
+                        className="p-1.5 text-muted hover:text-sky-400 rounded-md"
+                        title="Archive"
+                      >
+                        <ArchiveBoxIcon className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`full-delete-${n.id}`}
+                        onClick={() => deleteNotif(n.id)}
+                        className="p-1.5 text-muted hover:text-red-400 rounded-md"
+                        title="Delete"
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </SectionCard>
+          )}
+        </div>
       )}
+
+      {tab === 'summons' && <SummonManagerPanel />}
+      {tab === 'dispatch' && canManage && <AdminDispatchPanel />}
+      {tab === 'preferences' && <NotificationPreferencesPanel />}
 
       {tab === 'alerts' && (
         <div className="space-y-4">

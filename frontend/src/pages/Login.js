@@ -43,7 +43,15 @@ const Login = () => {
       await login(email, password);
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
+      if (err.code === 'ECONNABORTED') {
+        setError('Authentication server timed out while waking up. Please try again in a few seconds.');
+      } else if (!err.response) {
+        setError('Unable to reach the authentication server. Check that the backend is online and allows this origin.');
+      } else if (err.response.status >= 502) {
+        setError(`Authentication server is temporarily unavailable (${err.response.status}). Please retry shortly.`);
+      } else {
+        setError(err.response?.data?.message || 'Login failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }

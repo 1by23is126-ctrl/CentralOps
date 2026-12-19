@@ -1,4 +1,7 @@
 const { automationEngine } = require('./automationEngine');
+const meetingReminderService = require('../meetingReminderService');
+const summonService = require('../summonService');
+const reminderService = require('../reminderService');
 
 class AutomationScheduler {
   constructor() {
@@ -14,6 +17,11 @@ class AutomationScheduler {
     }
     this.isTickRunning = true;
     try {
+      const now = new Date(nowMs);
+      await meetingReminderService.processDueReminders(now).catch(() => {});
+      await summonService.processEscalations(now).catch(() => {});
+      await reminderService.processDueReminders(now).catch(() => {});
+      await reminderService.processTaskReminders(now).catch(() => {});
       return await automationEngine.runScheduledAndThresholdCycle({ nowMs });
     } finally {
       this.isTickRunning = false;

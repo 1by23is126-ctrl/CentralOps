@@ -580,6 +580,106 @@ function registerIncidentAndIntelligenceTools(registry) {
       };
     }
   });
+
+  registry.registerTool({
+    name: 'escalate_unresolved_critical_incidents',
+    module: 'incidents',
+    label: 'Escalate Unresolved Critical Incidents',
+    description: 'Identify all unresolved critical incidents in authorized scope, escalate qualifying ones, notify management, and handle partial failures.',
+    allowedRoles: ['admin', 'manager'],
+    kind: 'mutation',
+    requiresConfirmation: true,
+    riskLevel: 'sensitive',
+    parameters: {
+      type: 'object',
+      properties: {
+        department: { type: 'string' },
+        reason: { type: 'string' }
+      }
+    },
+    async prepare({ promptText, args, user, data }) {
+      const department = args.department || resolveDepartment(promptText, data) || null;
+      const incidents = await incidentService.listIncidents(
+        {
+          severity: 'critical',
+          ...(department ? { department } : {})
+        },
+        user
+      );
+      const unresolved = incidents.filter(
+        (i) => i.status !== 'resolved' && !['resolved', 'closed'].includes(String(i.lifecycleStatus || '').toLowerCase())
+      );
+
+      if (unresolved.length === 0) {
+        return {
+          actionLabel: 'Escalate Unresolved Critical Incidents',
+          requiresConfirmation: false,
+          summary: 'No unresolved critical incidents found in your authorized scope.',
+          args: { incidentIds: [], department }
+        };
+      }
+
+      const reason = args.reason || 'Bulk escalation of unresolved critical incidents';
+      return {
+        actionLabel: 'Escalate Unresolved Critical Incidents',
+        isBulk: unresolved.length > 1,
+        affectedCount: unresolved.length,
+        summary: `Escalate **${unresolved.length}** unresolved critical incident(s)${department ? ` in ${department}` : ''}: ${unresolved.slice(0, 5).map((i) => `#${i.id} "${i.title}"`).join(', ')}.`,
+        reasoning: `Identified ${unresolved.length} unresolved critical incident(s) requiring escalation.`,
+        warnings: unresolved.length > 1 ? [`Bulk escalation: updates ${unresolved.length} critical incidents and notifies management.`] : [],
+        args: {
+          incidentIds: unresolved.map((i) => String(i.id)),
+          department,
+          reason
+        }
+      };
+    },
+    async execute({ args, user }) {
+      const ids = Array.isArray(args.incidentIds) ? args.incidentIds : [];
+      if (ids.length === 0) {
+        return {
+          recordType: 'incidents',
+          route: '/alerts',
+          message: 'No unresolved critical incidents required escalation in your authorized scope.',
+          record: []
+        };
+      }
+
+      const escalated = [];
+      const failed = [];
+      for (const id of ids) {
+        try {
+          const updated = await incidentService.escalateIncident(String(id), { reason: args.reason }, user);
+          escalated.push(updated);
+        } catch (err) {
+          failed.push({ id, error: err.message });
+        }
+      }
+
+      if (escalated.length === 0) {
+        throw new Error(`Failed to escalate critical incidents: ${failed[0]?.error || 'unknown error'}`);
+      }
+
+      const lines = escalated.map(
+        (inc) => `- #${inc.id} **${inc.title}** → **L${inc.escalationLevel}** (Owner: ${inc.escalationOwnerName || 'Management'})`
+      );
+      const warnings = failed.length > 0
+        ? [`${failed.length} incident(s) failed to escalate: ${failed.map((f) => `#${f.id} (${f.error})`).join('; ')}`]
+        : [];
+
+      return {
+        recordType: 'incidents',
+        recordId: escalated[0]?.id || null,
+        route: '/alerts',
+        partialFailure: failed.length > 0,
+        warnings,
+        message:
+          `Escalated **${escalated.length} of ${ids.length}** unresolved critical incident(s):\n` +
+          lines.join('\n'),
+        record: escalated
+      };
+    }
+  });
 }
 
 module.exports = { registerIncidentAndIntelligenceTools };

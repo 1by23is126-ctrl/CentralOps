@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import AIAssistantWidget from './AIAssistantWidget';
+import NotificationOverlaySystem from './notifications/NotificationOverlaySystem';
 import { MOTION_DURATION, MOTION_EASE } from '../lib/motion';
 
 const SIDEBAR_COLLAPSED_KEY = 'centralops_sidebar_collapsed';
@@ -76,6 +77,7 @@ const Layout = () => {
       </div>
 
       <AIAssistantWidget />
+      <NotificationOverlaySystem />
     </div>
   );
 };
