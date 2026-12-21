@@ -29,7 +29,17 @@ const changePasswordValidation = [
   body('newPassword').isLength({ min: 8 }).withMessage('New password must be at least 8 characters')
 ];
 
+const demoLoginValidation = [
+  body('role')
+    .trim()
+    .toLowerCase()
+    .isIn(['admin', 'manager', 'employee'])
+    .withMessage('Valid demo role is required (admin, manager, or employee)')
+];
+
 // Public auth routes with strict brute-force rate limiting
+router.get('/quick-access-config', authController.getQuickAccessConfig);
+router.post('/demo-login', loginLimiter, demoLoginValidation, authController.demoLogin);
 router.post('/register', loginLimiter, registerValidation, authController.register);
 router.post('/login', loginLimiter, loginValidation, authController.login);
 router.post('/refresh', loginLimiter, authController.refreshToken);

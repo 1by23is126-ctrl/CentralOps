@@ -8,8 +8,13 @@ const { getAccessTokenSecret, getRefreshTokenSecret } = require('../utils/jwtCon
 const COLLECTION = 'users';
 const REFRESH_TOKENS_COLLECTION = 'refreshTokens';
 const REVOKED_TOKENS_COLLECTION = 'revokedTokens';
+const DEMO_ROLES = new Set(['admin', 'manager', 'employee']);
 
 class AuthService {
+  isDemoQuickAccessEnabled() {
+    return process.env.ENABLE_DEMO_QUICK_ACCESS === 'true';
+  }
+
   getUserTokenVersion(user) {
     return Number(user?.tokenVersion || 0);
   }
@@ -172,6 +177,78 @@ class AuthService {
       user: userWithoutPassword,
       accessToken,
       refreshToken: refreshBundle.token
+    };
+  }
+
+  async demoLogin(requestedRole) {
+    if (!this.isDemoQuickAccessEnabled()) {
+      const error = new Error('Demo Quick Access is disabled.');
+      error.statusCode = 403;
+      error.code = 'DEMO_QUICK_ACCESS_DISABLED';
+      throw error;
+    }
+
+    const role = String(requestedRole || '').trim().toLowerCase();
+    if (!DEMO_ROLES.has(role)) {
+      const error = new Error('Invalid demo role. Expected admin, manager, or employee.');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const demoId = `demo-${role}`;
+    const demoEmail = `demo.${role}@centralops.demo`;
+    const demoName = `Demo ${role.charAt(0).toUpperCase() + role.slice(1)}`;
+
+    let demoUser = await dbService.findById(COLLECTION, demoId);
+    if (!demoUser) {
+      const randomSecret = await bcrypt.hash(uuidv4(), 10);
+      demoUser = await dbService.create(COLLECTION, {
+        id: demoId,
+        name: demoName,
+        email: demoEmail,
+        password: randomSecret,
+        role,
+        isDemo: true,
+        isActive: true,
+        tokenVersion: 0,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastLogin: new Date().toISOString()
+      });
+    } else {
+      await dbService.update(COLLECTION, demoId, {
+        lastLogin: new Date().toISOString(),
+        isDemo: true,
+        isActive: true
+      });
+    }
+
+    const tokenVersion = this.getUserTokenVersion(demoUser);
+    const jti = uuidv4();
+    const accessToken = jwt.sign(
+      { userId: demoUser.id, role: demoUser.role, tv: tokenVersion, jti, isDemo: true },
+      getAccessTokenSecret(),
+      { expiresIn: '15m' }
+    );
+
+    await auditService.log({
+      action: 'DEMO_QUICK_ACCESS_LOGIN',
+      performedBy: demoUser.id,
+      targetResource: 'users',
+      targetId: demoUser.id,
+      details: { role: demoUser.role, isDemo: true, expiresInSeconds: 900 }
+    });
+
+    return {
+      user: {
+        id: demoUser.id,
+        name: demoUser.name,
+        email: demoUser.email,
+        role: demoUser.role,
+        isDemo: true
+      },
+      accessToken,
+      expiresInSeconds: 900
     };
   }
 

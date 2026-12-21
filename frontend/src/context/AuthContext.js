@@ -21,6 +21,12 @@ export const AuthProvider = ({ children }) => {
     return response;
   };
 
+  const demoLogin = async (role) => {
+    const response = await authService.demoLogin(role);
+    setUser(response.data.user);
+    return response;
+  };
+
   const logout = () => {
     authService.logout();
     setUser(null);
@@ -29,6 +35,7 @@ export const AuthProvider = ({ children }) => {
   const value = {
     user,
     login,
+    demoLogin,
     logout,
     loading,
     isAuthenticated: !!user

@@ -2,9 +2,19 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 
+import authService from '../services/authService';
+
 let mockIsDark = true;
 const mockToggleTheme = jest.fn();
 const mockLogin = jest.fn();
+const mockDemoLogin = jest.fn();
+
+jest.mock('../services/authService', () => ({
+  __esModule: true,
+  default: {
+    getQuickAccessConfig: jest.fn(),
+  },
+}));
 
 jest.mock('../context/ThemeContext', () => ({
   useTheme: () => ({
@@ -18,6 +28,7 @@ jest.mock('../context/AuthContext', () => ({
   useAuth: () => ({
     user: { id: '1', name: 'Arjun Rao', email: 'arjun.rao@nexoratech.in', role: 'admin' },
     login: mockLogin,
+    demoLogin: mockDemoLogin,
     logout: jest.fn(),
   }),
 }));
@@ -119,6 +130,11 @@ describe('CentralOps Brand Identity Integration', () => {
   });
 
   test('Login renders official full CentralOps logo, editorial hero pillars without numerals, and preserves auth controls', async () => {
+    authService.getQuickAccessConfig.mockResolvedValue({
+      enabled: true,
+      roles: ['admin', 'manager', 'employee'],
+    });
+    mockDemoLogin.mockResolvedValue({});
     await act(async () => {
       root.render(
         <MemoryRouter>
@@ -148,8 +164,9 @@ describe('CentralOps Brand Identity Integration', () => {
     await act(async () => {
       adminQuickBtn.click();
     });
-    expect(emailInput.value).toBe('arjun.rao@nexoratech.in');
-    expect(passwordInput.value).toBe('Nexora@123');
+    expect(mockDemoLogin).toHaveBeenCalledWith('admin');
+    expect(emailInput.value).toBe('');
+    expect(passwordInput.value).toBe('');
     expect(passwordInput.getAttribute('type')).toBe('password');
 
     await act(async () => {

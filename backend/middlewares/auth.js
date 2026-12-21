@@ -71,17 +71,48 @@ const authenticate = async (req, res, next) => {
         });
       }
 
+      const isDemo = Boolean(decoded.isDemo || user.isDemo);
+
       req.user = {
         id: user.id,
         email: user.email,
         role: user.role,
-        name: user.name
+        name: user.name,
+        isDemo
       };
       req.auth = {
         jti: decoded.jti || null,
         exp: decoded.exp || null,
-        tv: decoded.tv !== undefined ? Number(decoded.tv) : 0
+        tv: decoded.tv !== undefined ? Number(decoded.tv) : 0,
+        isDemo
       };
+
+      // Demo Quick Access session isolation: read-only & blocked from real system internals
+      if (isDemo) {
+        const reqPath = String(req.originalUrl || req.url || '');
+        const isLogout = reqPath.startsWith('/api/auth/logout');
+        const isRestrictedInternal =
+          reqPath.startsWith('/api/observability') ||
+          reqPath.startsWith('/api/audits') ||
+          reqPath.startsWith('/api/ai/diagnostics') ||
+          reqPath.startsWith('/api/auth/users');
+
+        if (isRestrictedInternal) {
+          return res.status(403).json({
+            status: 'error',
+            code: 'DEMO_RESTRICTED',
+            message: 'Demo Quick Access sessions cannot access internal system or audit data.'
+          });
+        }
+
+        if (!isLogout && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+          return res.status(403).json({
+            status: 'error',
+            code: 'DEMO_READ_ONLY',
+            message: 'Demo Quick Access sessions are read-only and cannot modify production records.'
+          });
+        }
+      }
 
       next();
     } catch (error) {

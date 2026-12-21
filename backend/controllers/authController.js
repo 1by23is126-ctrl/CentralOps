@@ -111,6 +111,55 @@ class AuthController {
     }
   }
 
+  getQuickAccessConfig(req, res) {
+    const enabled = authService.isDemoQuickAccessEnabled();
+    res.status(200).json({
+      status: 'success',
+      data: {
+        enabled,
+        roles: enabled ? ['admin', 'manager', 'employee'] : []
+      }
+    });
+  }
+
+  async demoLogin(req, res, next) {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({
+          status: 'error',
+          errors: errors.array()
+        });
+      }
+
+      const result = await authService.demoLogin(req.body.role);
+      const isProd = process.env.NODE_ENV === 'production';
+      const cookieOpts = {
+        httpOnly: true,
+        sameSite: isProd ? 'none' : 'lax',
+        secure: isProd,
+        path: '/'
+      };
+      res.clearCookie('co_refresh_token', cookieOpts);
+      res.cookie('co_access_token', result.accessToken, {
+        ...cookieOpts,
+        maxAge: result.expiresInSeconds * 1000
+      });
+
+      res.status(200).json({
+        status: 'success',
+        message: 'Demo quick access session started',
+        data: {
+          user: result.user,
+          isDemo: true,
+          expiresInSeconds: result.expiresInSeconds
+        }
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async refreshToken(req, res, next) {
     try {
       const refreshToken = req.body?.refreshToken || getCookieValue(req, 'co_refresh_token');

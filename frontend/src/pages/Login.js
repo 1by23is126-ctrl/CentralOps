@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Mail, Eye, EyeOff, Shield, Briefcase, User } from 'lucide-react';
-import { DEMO_CREDENTIALS, IS_DEMO_QUICK_ACCESS_ENABLED } from '../config/constants';
+import authService from '../services/authService';
 import { useTheme } from '../context/ThemeContext';
 import { isReducedMotionActive, MOTION_SPRING } from '../lib/motion';
 import BrandLogo from '../components/BrandLogo';
@@ -31,9 +31,28 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const [quickAccessEnabled, setQuickAccessEnabled] = useState(false);
+  const { login, demoLogin } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve(
+      typeof authService.getQuickAccessConfig === 'function'
+        ? authService.getQuickAccessConfig()
+        : { enabled: false }
+    )
+      .then((cfg) => {
+        if (active) setQuickAccessEnabled(Boolean(cfg?.enabled));
+      })
+      .catch(() => {
+        if (active) setQuickAccessEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = useCallback(async (e) => {
     e.preventDefault();
@@ -58,13 +77,18 @@ const Login = () => {
     }
   }, [email, password, login, navigate]);
 
-  const quickLogin = useCallback((role) => {
-    const credentials = DEMO_CREDENTIALS[role];
-    if (credentials) {
-      setEmail(credentials.email);
-      setPassword(credentials.password);
+  const quickLogin = useCallback(async (role) => {
+    setError('');
+    setLoading(true);
+    try {
+      await demoLogin(role);
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Demo Quick Access is currently unavailable.');
+    } finally {
+      setLoading(false);
     }
-  }, []);
+  }, [demoLogin, navigate]);
 
   return (
     <div className="min-h-screen login-page-bg flex items-center justify-center p-4 sm:p-6 pt-16 lg:p-6 relative overflow-x-hidden">
@@ -96,7 +120,7 @@ const Login = () => {
               <SubmitButton loading={loading} />
             </form>
 
-            <QuickLoginButtons onQuickLogin={quickLogin} />
+            <QuickLoginButtons enabled={quickAccessEnabled} onQuickLogin={quickLogin} />
           </div>
 
           <Footer />
@@ -319,9 +343,9 @@ const QUICK_ACCESS_ROLES = [
   { id: 'employee', label: 'Employee', icon: User }
 ];
 
-const QuickLoginButtons = ({ onQuickLogin }) => {
+const QuickLoginButtons = ({ enabled, onQuickLogin }) => {
   const [activeButton, setActiveButton] = React.useState(null);
-  if (!IS_DEMO_QUICK_ACCESS_ENABLED || !DEMO_CREDENTIALS) return null;
+  if (!enabled) return null;
 
   const handleQuickLogin = (role) => {
     setActiveButton(role);

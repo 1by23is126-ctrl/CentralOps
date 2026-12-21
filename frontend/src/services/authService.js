@@ -19,6 +19,20 @@ const authService = {
     return response.data;
   },
 
+  getQuickAccessConfig: async () => {
+    const response = await api.get('/auth/quick-access-config');
+    return response.data?.data || { enabled: false, roles: [] };
+  },
+
+  demoLogin: async (role) => {
+    const response = await api.post('/auth/demo-login', { role });
+    syncSessionTokens(response.data?.data);
+    if (response.data?.data?.user) {
+      localStorage.setItem('user', JSON.stringify(response.data.data.user));
+    }
+    return response.data;
+  },
+
   register: async (userData) => {
     const response = await api.post('/auth/register', userData);
     return response.data;
