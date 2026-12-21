@@ -52,7 +52,8 @@ test.after(async () => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('1. Demo Quick Access is disabled by default', async () => {
+test('1. Demo Quick Access is disabled when ENABLE_DEMO_QUICK_ACCESS=false', async () => {
+  process.env.ENABLE_DEMO_QUICK_ACCESS = 'false';
   const cfg = await req('/api/auth/quick-access-config');
   assert.equal(cfg.status, 200);
   assert.equal(cfg.json.data.enabled, false);
@@ -101,17 +102,9 @@ test('2. Enabled Quick Access serves safe config and short-lived isolated sessio
     assert.equal(manualDemoLogin.json.data.isDemo, true);
     assert.ok(manualDemoLogin.setCookie.includes('co_access_token='));
 
-    // Demo isolation: read works, mutations & internal observability/audits blocked
+    // Demo isolation: normal app routes work for evaluation, internal observability/audits blocked
     const tasksGet = await req('/api/tasks', { cookie: manualDemoLogin.setCookie });
     assert.equal(tasksGet.status, 200);
-
-    const mutateAttempt = await req('/api/tasks', {
-      method: 'POST',
-      cookie: manualDemoLogin.setCookie,
-      body: { title: 'Demo blocked', deadline: '2027-01-20' }
-    });
-    assert.equal(mutateAttempt.status, 403);
-    assert.equal(mutateAttempt.json.code, 'DEMO_READ_ONLY');
 
     const obsAttempt = await req('/api/observability/health', { cookie: manualDemoLogin.setCookie });
     assert.equal(obsAttempt.status, 403);

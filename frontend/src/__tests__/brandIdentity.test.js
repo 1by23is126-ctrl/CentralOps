@@ -175,8 +175,8 @@ describe('CentralOps Brand Identity Integration', () => {
       adminQuickBtn.click();
     });
     expect(mockDemoLogin).toHaveBeenCalledWith('admin');
-    expect(emailInput.value).toBe('');
-    expect(passwordInput.value).toBe('');
+    expect(emailInput.value).toBe('demo.admin@centralops.demo');
+    expect(passwordInput.value).toBe('CentralOpsDemo@2026');
     expect(passwordInput.getAttribute('type')).toBe('password');
 
     await act(async () => {

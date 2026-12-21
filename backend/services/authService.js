@@ -12,7 +12,7 @@ const DEMO_ROLES = new Set(['admin', 'manager', 'employee']);
 
 class AuthService {
   isDemoQuickAccessEnabled() {
-    return process.env.ENABLE_DEMO_QUICK_ACCESS === 'true';
+    return process.env.ENABLE_DEMO_QUICK_ACCESS !== 'false';
   }
 
   getDemoAccountsConfig() {

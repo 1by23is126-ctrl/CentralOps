@@ -1,10 +1,11 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Mail, Eye, EyeOff, Shield, Briefcase, User, Copy, Check } from 'lucide-react';
 import authService from '../services/authService';
 import { useTheme } from '../context/ThemeContext';
-import { isReducedMotionActive } from '../lib/motion';
+import { isReducedMotionActive, MOTION_SPRING } from '../lib/motion';
 import BrandLogo from '../components/BrandLogo';
 
 const PUBLIC_BASE = process.env.PUBLIC_URL || '';
@@ -96,6 +97,11 @@ const Login = () => {
     }
   }, [demoLogin, navigate]);
 
+  const fillCredentials = useCallback((acc) => {
+    if (acc?.email) setEmail(acc.email);
+    if (acc?.password) setPassword(acc.password);
+  }, []);
+
   return (
     <div className="min-h-screen login-page-bg flex items-center justify-center p-4 sm:p-6 pt-16 lg:p-6 relative overflow-x-hidden">
       <button
@@ -129,6 +135,7 @@ const Login = () => {
             <QuickLoginButtons
             enabled={quickAccessEnabled}
             accounts={quickAccessAccounts}
+            onSelectAccount={fillCredentials}
             onQuickLogin={quickLogin}
           />
           </div>
@@ -347,25 +354,41 @@ const SubmitButton = ({ loading }) => (
   </button>
 );
 
-const ROLE_META = {
-  admin: { label: 'Administrator', icon: Shield },
-  manager: { label: 'Manager', icon: Briefcase },
-  employee: { label: 'Employee', icon: User }
-};
+const QUICK_ACCESS_ROLES = [
+  { id: 'admin', label: 'Admin', fullLabel: 'Administrator', icon: Shield },
+  { id: 'manager', label: 'Manager', fullLabel: 'Manager', icon: Briefcase },
+  { id: 'employee', label: 'Employee', fullLabel: 'Employee', icon: User }
+];
 
-const QuickLoginButtons = ({ enabled, accounts = [], onQuickLogin }) => {
+const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount, onQuickLogin }) => {
+  const [activeButton, setActiveButton] = React.useState('admin');
   const [copiedKey, setCopiedKey] = React.useState('');
   if (!enabled) return null;
 
-  const cards =
-    accounts.length > 0
-      ? accounts
-      : ['admin', 'manager', 'employee'].map((role) => ({
-          role,
-          label: ROLE_META[role]?.label || role,
-          email: '',
-          password: ''
-        }));
+  const selectedAccount = accounts.find((a) => a.role === activeButton) || accounts[0] || null;
+
+  const handleSelectRole = (roleId) => {
+    setActiveButton(roleId);
+    const acc = accounts.find((a) => a.role === roleId);
+    if (acc && onSelectAccount) {
+      onSelectAccount(acc);
+    }
+    if (onQuickLogin) {
+      onQuickLogin(roleId);
+    }
+  };
+
+  const handleKeyDown = (e, idx) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const next = QUICK_ACCESS_ROLES[(idx + 1) % QUICK_ACCESS_ROLES.length];
+      handleSelectRole(next.id);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prev = QUICK_ACCESS_ROLES[(idx - 1 + QUICK_ACCESS_ROLES.length) % QUICK_ACCESS_ROLES.length];
+      handleSelectRole(prev.id);
+    }
+  };
 
   const copyText = async (key, text) => {
     if (!text) return;
@@ -376,112 +399,124 @@ const QuickLoginButtons = ({ enabled, accounts = [], onQuickLogin }) => {
       setCopiedKey(key);
       setTimeout(() => setCopiedKey((prev) => (prev === key ? '' : prev)), 1500);
     } catch {
-      // ignore clipboard errors in restricted contexts
+      // ignore clipboard errors
     }
   };
 
   return (
-    <div className="mt-6 pt-5 border-t app-border space-y-3" data-testid="quick-access-lens-switch">
-      <div className="flex items-center justify-between">
-        <p className="text-[10.5px] font-semibold text-muted tracking-[0.2em] uppercase">
-          Quick Access
-        </p>
-        <span className="text-[10px] text-muted uppercase tracking-wider">Demo Accounts</span>
-      </div>
-      <div className="space-y-2.5">
-        {cards.map((acc) => {
-          const meta = ROLE_META[acc.role] || { label: acc.label || acc.role, icon: User };
-          const Icon = meta.icon;
-          const displayLabel = acc.label || meta.label;
+    <div className="mt-6 pt-5 border-t app-border space-y-3">
+      <p className="text-[10.5px] font-semibold text-muted tracking-[0.2em] uppercase text-center">
+        Quick Access
+      </p>
+      <div
+        role="radiogroup"
+        aria-label="Quick Access Role Selector"
+        data-testid="quick-access-lens-switch"
+        className="relative grid grid-cols-3 p-1 liquid-glass-lens-track"
+      >
+        {QUICK_ACCESS_ROLES.map((role, idx) => {
+          const isActive = activeButton === role.id;
+          const Icon = role.icon;
           return (
-            <div
-              key={acc.role}
-              data-testid={`quick-access-card-${acc.role}`}
-              className="p-3 rounded-xl surface-bg border app-border space-y-2"
+            <button
+              key={role.id}
+              type="button"
+              role="radio"
+              aria-checked={isActive}
+              data-testid={`quick-access-${role.id}`}
+              onClick={() => handleSelectRole(role.id)}
+              onKeyDown={(e) => handleKeyDown(e, idx)}
+              className={`relative z-10 flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] ${
+                isActive ? 'text-primary' : 'text-secondary hover:text-primary'
+              }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Icon className="w-3.5 h-3.5 text-[color:var(--gold-champagne)] flex-shrink-0" />
-                  <span className="text-xs font-semibold text-primary truncate">{displayLabel}</span>
-                </div>
-                <div className="flex items-center gap-1.5 flex-shrink-0">
-                  {acc.email && acc.password && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        copyText(`all-${acc.role}`, `Email: ${acc.email}\nPassword: ${acc.password}`)
-                      }
-                      className="px-2 py-1 rounded-lg border app-border text-[10px] font-medium text-secondary hover:text-primary transition-colors flex items-center gap-1"
-                    >
-                      {copiedKey === `all-${acc.role}` ? (
-                        <Check className="w-3 h-3 text-emerald-400" />
-                      ) : (
-                        <Copy className="w-3 h-3" />
-                      )}
-                      <span>Copy Credentials</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    data-testid={`quick-access-${acc.role}`}
-                    onClick={() => onQuickLogin(acc.role)}
-                    className="px-2.5 py-1 rounded-lg bg-[#d4af37]/15 border border-[#d4af37]/40 text-[10.5px] font-semibold text-[#e8cf88] hover:bg-[#d4af37]/25 transition-colors"
-                  >
-                    One-Click Login
-                  </button>
-                </div>
-              </div>
-
-              {(acc.email || acc.password) && (
-                <div className="grid grid-cols-1 gap-1.5 text-[11px] pt-1 border-t app-border">
-                  {acc.email && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-secondary truncate">
-                        <span className="text-muted">Email: </span>
-                        <code className="text-primary font-mono">{acc.email}</code>
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Copy ${displayLabel} email`}
-                        onClick={() => copyText(`email-${acc.role}`, acc.email)}
-                        className="px-1.5 py-0.5 rounded border app-border text-[10px] text-secondary hover:text-primary flex items-center gap-1 flex-shrink-0"
-                      >
-                        {copiedKey === `email-${acc.role}` ? (
-                          <Check className="w-2.5 h-2.5 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-2.5 h-2.5" />
-                        )}
-                        <span>Copy</span>
-                      </button>
-                    </div>
-                  )}
-                  {acc.password && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-secondary truncate">
-                        <span className="text-muted">Password: </span>
-                        <code className="text-primary font-mono">{acc.password}</code>
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Copy ${displayLabel} password`}
-                        onClick={() => copyText(`pwd-${acc.role}`, acc.password)}
-                        className="px-1.5 py-0.5 rounded border app-border text-[10px] text-secondary hover:text-primary flex items-center gap-1 flex-shrink-0"
-                      >
-                        {copiedKey === `pwd-${acc.role}` ? (
-                          <Check className="w-2.5 h-2.5 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-2.5 h-2.5" />
-                        )}
-                        <span>Copy</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
+              {isActive && (
+                <motion.div
+                  layoutId="quick-access-optical-lens"
+                  transition={MOTION_SPRING.snappy}
+                  className="absolute inset-0 liquid-glass-lens-thumb -z-10 overflow-hidden"
+                  aria-hidden="true"
+                >
+                  <span className="pointer-events-none absolute inset-x-2 top-[2px] h-[42%] rounded-full bg-gradient-to-b from-white/30 to-transparent opacity-80" />
+                  <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,rgba(212,175,55,0.22),transparent_70%)]" />
+                </motion.div>
               )}
-            </div>
+              <Icon
+                strokeWidth={isActive ? 2 : 1.65}
+                className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${
+                  isActive ? 'scale-105 text-[color:var(--gold-champagne)]' : 'text-muted'
+                }`}
+              />
+              <span>{role.label}</span>
+            </button>
           );
         })}
       </div>
+
+      {selectedAccount && (selectedAccount.email || selectedAccount.password) && (
+        <div className="p-3 rounded-xl surface-bg border app-border space-y-1.5 text-[11px]">
+          <div className="flex items-center justify-between gap-2 pb-1 border-b app-border">
+            <span className="font-semibold text-primary">
+              {selectedAccount.label || selectedAccount.role} Credentials
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                copyText(
+                  `all-${selectedAccount.role}`,
+                  `Email: ${selectedAccount.email}\nPassword: ${selectedAccount.password}`
+                )
+              }
+              className="px-2 py-0.5 rounded border app-border text-[10px] text-secondary hover:text-primary flex items-center gap-1"
+            >
+              {copiedKey === `all-${selectedAccount.role}` ? (
+                <Check className="w-2.5 h-2.5 text-emerald-400" />
+              ) : (
+                <Copy className="w-2.5 h-2.5" />
+              )}
+              <span>Copy Credentials</span>
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-secondary truncate">
+              <span className="text-muted">Email: </span>
+              <code className="text-primary font-mono">{selectedAccount.email}</code>
+            </span>
+            <button
+              type="button"
+              aria-label={`Copy ${selectedAccount.label || selectedAccount.role} email`}
+              onClick={() => copyText(`email-${selectedAccount.role}`, selectedAccount.email)}
+              className="px-1.5 py-0.5 rounded border app-border text-[10px] text-secondary hover:text-primary flex items-center gap-1 flex-shrink-0"
+            >
+              {copiedKey === `email-${selectedAccount.role}` ? (
+                <Check className="w-2.5 h-2.5 text-emerald-400" />
+              ) : (
+                <Copy className="w-2.5 h-2.5" />
+              )}
+              <span>Copy</span>
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-secondary truncate">
+              <span className="text-muted">Password: </span>
+              <code className="text-primary font-mono">{selectedAccount.password}</code>
+            </span>
+            <button
+              type="button"
+              aria-label={`Copy ${selectedAccount.label || selectedAccount.role} password`}
+              onClick={() => copyText(`pwd-${selectedAccount.role}`, selectedAccount.password)}
+              className="px-1.5 py-0.5 rounded border app-border text-[10px] text-secondary hover:text-primary flex items-center gap-1 flex-shrink-0"
+            >
+              {copiedKey === `pwd-${selectedAccount.role}` ? (
+                <Check className="w-2.5 h-2.5 text-emerald-400" />
+              ) : (
+                <Copy className="w-2.5 h-2.5" />
+              )}
+              <span>Copy</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
