@@ -4,6 +4,7 @@ import { API_URL } from '../config/api';
 const api = axios.create({
   baseURL: API_URL,
   timeout: 60000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json'
   }
@@ -32,7 +33,15 @@ function clearAuthAndRedirect() {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const contentType = String(response?.headers?.['content-type'] || '').toLowerCase();
+    if (contentType.includes('text/html') && typeof response?.data === 'string' && response.data.includes('<!doctype html')) {
+      return Promise.reject(
+        new Error('Backend API returned HTML instead of JSON. Configure REACT_APP_BACKEND_URL or an /api reverse proxy.')
+      );
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config || {};
     const status = error.response?.status;
@@ -45,31 +54,30 @@ api.interceptors.response.use(
       url.includes('/auth/register');
 
     if (status === 401 && !originalRequest._retry && !isAuthLifecycleEndpoint) {
-      const refreshToken = localStorage.getItem('refreshToken');
-      if (refreshToken) {
-        originalRequest._retry = true;
-        try {
-          if (!refreshPromise) {
-            refreshPromise = axios
-              .post(`${API_URL}/auth/refresh`, { refreshToken })
-              .finally(() => {
-                refreshPromise = null;
-              });
-          }
-          const refreshRes = await refreshPromise;
-          const nextAccess = refreshRes.data?.data?.accessToken;
-          const nextRefresh = refreshRes.data?.data?.refreshToken;
-          if (nextAccess) {
-            localStorage.setItem('token', nextAccess);
-            if (nextRefresh) localStorage.setItem('refreshToken', nextRefresh);
-            originalRequest.headers = originalRequest.headers || {};
-            originalRequest.headers.Authorization = `Bearer ${nextAccess}`;
-            return api(originalRequest);
-          }
-        } catch (_refreshErr) {
-          clearAuthAndRedirect();
-          return Promise.reject(error);
+      originalRequest._retry = true;
+      try {
+        if (!refreshPromise) {
+          const legacyRefresh = localStorage.getItem('refreshToken');
+          refreshPromise = axios
+            .post(
+              `${API_URL}/auth/refresh`,
+              legacyRefresh ? { refreshToken: legacyRefresh } : {},
+              { withCredentials: true }
+            )
+            .finally(() => {
+              refreshPromise = null;
+            });
         }
+        const refreshRes = await refreshPromise;
+        const nextAccess = refreshRes.data?.data?.accessToken;
+        if (nextAccess) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('refreshToken');
+          return api(originalRequest);
+        }
+      } catch (_refreshErr) {
+        clearAuthAndRedirect();
+        return Promise.reject(error);
       }
       clearAuthAndRedirect();
     }

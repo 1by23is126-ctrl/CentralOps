@@ -32,6 +32,19 @@ jest.mock('../context/AIAssistantContext', () => ({
   })
 }));
 
+jest.mock('../context/NotificationContext', () => ({
+  useNotifications: () => ({
+    notifications: [],
+    unreadCount: 0,
+    connected: true,
+    refreshNotifications: () => Promise.resolve(),
+    fetchNotifications: () => Promise.resolve(),
+    markAsRead: () => Promise.resolve(),
+    markAllAsRead: () => Promise.resolve(),
+    deleteNotification: () => Promise.resolve()
+  })
+}));
+
 jest.mock('../services/api', () => ({
   __esModule: true,
   default: {
@@ -264,12 +277,14 @@ describe('Quick Actions End-to-End Behaviour', () => {
     await act(async () => {
       msgBox.closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       await Promise.resolve();
+      await Promise.resolve();
     });
     expect(modal.querySelector('[data-testid="quick-action-error"]').textContent).toContain('Validation error from backend');
 
     // Second attempt succeeds -> closes modal, shows feedback, navigates to /alerts with activeTab=alerts
     await act(async () => {
       msgBox.closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await Promise.resolve();
       await Promise.resolve();
     });
 

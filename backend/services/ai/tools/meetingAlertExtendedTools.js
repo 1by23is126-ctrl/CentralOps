@@ -25,6 +25,15 @@ function registerMeetingAlertExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Optional ISO date filter (YYYY-MM-DD)' },
+        status: { type: 'string', enum: ['scheduled', 'completed', 'cancelled', 'all'], description: 'Meeting status filter' },
+        query: { type: 'string', description: 'Keyword or title search text' },
+        participantIds: { type: 'array', items: { type: 'string' }, description: 'Optional participant user IDs filter' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext }) {
       const lower = String(promptText || '').toLowerCase();
       const d = args.date ? { explicit: true, date: args.date } : resolveDateISO(promptText, { defaultOffsetDays: null });
@@ -100,6 +109,13 @@ function registerMeetingAlertExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string', description: 'ID of the meeting to mark completed' },
+        notes: { type: 'string', description: 'Optional meeting notes or summary to save' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, user, ClarificationError }) {
       const meeting =
         (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
@@ -145,6 +161,13 @@ function registerMeetingAlertExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string', description: 'ID of the meeting whose notes should be analyzed' },
+        transcriptText: { type: 'string', description: 'Optional raw meeting notes or transcript text to analyze' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, user, ClarificationError }) {
       const meeting =
         (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
@@ -196,6 +219,14 @@ function registerMeetingAlertExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string', description: 'ID of the meeting' },
+        itemId: { type: 'string', description: 'ID of the action item' },
+        status: { type: 'string', enum: ['completed', 'pending'], description: 'New status for the action item' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, user, ClarificationError }) {
       const meeting =
         (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
@@ -246,6 +277,24 @@ function registerMeetingAlertExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string', description: 'ID of the meeting whose action items should be converted to tasks' },
+        tasksToCreate: {
+          type: 'array',
+          description: 'Optional pre-selected list of action items to convert',
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string' },
+              assignedTo: { type: 'string' },
+              priority: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] }
+            }
+          }
+        }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, user, ClarificationError }) {
       const meeting =
         (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
@@ -324,6 +373,12 @@ function registerMeetingAlertExtendedTools(registry) {
     requiresConfirmation: true,
     riskLevel: 'sensitive',
     timeoutMs: 30000,
+    parameters: {
+      type: 'object',
+      properties: {
+        dryRun: { type: 'boolean', description: 'If true, preview eligible meetings without creating Meet links' }
+      }
+    },
     async prepare() {
       const dry = await meetBackfillService.backfillScheduledMeetings({ dryRun: true, logger: { log: () => {}, warn: () => {}, error: () => {} } });
       return {
@@ -360,6 +415,15 @@ function registerMeetingAlertExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        type: { type: 'string', enum: ['alert', 'incident', 'announcement', 'all'], description: 'Filter by alert category' },
+        status: { type: 'string', enum: ['active', 'open', 'acknowledged', 'resolved', 'all'], description: 'Filter by lifecycle status' },
+        severity: { type: 'string', enum: ['low', 'medium', 'high', 'critical'], description: 'Filter by severity level' },
+        unackOnly: { type: 'boolean', description: 'If true, return only unacknowledged records' }
+      }
+    },
     async prepare({ promptText, args }) {
       const lower = String(promptText || '').toLowerCase();
       const type =
@@ -441,6 +505,15 @@ function registerMeetingAlertExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'sensitive',
+    parameters: {
+      type: 'object',
+      properties: {
+        department: { type: 'string', description: 'Optional department name whose members or managers should be notified' },
+        userIds: { type: 'array', items: { type: 'string' }, description: 'Specific user IDs to notify' },
+        title: { type: 'string', description: 'Optional notification title' },
+        message: { type: 'string', description: 'Notification message body' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, priorPreparedSteps, priorImmediateOutputs = [], ClarificationError }) {
       const lastIncident = [...(priorPreparedSteps || [])]
         .reverse()
@@ -873,6 +946,12 @@ function registerMeetingAlertExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        forceFullSync: { type: 'boolean', description: 'Whether to force a full calendar sync if sync token is stale' }
+      }
+    },
     async execute({ user }) {
       const res = await meetingService.syncFromGoogleCalendar(user.id);
       return {

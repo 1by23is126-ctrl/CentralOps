@@ -463,7 +463,7 @@ const Dashboard = () => {
                         <span className="text-sm font-medium text-secondary kpi-number">{card.suffix}</span>
                       )}
                     </div>
-                    <p className="text-[13px] text-secondary mt-1.5 truncate">{card.detail}</p>
+                    <p className="text-[13px] text-secondary mt-1.5 leading-snug line-clamp-2">{card.detail}</p>
                   </div>
 
                   {card.sparkKey && (
@@ -560,8 +560,8 @@ const Dashboard = () => {
             <div className="p-4 sm:p-5 flex flex-col justify-between h-full">
               <div className="h-60 xl:h-64 w-full">
                 {showDeptChart ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={deptData} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
+                  <ResponsiveContainer width="100%" height={240}>
+                    <BarChart data={deptData} margin={{ top: 8, right: 12, bottom: 8, left: -16 }}>
                       <defs>
                         <linearGradient id="execDeptGold" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor={chartGold} stopOpacity={0.95} />
@@ -573,7 +573,7 @@ const Dashboard = () => {
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" vertical={false} />
-                      <XAxis dataKey="department" stroke="var(--text-muted)" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
+                      <XAxis dataKey="department" interval={0} stroke="var(--text-muted)" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
                       <YAxis stroke="var(--text-muted)" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
                       <Tooltip content={<CustomChartTooltip />} cursor={{ fill: 'var(--gold-soft)' }} />
                       <Bar name="Completion %" dataKey="completionRate" fill="url(#execDeptGold)" radius={[6, 6, 0, 0]} maxBarSize={36} />
@@ -581,7 +581,7 @@ const Dashboard = () => {
                     </BarChart>
                   </ResponsiveContainer>
                 ) : hasMultiPeriodTrend && analyticsMode === 'overview' ? (
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height={240}>
                     <AreaChart data={trends} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
                       <defs>
                         <linearGradient id="execTrendComp" x1="0" y1="0" x2="0" y2="1">
@@ -594,7 +594,7 @@ const Dashboard = () => {
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-stroke)" vertical={false} />
-                      <XAxis dataKey="period" stroke="var(--text-muted)" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
+                      <XAxis dataKey="period" interval={0} stroke="var(--text-muted)" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
                       <YAxis allowDecimals={false} stroke="var(--text-muted)" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
                       <Tooltip content={<CustomChartTooltip />} />
                       <Area name="Completed" type="monotone" dataKey="completed" stroke={chartEmerald} strokeWidth={2} fill="url(#execTrendComp)" />
@@ -602,24 +602,42 @@ const Dashboard = () => {
                     </AreaChart>
                   </ResponsiveContainer>
                 ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={statusData}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={56}
-                        outerRadius={88}
-                        paddingAngle={4}
-                        stroke="none"
-                      >
-                        {statusData.map((entry, idx) => (
-                          <Cell key={entry.name} fill={donutPalette[idx % donutPalette.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<CustomChartTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <div className="flex flex-col items-center justify-center h-full">
+                    <ResponsiveContainer width="100%" height={200}>
+                      <PieChart>
+                        <Pie
+                          data={statusData.filter((s) => Number(s.value) > 0)}
+                          dataKey="value"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={50}
+                          outerRadius={80}
+                          paddingAngle={3}
+                          stroke="none"
+                          isAnimationActive={false}
+                        >
+                          {statusData
+                            .filter((s) => Number(s.value) > 0)
+                            .map((entry, idx) => (
+                              <Cell key={entry.name} fill={donutPalette[idx % donutPalette.length]} />
+                            ))}
+                        </Pie>
+                        <Tooltip content={<CustomChartTooltip />} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-secondary mt-1">
+                      {statusData.map((entry, idx) => (
+                        <span key={entry.name} className="inline-flex items-center gap-1.5">
+                          <span
+                            className="w-2 h-2 rounded-full"
+                            style={{ backgroundColor: donutPalette[idx % donutPalette.length] }}
+                          />
+                          <span>{entry.name}: {entry.value}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
 

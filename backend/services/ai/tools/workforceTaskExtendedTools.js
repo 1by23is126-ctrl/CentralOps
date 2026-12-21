@@ -170,6 +170,13 @@ function registerWorkforceTaskExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        department: { type: 'string', description: 'Optional department name to filter workforce statistics' },
+        includeInactive: { type: 'boolean', description: 'Whether to include inactive employees in the breakdown' }
+      }
+    },
     async execute({ user, data }) {
       const scoped = data || (await scopedContextService.loadScopedWorkspaceData(user));
       const emps = scoped.allEmployees || scoped.employees || [];
@@ -266,6 +273,13 @@ function registerWorkforceTaskExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', enum: ['inactive', 'leave', 'all'], description: 'Filter by inactive, leave, or both' },
+        department: { type: 'string', description: 'Optional department name filter' }
+      }
+    },
     async execute({ user }) {
       const all = await employeeService.getAllEmployees({});
       let pool = all.map((e) => scopedContextService.sanitizeEmployee(e));
@@ -301,11 +315,19 @@ function registerWorkforceTaskExtendedTools(registry) {
     name: 'compare_workloads_and_capacity',
     module: 'employees',
     label: 'Compare Employee Workloads & Capacity',
-    description: 'Compare active task loads across employees and identify who has available capacity.',
+    description: 'Compare active task loads across employees, identify overloaded staff, and recommend who has capacity for new work.',
     allowedRoles: ['admin', 'manager'],
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        department: { type: 'string', description: 'Optional department name to scope the workload comparison (e.g. Engineering)' },
+        overloadedOnly: { type: 'boolean', description: 'If true, focus on overloaded employees' },
+        includeCapacityRecommendations: { type: 'boolean', description: 'Whether to highlight employees with available bandwidth' }
+      }
+    },
     async execute({ user, data }) {
       const scoped = data || (await scopedContextService.loadScopedWorkspaceData(user));
       const workload = aiService.evaluateWorkload(scoped.employees, scoped.tasks, user.role);
@@ -357,7 +379,11 @@ function registerWorkforceTaskExtendedTools(registry) {
     async prepare({ promptText, args, data, memoryContext }) {
       const lower = String(promptText || '').toLowerCase();
       const empMatch = resolveEmployee(promptText, data.employees, memoryContext);
-      const assigneeId = args.assigneeId || empMatch.employee?.userId || null;
+      const hasPronounRef = /\b(she|he|her|his|they|their)\b/.test(lower);
+      const assigneeId =
+        args.assigneeId ||
+        empMatch.employee?.userId ||
+        (hasPronounRef && memoryContext?.lastEmployeeIds?.[0] ? String(memoryContext.lastEmployeeIds[0]) : null);
       const overdueOnly = args.overdueOnly !== undefined ? Boolean(args.overdueOnly) : /\b(overdue|late|delayed)\b/.test(lower);
       const status =
         args.status ||
@@ -481,6 +507,13 @@ function registerWorkforceTaskExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', description: 'ID of the task to inspect' },
+        title: { type: 'string', description: 'Optional task title or keyword to resolve the task if ID is unknown' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
       const task =
         (args.taskId && data.tasks.find((t) => String(t.id) === String(args.taskId))) ||
@@ -532,6 +565,13 @@ function registerWorkforceTaskExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        candidateTaskIds: { type: 'array', items: { type: 'string' }, description: 'Optional list of task IDs to rank for urgency' },
+        department: { type: 'string', description: 'Optional department filter' }
+      }
+    },
     async prepare({ args, memoryContext }) {
       return {
         actionLabel: 'Identify Most Urgent Task',
@@ -589,6 +629,27 @@ function registerWorkforceTaskExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        parentTaskId: { type: 'string', description: 'Optional parent task ID' },
+        title: { type: 'string', description: 'Title of the parent task or deliverable to break down' },
+        parentTitle: { type: 'string', description: 'Resolved parent task title' },
+        subtasks: {
+          type: 'array',
+          description: 'Optional list of explicit subtasks to create',
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', description: 'Subtask title' },
+              description: { type: 'string', description: 'Subtask description' },
+              priority: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
+              assignedTo: { type: 'string', description: 'Optional assignee user ID' }
+            }
+          }
+        }
+      }
+    },
     async prepare({ promptText, args, user, data, memoryContext, ClarificationError }) {
       const parent = resolveTask(promptText, data.tasks, memoryContext);
       const title = String(args.title || parent?.title || promptText || '')
@@ -654,6 +715,23 @@ function registerWorkforceTaskExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'sensitive',
+    parameters: {
+      type: 'object',
+      properties: {
+        updates: {
+          type: 'array',
+          description: 'Optional explicit list of task priority updates',
+          items: {
+            type: 'object',
+            properties: {
+              taskId: { type: 'string', description: 'Task ID' },
+              priority: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] }
+            }
+          }
+        },
+        department: { type: 'string', description: 'Optional department scope' }
+      }
+    },
     async prepare({ user, data }) {
       const pq = await intelligenceService.getPriorityQueue(user, data);
       const mismatched = (pq.queue || []).filter((q) => q.priorityMismatch);
@@ -703,6 +781,17 @@ function registerWorkforceTaskExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'sensitive',
+    parameters: {
+      type: 'object',
+      properties: {
+        department: { type: 'string', description: 'Optional department name to filter delayed tasks' },
+        targets: {
+          type: 'array',
+          description: 'Optional explicit task IDs to escalate',
+          items: { type: 'string' }
+        }
+      }
+    },
     async prepare({ promptText, user, data }) {
       const scoped = data || (await scopedContextService.loadScopedWorkspaceData(user));
       const now = Date.now();
@@ -784,6 +873,23 @@ function registerWorkforceTaskExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'sensitive',
+    parameters: {
+      type: 'object',
+      properties: {
+        department: { type: 'string', description: 'Optional department filter' },
+        reminders: {
+          type: 'array',
+          description: 'Optional explicit reminder targets',
+          items: {
+            type: 'object',
+            properties: {
+              taskId: { type: 'string' },
+              userId: { type: 'string' }
+            }
+          }
+        }
+      }
+    },
     async prepare({ promptText, user, data }) {
       const scoped = data || (await scopedContextService.loadScopedWorkspaceData(user));
       const lower = String(promptText || '').toLowerCase();
@@ -852,6 +958,24 @@ function registerWorkforceTaskExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'sensitive',
+    parameters: {
+      type: 'object',
+      properties: {
+        department: { type: 'string', description: 'Optional department name to scope workload redistribution' },
+        moves: {
+          type: 'array',
+          description: 'Optional explicit task reassignment moves',
+          items: {
+            type: 'object',
+            properties: {
+              taskId: { type: 'string' },
+              fromUserId: { type: 'string' },
+              toUserId: { type: 'string' }
+            }
+          }
+        }
+      }
+    },
     async prepare({ user, data }) {
       const scoped = data || (await scopedContextService.loadScopedWorkspaceData(user));
       const workload = aiService.evaluateWorkload(scoped.employees, scoped.tasks, user.role);
@@ -920,6 +1044,15 @@ function registerWorkforceTaskExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        teamId: { type: 'string', description: 'ID of the team to update' },
+        teamName: { type: 'string', description: 'Current name of the team' },
+        name: { type: 'string', description: 'New team name' },
+        description: { type: 'string', description: 'New team description' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
       const team =
         (args.teamId && data.teams.find((t) => String(t.id) === String(args.teamId))) ||
@@ -973,6 +1106,13 @@ function registerWorkforceTaskExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        teamId: { type: 'string', description: 'Optional team ID to inspect' },
+        teamName: { type: 'string', description: 'Optional team name to inspect' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext }) {
       const team =
         (args.teamId && data.teams.find((t) => String(t.id) === String(args.teamId))) ||

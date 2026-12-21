@@ -2,18 +2,33 @@ const jwt = require('jsonwebtoken');
 const authService = require('../services/authService');
 const { getAccessTokenSecret } = require('../utils/jwtConfig');
 
+function extractCookieToken(req, name) {
+  const raw = req.headers?.cookie;
+  if (!raw) return null;
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    if (part.slice(0, idx).trim() === name) {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return null;
+}
+
 const authenticate = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
+    const token =
+      authHeader && authHeader.startsWith('Bearer ')
+        ? authHeader.substring(7)
+        : extractCookieToken(req, 'co_access_token');
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!token) {
       return res.status(401).json({
         status: 'error',
         message: 'No token provided'
       });
     }
-
-    const token = authHeader.substring(7);
 
     try {
       const decoded = jwt.verify(token, getAccessTokenSecret());

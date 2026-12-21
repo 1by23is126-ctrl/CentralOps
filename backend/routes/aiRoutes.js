@@ -50,6 +50,7 @@ router.use(aiLimiter);
 
 // Core config, kill-switch, overview & legacy endpoints
 router.get('/config', aiController.getConfig);
+router.get('/diagnostics', authorize('admin', 'manager'), aiController.getDiagnostics);
 router.get('/kill-switch', aiController.getKillSwitch);
 router.put('/kill-switch', authorize('admin'), aiController.updateKillSwitch);
 router.get('/tools', aiController.listOperatorTools);

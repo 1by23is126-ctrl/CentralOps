@@ -296,4 +296,82 @@ describe('Unified Voice-and-Text Application Operator UI', () => {
     expect(card.textContent).toContain('Log gateway incident');
     expect(card.textContent).toContain('Cancel meeting #4');
   });
+
+  test('two-step Enter key voice control: 1st Enter stops listening without submitting, 2nd Enter submits once', async () => {
+    global.fetch.mockImplementation(async (_url, opts) => {
+      const parsedBody = JSON.parse(opts.body);
+      return makeSseResponse([
+        { event: 'chunk', data: { delta: 'Task prepared for Rahul.' } },
+        {
+          event: 'done',
+          data: {
+            conversation: {
+              id: 'conv-voice-enter',
+              title: parsedBody.message,
+              messages: [
+                { id: 'u1', role: 'user', content: parsedBody.message, createdAt: new Date().toISOString() },
+                { id: 'a1', role: 'assistant', content: 'Task prepared for Rahul.', createdAt: new Date().toISOString() }
+              ]
+            },
+            message: { id: 'a1', role: 'assistant', content: 'Task prepared for Rahul.' }
+          }
+        }
+      ]);
+    });
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/ai-assistant']}>
+          <AIAssistantProvider>
+            <AIHub />
+          </AIAssistantProvider>
+        </MemoryRouter>
+      );
+    });
+
+    const micBtn = container.querySelector('[data-testid="ai-voice-mic-btn"]');
+    const input = container.querySelector('[data-testid="ai-query-input"]');
+    const badge = () => container.querySelector('[data-testid="ai-command-state-badge"]');
+    const hint = () => container.querySelector('[data-testid="ai-voice-hint"]');
+
+    expect(badge().getAttribute('data-command-state')).toBe('idle');
+
+    // Activate microphone -> LISTENING
+    await act(async () => {
+      micBtn.click();
+    });
+    expect(badge().getAttribute('data-command-state')).toBe('listening');
+    expect(hint().textContent).toContain('Listening · Press Enter to finish');
+
+    // Speak command
+    await act(async () => {
+      activeRecognitionInstance.onresult({
+        results: [
+          Object.assign(
+            [{ transcript: 'Assign Rahul a high-priority task to complete the authentication module by Monday.' }],
+            { isFinal: true }
+          )
+        ]
+      });
+    });
+    expect(input.value).toBe('Assign Rahul a high-priority task to complete the authentication module by Monday.');
+
+    // First Enter -> stops listening, transitions to TRANSCRIPT_READY, does NOT submit
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(badge().getAttribute('data-command-state')).toBe('transcript_ready');
+    expect(hint().textContent).toContain('Transcript ready · Press Enter to send');
+    expect(input.value).toBe('Assign Rahul a high-priority task to complete the authentication module by Monday.');
+
+    // Second Enter (plus rapid duplicate Enter) -> submits command exactly once
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    const sentPayload = JSON.parse(global.fetch.mock.calls[0][1].body);
+    expect(sentPayload.message).toBe('Assign Rahul a high-priority task to complete the authentication module by Monday.');
+  });
 });

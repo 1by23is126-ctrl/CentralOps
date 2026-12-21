@@ -225,10 +225,9 @@ export const NotificationProvider = ({ children }) => {
     enableBrowserPush({ userInitiated: false }).catch(() => {});
 
     const token = localStorage.getItem('token');
-    if (!token) return;
-
     const socket = io(getSocketBaseUrl(), {
-      auth: { token },
+      ...(token ? { auth: { token } } : {}),
+      withCredentials: true,
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: Infinity,

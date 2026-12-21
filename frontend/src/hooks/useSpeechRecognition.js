@@ -68,6 +68,7 @@ export function useSpeechRecognition({
 
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [transcriptReady, setTranscriptReady] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState('');
   const [voiceError, setVoiceError] = useState('');
   const [uncertainEntities, setUncertainEntities] = useState([]);
@@ -142,6 +143,7 @@ export function useSpeechRecognition({
         if (bestText && typeof onTranscriptRef.current === 'function') {
           onTranscriptRef.current(combineWithBase(bestText));
         }
+        setTranscriptReady(Boolean(bestText || baseTextRef.current));
         setUncertainEntities(Array.isArray(data?.uncertainEntities) ? data.uncertainEntities : []);
         setVoiceError('');
       } catch (err) {
@@ -149,8 +151,10 @@ export function useSpeechRecognition({
           if (typeof onTranscriptRef.current === 'function') {
             onTranscriptRef.current(combineWithBase(browserTranscript));
           }
+          setTranscriptReady(true);
           setCanRetryTranscription(Boolean(audioBase64));
         } else {
+          setTranscriptReady(false);
           setVoiceError(err?.response?.data?.message || err?.message || 'Unable to transcribe audio. Please retry.');
           setCanRetryTranscription(Boolean(audioBase64));
         }
@@ -183,6 +187,8 @@ export function useSpeechRecognition({
       }
     } else {
       releaseMediaResources();
+      const hasText = Boolean((latestBrowserTranscriptRef.current || baseTextRef.current || '').trim());
+      setTranscriptReady(hasText);
     }
 
     setIsListening(false);
@@ -217,12 +223,17 @@ export function useSpeechRecognition({
     latestBrowserTranscriptRef.current = '';
     setIsListening(false);
     setIsProcessing(false);
+    setTranscriptReady(false);
     setInterimTranscript('');
     setUncertainEntities([]);
     if (typeof onTranscriptRef.current === 'function') {
       onTranscriptRef.current(baseTextRef.current);
     }
   }, [clearSilenceTimer, releaseMediaResources]);
+
+  const clearTranscriptReady = useCallback(() => {
+    setTranscriptReady(false);
+  }, []);
 
   const retryTranscription = useCallback(async () => {
     if (!lastCapturePayloadRef.current || isProcessing) return;
@@ -260,6 +271,7 @@ export function useSpeechRecognition({
     speechDetectedRef.current = false;
     latestBrowserTranscriptRef.current = '';
     audioChunksRef.current = [];
+    setTranscriptReady(false);
     setVoiceError('');
     setUncertainEntities([]);
     setCanRetryTranscription(false);
@@ -446,12 +458,14 @@ export function useSpeechRecognition({
     isSupported,
     isListening,
     isProcessing,
+    transcriptReady,
     interimTranscript,
     isTranscribing: isListening && Boolean(interimTranscript),
     voiceError,
     uncertainEntities,
     canRetryTranscription,
     clearVoiceError,
+    clearTranscriptReady,
     startListening,
     stopListening,
     cancelListening,

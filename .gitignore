@@ -43,3 +43,9 @@ backend/config/googleOAuthStore.json
 # Backups and temporary files
 *.bak
 *.tmp
+
+# SQLite databases and WAL files
+*.db
+*.db-wal
+*.db-shm
+backend/data/backups/

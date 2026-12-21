@@ -1,14 +1,10 @@
 import api from './api';
 import { API_URL } from '../config/api';
 
-const syncSessionTokens = (data) => {
-  if (!data) return;
-  if (data.accessToken) {
-    localStorage.setItem('token', data.accessToken);
-  }
-  if (data.refreshToken) {
-    localStorage.setItem('refreshToken', data.refreshToken);
-  }
+const syncSessionTokens = () => {
+  // Access and refresh tokens are managed via httpOnly cookies; never persist tokens in localStorage
+  localStorage.removeItem('token');
+  localStorage.removeItem('refreshToken');
 };
 
 const authService = {
@@ -30,7 +26,6 @@ const authService = {
 
   logout: () => {
     const token = localStorage.getItem('token');
-    const refreshToken = localStorage.getItem('refreshToken');
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
@@ -38,11 +33,12 @@ const authService = {
     if (token && typeof fetch === 'function') {
       fetch(`${API_URL}/auth/logout`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ refreshToken: refreshToken || null }),
+        body: JSON.stringify({}),
         keepalive: true
       }).catch(() => {});
     }

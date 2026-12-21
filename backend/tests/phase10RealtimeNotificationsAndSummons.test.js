@@ -236,7 +236,8 @@ test('Task, Meeting, Starting-Now, Duplicate Prevention, Critical Ack, Smart Rem
   // 8-11. Meeting creation, 5-min reminder, and Starting-Now notification with Meet link
   const now = new Date();
   const in5Min = new Date(now.getTime() + 4.5 * 60 * 1000);
-  const dateStr = in5Min.toISOString().slice(0, 10);
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const dateStr = `${in5Min.getFullYear()}-${pad2(in5Min.getMonth() + 1)}-${pad2(in5Min.getDate())}`;
   const startTimeStr = in5Min.toTimeString().slice(0, 5);
   const endTimeStr = new Date(in5Min.getTime() + 30 * 60 * 1000).toTimeString().slice(0, 5);
 

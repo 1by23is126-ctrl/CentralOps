@@ -1672,8 +1672,13 @@ const seedData = async (options = {}) => {
     })
   };
 
+  const dbService = require('./utils/dbService');
+  const syncSqlite = path.resolve(dataDir) === path.resolve(dbService.dataDir);
   for (const [name, data] of Object.entries(finalCollections)) {
     await fs.writeFile(path.join(dataDir, `${name}.json`), JSON.stringify(data, null, 2), 'utf8');
+    if (syncSqlite) {
+      await dbService._writeFileRaw(name, data);
+    }
     console.log(`✓ Synced ${name}.json (${data.length} records)`);
   }
 

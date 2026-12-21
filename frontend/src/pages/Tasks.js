@@ -415,16 +415,16 @@ const Tasks = () => {
         </div>
       ) : (
         <SectionCard>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
+          <div className="overflow-x-auto w-full">
+            <table className="w-full min-w-[680px] text-left">
               <thead>
                 <tr className="border-b app-border text-[11px] font-medium text-muted">
-                  <th className="px-5 py-3">Task</th>
-                  <th className="px-5 py-3">Priority</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3">Progress</th>
-                  <th className="px-5 py-3">Deadline</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3">Task</th>
+                  <th className="px-3 py-3">Priority</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3">Progress</th>
+                  <th className="px-3 py-3 whitespace-nowrap">Deadline</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y app-border text-xs sm:text-sm">

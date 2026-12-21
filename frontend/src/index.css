@@ -1150,8 +1150,8 @@
    LIQUID GLASS MATERIAL SYSTEM (Apple-inspired Enterprise Surface Tokens)
    ========================================================================== */
 :root {
-  --glass-bg: rgba(13, 18, 29, 0.78);
-  --glass-bg-elevated: rgba(24, 33, 51, 0.84);
+  --glass-bg: rgba(13, 18, 29, 0.88);
+  --glass-bg-elevated: rgba(18, 25, 40, 0.94);
   --glass-primary-bg: linear-gradient(165deg, rgba(232, 207, 136, 0.94) 0%, rgba(212, 175, 55, 0.88) 52%, rgba(168, 130, 36, 0.94) 100%);
   --glass-secondary-bg: linear-gradient(165deg, rgba(24, 33, 51, 0.64) 0%, rgba(13, 18, 29, 0.56) 100%);
   --glass-danger-bg: linear-gradient(165deg, rgba(244, 63, 94, 0.22) 0%, rgba(159, 18, 57, 0.16) 100%);
@@ -1179,8 +1179,8 @@
 }
 
 .theme-light {
-  --glass-bg: rgba(255, 255, 255, 0.80);
-  --glass-bg-elevated: rgba(245, 244, 240, 0.90);
+  --glass-bg: rgba(255, 255, 255, 0.90);
+  --glass-bg-elevated: rgba(248, 247, 244, 0.96);
   --glass-primary-bg: linear-gradient(165deg, rgba(229, 195, 94, 0.96) 0%, rgba(197, 150, 32, 0.92) 55%, rgba(154, 109, 9, 0.94) 100%);
   --glass-secondary-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.88) 0%, rgba(238, 240, 245, 0.76) 100%);
   --glass-danger-bg: linear-gradient(165deg, rgba(244, 63, 94, 0.14) 0%, rgba(225, 29, 72, 0.08) 100%);

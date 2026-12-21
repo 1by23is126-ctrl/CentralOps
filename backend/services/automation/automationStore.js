@@ -42,25 +42,13 @@ class AutomationStore {
   }
 
   async _atomicWriteCollection(collection, records) {
-    await dbService.initializeDataDirectory();
-    const targetPath = this.getFilePath(collection);
-    const tempPath = `${targetPath}.${process.pid}.${uuidv4()}.tmp`;
-    const serialized = JSON.stringify(records, null, 2);
-
-    try {
-      await fs.writeFile(tempPath, serialized, 'utf8');
-      if (this._simulateWriteFailureOnce && this._simulateWriteFailureOnce === collection) {
-        this._simulateWriteFailureOnce = null;
-        const simErr = new Error(`Simulated atomic persistence failure for ${collection}`);
-        simErr.code = 'SIMULATED_ATOMIC_WRITE_FAIL';
-        throw simErr;
-      }
-      await fs.rename(tempPath, targetPath);
-      return true;
-    } catch (err) {
-      await fs.unlink(tempPath).catch(() => {});
-      throw err;
+    if (this._simulateWriteFailureOnce && this._simulateWriteFailureOnce === collection) {
+      this._simulateWriteFailureOnce = null;
+      const simErr = new Error(`Simulated atomic persistence failure for ${collection}`);
+      simErr.code = 'SIMULATED_ATOMIC_WRITE_FAIL';
+      throw simErr;
     }
+    return dbService._writeFileRaw(collection, records);
   }
 
   async readCollection(collection) {

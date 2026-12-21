@@ -156,7 +156,7 @@ export const CircularProgress = ({ value = 0, size = 88, strokeWidth = 7, color 
 
 export const OpsTabs = ({ tabs = [], activeTab, onChange, layoutGroup = 'ops-tabs' }) => (
   <div
-    className="inline-flex max-w-full items-center gap-1 p-1 liquid-glass-lens-track overflow-x-auto"
+    className="flex flex-wrap w-fit max-w-full items-center gap-1 p-1 liquid-glass-lens-track rounded-2xl sm:rounded-full"
     role="tablist"
   >
     {tabs.map((tab) => {
@@ -169,7 +169,7 @@ export const OpsTabs = ({ tabs = [], activeTab, onChange, layoutGroup = 'ops-tab
           aria-selected={isActive}
           data-testid={tab.testId}
           onClick={() => onChange(tab.id)}
-          className={`relative z-10 px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] ${
+          className={`relative z-10 px-3 py-1.5 rounded-full text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] ${
             isActive ? 'text-primary' : 'text-secondary hover:text-primary'
           }`}
         >

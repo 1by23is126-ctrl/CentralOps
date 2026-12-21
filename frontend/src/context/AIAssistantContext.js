@@ -247,6 +247,7 @@ export const AIAssistantProvider = ({ children }) => {
       const token = localStorage.getItem('token');
       const response = await fetch(`${API_URL}/ai/chat/stream`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})

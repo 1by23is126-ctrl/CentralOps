@@ -75,13 +75,23 @@ const Settings = () => {
   }, [activeTab, user?.role]);
 
   const onToggle = (key) => setPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
-  const hasToken = !!localStorage.getItem('token');
+  const hasToken = !!user || !!localStorage.getItem('token');
 
   const exportSettings = () => {
-    const blob = new Blob([JSON.stringify({ settings: prefs, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+    const isCsv = prefs.exportFormat === 'csv';
+    const content = isCsv
+      ? [
+          'key,value',
+          ...Object.entries(prefs).map(([k, v]) => `"${k}","${String(v).replace(/"/g, '""')}"`),
+          `"exportedAt","${new Date().toISOString()}"`
+        ].join('\n')
+      : JSON.stringify({ settings: prefs, exportedAt: new Date().toISOString() }, null, 2);
+    const blob = new Blob([content], { type: isCsv ? 'text/csv;charset=utf-8' : 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = 'centralops-settings-export.json'; a.click();
+    a.href = url;
+    a.download = isCsv ? 'centralops-settings-export.csv' : 'centralops-settings-export.json';
+    a.click();
     URL.revokeObjectURL(url);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);

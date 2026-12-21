@@ -202,7 +202,7 @@ const Alerts = () => {
   const sevTone = (s) => (s === 'high' || s === 'critical' ? 'danger' : s === 'medium' ? 'warning' : 'info');
 
   return (
-    <div className="space-y-6" data-testid="alerts-page">
+    <div className="space-y-6 min-w-0 max-w-full overflow-x-hidden" data-testid="alerts-page">
       <PageHeader
         icon={BellAlertIcon}
         eyebrow="Operations Monitoring"

@@ -767,11 +767,14 @@ function registerSummonAndReminderTools(registry) {
     parameters: {
       type: 'object',
       properties: {
-        promptText: { type: 'string' },
-        title: { type: 'string' },
-        message: { type: 'string' },
-        delayMinutes: { type: 'number' }
-      }
+        targetUserId: { type: 'string', description: 'Optional recipient employee user ID' },
+        targetName: { type: 'string', description: 'Optional recipient employee name' },
+        title: { type: 'string', description: 'Short reminder title' },
+        message: { type: 'string', description: 'Detailed reminder message' },
+        delayMinutes: { type: 'number', description: 'Minutes from now until reminder triggers (default 30)' },
+        scheduleType: { type: 'string', enum: ['once', 'recurring', 'conditional'], description: 'Reminder cadence type' }
+      },
+      required: ['title']
     },
     async execute({ args = {}, user, data }) {
       const prompt = String(args.promptText || args.message || args.title || '').trim();

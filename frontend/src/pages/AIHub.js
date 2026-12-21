@@ -121,12 +121,14 @@ const AIHub = () => {
     isSupported: voiceSupported,
     isListening,
     isProcessing: isVoiceProcessing,
+    transcriptReady,
     interimTranscript,
     isTranscribing,
     voiceError,
     uncertainEntities,
     canRetryTranscription,
     clearVoiceError,
+    clearTranscriptReady,
     stopListening,
     cancelListening,
     retryTranscription,
@@ -151,6 +153,12 @@ const AIHub = () => {
   useEffect(() => {
     sheetDismissedForTurnRef.current = false;
   }, [activeConversation?.id]);
+
+  useEffect(() => {
+    if (sheetOpen && typeof window !== 'undefined' && window.innerWidth < 1440) {
+      setHistoryOpen(false);
+    }
+  }, [sheetOpen]);
 
   const toggleSheetTab = useCallback(
     (tabId) => {
@@ -837,6 +845,8 @@ const AIHub = () => {
                   isListening={isListening}
                   isTranscribing={isTranscribing}
                   isVoiceProcessing={isVoiceProcessing}
+                  transcriptReady={transcriptReady}
+                  onClearTranscriptReady={clearTranscriptReady}
                   interimTranscript={interimTranscript}
                   voiceSupported={voiceSupported}
                   voiceError={voiceError}

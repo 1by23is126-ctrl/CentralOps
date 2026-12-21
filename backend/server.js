@@ -124,11 +124,32 @@ app.get('/api', (req, res) => {
   });
 });
 
-// Health check
+// Health & readiness checks
 app.get('/api/health', (req, res) => {
-  res.status(200).json({ 
-    status: 'success', 
-    message: 'CentralOps API is running',
+  const dbService = require('./utils/dbService');
+  let dbOk = false;
+  try {
+    dbOk = dbService.ping();
+  } catch (_) {}
+  res.status(dbOk ? 200 : 503).json({
+    status: dbOk ? 'success' : 'error',
+    message: dbOk ? 'CentralOps API is running' : 'Database unavailable',
+    database: dbOk ? 'sqlite-wal' : 'unavailable',
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/api/ready', (req, res) => {
+  const dbService = require('./utils/dbService');
+  const automationScheduler = require('./services/automation/automationScheduler');
+  let dbOk = false;
+  try {
+    dbOk = dbService.ping();
+  } catch (_) {}
+  res.status(dbOk ? 200 : 503).json({
+    status: dbOk ? 'ready' : 'not_ready',
+    database: dbOk,
+    schedulerStarted: Boolean(automationScheduler.isStarted),
     timestamp: new Date().toISOString()
   });
 });

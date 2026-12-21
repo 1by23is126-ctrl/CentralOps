@@ -487,7 +487,7 @@ const Meetings = () => {
                         key={cell.iso}
                         type="button"
                         onClick={() => setSelectedDayIso(cell.iso)}
-                        className={`h-20 p-1.5 rounded-lg border text-left flex flex-col justify-between transition-colors ${
+                        className={`min-h-[92px] p-1.5 rounded-lg border text-left flex flex-col justify-between transition-colors ${
                           isSelected
                             ? 'border-[color:var(--gold)] bg-[color:var(--gold-soft)]'
                             : isToday

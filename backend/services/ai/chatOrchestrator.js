@@ -11,6 +11,93 @@ const systemConfigService = require('../systemConfigService');
 const { planOperatorActions, detectClauseTool } = require('./operatorPlanner');
 const { aiProvider, sanitizeForPrompt, sanitizeUntrustedText } = require('./aiProvider');
 
+function assessMultiActionCompleteness(userMessage, plannedSteps = [], data = {}) {
+  const lower = String(userMessage || '').toLowerCase();
+  const missingHints = [];
+
+  const numMap = { two: 2, '2': 2, three: 3, '3': 3, four: 4, '4': 4, both: 2 };
+  const taskCountMatch = lower.match(/\b(?:create|assign|make|add|update|complete|delete|prepare)\s+(?:all\s+)?(two|2|three|3|four|4|both)\s+(?:separate\s+|new\s+|distinct\s+)?tasks?\b/);
+  const meetingCountMatch = lower.match(/\b(?:schedule|set\s+up|book|cancel|reschedule|delete)\s+(?:all\s+)?(two|2|three|3|both)\s+(?:separate\s+|new\s+)?meetings?\b/);
+
+  if (taskCountMatch) {
+    const expected = numMap[taskCountMatch[1]] || 2;
+    const taskActions = plannedSteps.filter((s) => ['create_task', 'update_task', 'assign_task', 'update_task_status'].includes(s.toolName));
+    if (taskActions.length > 0 && taskActions.length < expected) {
+      missingHints.push(`Expected ${expected} task actions, but only ${taskActions.length} were planned.`);
+    }
+  }
+  if (meetingCountMatch) {
+    const expected = numMap[meetingCountMatch[1]] || 2;
+    const mtgActions = plannedSteps.filter((s) => ['schedule_meeting', 'reschedule_meeting', 'cancel_meeting'].includes(s.toolName));
+    if (mtgActions.length > 0 && mtgActions.length < expected) {
+      missingHints.push(`Expected ${expected} meeting actions, but only ${mtgActions.length} were planned.`);
+    }
+  }
+
+  // Detect distinct employees explicitly named in the prompt that are missing from planned mutations
+  const mutatingSteps = plannedSteps.filter((s) => !['search_tasks', 'search_employees', 'search_meetings', 'suggest_meeting_slots', 'compare_workloads_and_capacity'].includes(s.toolName));
+  if (mutatingSteps.length > 0 && Array.isArray(data.employees) && data.employees.length > 0) {
+    const namedEmployees = data.employees.filter((emp) => {
+      const full = String(emp.name || '').trim().toLowerCase();
+      const first = full.split(/\s+/)[0];
+      if (!first || first.length < 3) return false;
+      const esc = first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`\\b(?:to|for|with|assign)\\s+${esc}(?!'s)\\b`, 'i');
+      return re.test(lower);
+    });
+    if (namedEmployees.length >= 2) {
+      const coveredIds = new Set();
+      for (const step of mutatingSteps) {
+        const a = step.args || {};
+        if (a.assignedTo) coveredIds.add(String(a.assignedTo));
+        if (a.userId) coveredIds.add(String(a.userId));
+        if (Array.isArray(a.participants)) a.participants.forEach((p) => coveredIds.add(String(p)));
+        if (a.assigneeName) {
+          const match = data.employees.find((e) => String(e.name).toLowerCase().includes(String(a.assigneeName).toLowerCase()));
+          if (match) coveredIds.add(String(match.userId));
+        }
+      }
+      const missingEmps = namedEmployees.filter((e) => !coveredIds.has(String(e.userId)));
+      if (missingEmps.length > 0) {
+        missingHints.push(`Missing action(s) for named employee(s): ${missingEmps.map((e) => e.name).join(', ')}.`);
+      }
+    }
+  }
+
+  // Detect compound task + meeting request
+  const asksCreateTask = /\b(create|assign|add)\b[^.?!]*\btask\b/.test(lower);
+  const asksScheduleMeeting = /\b(schedule|set\s+up|book)\b[^.?!]*\bmeeting\b/.test(lower);
+  if (asksCreateTask && asksScheduleMeeting && mutatingSteps.length > 0) {
+    const hasTask = mutatingSteps.some((s) => s.toolName === 'create_task' || s.toolName === 'assign_task');
+    const hasMtg = mutatingSteps.some((s) => s.toolName === 'schedule_meeting');
+    if (!hasTask) missingHints.push('Missing create_task action requested in prompt.');
+    if (!hasMtg) missingHints.push('Missing schedule_meeting action requested in prompt.');
+  }
+
+  return {
+    complete: missingHints.length === 0,
+    missingHints
+  };
+}
+
+function deduplicatePlannedSteps(steps = []) {
+  const seen = new Set();
+  const out = [];
+  for (const step of steps) {
+    const a = step.args || {};
+    const key = [
+      step.toolName,
+      String(a.taskId || a.meetingId || ''),
+      String(a.title || a.name || '').trim().toLowerCase(),
+      String(a.assignedTo || a.assigneeName || '').trim().toLowerCase()
+    ].join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(step);
+  }
+  return out;
+}
+
 const IDEMPOTENCY_TTL_MS = 5 * 60 * 1000;
 const MAX_LLM_TOOL_STEPS = 5;
 
@@ -1080,17 +1167,48 @@ class ChatOrchestrator {
       return { conversation: updatedConv, message: assistantMsg };
     }
 
-    // Unified Operator Pipeline: single-step & multi-step tool planning, RBAC, slot-filling & confirmation gate.
-    // When an external LLM is configured and a prompt combines read queries with dependent mutations,
-    // delegate to the LLM tool loop so read results are inspected before preparing downstream mutations.
-    const hasDependentQueryBeforeMutation =
-      cfg.externalLLMConfigured &&
-      !operatorPlan.fromClarification &&
-      !operatorPlan.modifyingPendingAction &&
-      operatorPlan.steps.some((s) => aiToolService.registry.getTool(s.toolName)?.kind === 'query') &&
-      operatorPlan.steps.some((s) => aiToolService.registry.getTool(s.toolName)?.requiresConfirmation);
+    if (operatorPlan.awaitingSlotClarification && activeClarification) {
+      const slotHint = Array.isArray(activeClarification.missingFields) && activeClarification.missingFields.length > 0
+        ? `Please provide **${activeClarification.missingFields.join(', ')}** first before confirming.`
+        : 'Please provide the requested details first before confirming.';
+      if (onChunk) onChunk(slotHint);
+      const assistantMsg = {
+        id: uuidv4(),
+        role: 'assistant',
+        content: slotHint,
+        intent: 'clarification_needed',
+        provider: 'local-engine',
+        model: 'centralops-grounded-v2',
+        createdAt: new Date().toISOString()
+      };
+      const updatedConv = await conversationService.appendMessages(conv.id, user.id, [userMsg, assistantMsg]);
+      return { conversation: updatedConv, message: assistantMsg };
+    }
 
-    if (operatorPlan.steps.length > 0 && !hasDependentQueryBeforeMutation) {
+    // Hybrid Operator Pipeline:
+    // - When an external LLM is configured, only use deterministic short-circuits for active
+    //   clarification/modification turns or trivial single-step navigation/summon shortcuts.
+    //   Complex, analytical, and multi-step requests flow directly to the LLM tool-calling loop.
+    // - When no external LLM is configured (local-engine), operatorPlanner executes deterministically.
+    const SIMPLE_SHORTCUT_TOOLS = new Set([
+      'navigate_to_page',
+      'navigate_to_entity',
+      'summon_employee',
+      'get_summon_status',
+      'update_summon',
+      'cancel_summon',
+      'compare_monthly_performance'
+    ]);
+    const isSimpleDeterministicShortcut =
+      operatorPlan.fromClarification ||
+      operatorPlan.modifyingPendingAction ||
+      (operatorPlan.steps.length === 1 && SIMPLE_SHORTCUT_TOOLS.has(operatorPlan.steps[0]?.toolName));
+
+    const shouldUseOperatorPlan =
+      operatorPlan.steps.length > 0 &&
+      (!cfg.externalLLMConfigured || isSimpleDeterministicShortcut);
+
+    if (shouldUseOperatorPlan) {
       try {
         onProgress?.({
           phase: 'executing',
@@ -1399,7 +1517,10 @@ class ChatOrchestrator {
           sanitizeForPrompt(scopedPromptPayload);
 
         const llmMessages = [...historySlice, { role: 'user', content: trimmed }];
-        const tools = aiToolService.getLLMToolSchemas(user);
+        const tools = aiToolService.selectRelevantTools(user, trimmed, {
+          maxTools: 24,
+          memoryContext: conv?.memoryContext
+        });
         let streamedByLLM = false;
         const loopOnChunk = onChunk
           ? (delta) => {
@@ -1409,6 +1530,8 @@ class ChatOrchestrator {
           : undefined;
 
         const maxToolSteps = cfg.maxToolSteps || MAX_LLM_TOOL_STEPS;
+        let accumulatedMutatingCalls = [];
+        let completenessRetries = 0;
         for (let iter = 0; iter < maxToolSteps; iter += 1) {
           if (signal?.aborted) {
             const abortErr = new Error('Request aborted by client.');
@@ -1452,6 +1575,7 @@ class ChatOrchestrator {
               return {
                 id: tc.id || `call_${iter}_${idx}`,
                 type: tc.type || 'function',
+                ...(tc.thoughtSignature ? { thoughtSignature: tc.thoughtSignature } : {}),
                 argParseError,
                 function: {
                   name: tc.function?.name || '',
@@ -1482,7 +1606,7 @@ class ChatOrchestrator {
                 llmMessages.push({
                   role: 'assistant',
                   content: llmRes.text || null,
-                  tool_calls: normalizedCalls.map(({ id, type, function: fn }) => ({ id, type, function: fn }))
+                  tool_calls: normalizedCalls.map(({ id, type, thoughtSignature, function: fn }) => ({ id, type, ...(thoughtSignature ? { thoughtSignature } : {}), function: fn }))
                 });
                 normalizedCalls.forEach((callItem) => {
                   llmMessages.push({
@@ -1502,7 +1626,38 @@ class ChatOrchestrator {
               throw badArgsErr;
             }
 
-            const llmPlanned = normalizedCalls.map((item) => item.planned);
+            const llmPlannedRaw = normalizedCalls.map((item) => item.planned);
+            const mergedPlanned = deduplicatePlannedSteps([...accumulatedMutatingCalls, ...llmPlannedRaw]);
+            const completeness = assessMultiActionCompleteness(trimmed, mergedPlanned, data);
+            if (!completeness.complete && completenessRetries < 2 && iter < maxToolSteps - 1) {
+              completenessRetries += 1;
+              // Retain mutating proposals from this turn without executing them yet
+              accumulatedMutatingCalls = deduplicatePlannedSteps([
+                ...accumulatedMutatingCalls,
+                ...llmPlannedRaw.filter((s) => aiToolService.registry.getTool(s.toolName)?.requiresConfirmation)
+              ]);
+              llmMessages.push({
+                role: 'assistant',
+                content: llmRes.text || null,
+                tool_calls: normalizedCalls.map(({ id, type, thoughtSignature, function: fn }) => ({ id, type, ...(thoughtSignature ? { thoughtSignature } : {}), function: fn }))
+              });
+              normalizedCalls.forEach((callItem) => {
+                llmMessages.push({
+                  role: 'tool',
+                  tool_call_id: callItem.id,
+                  content: JSON.stringify({
+                    status: 'incomplete_plan',
+                    toolName: callItem.planned.toolName,
+                    recordedArgs: callItem.planned.args,
+                    missingRequirements: completeness.missingHints,
+                    instruction: 'Your previous response did not include all actions requested by the user. Do NOT repeat actions already recorded above; emit ONLY the missing function calls now.'
+                  })
+                });
+              });
+              continue;
+            }
+
+            const llmPlanned = mergedPlanned;
             onProgress?.({
               phase: 'executing',
               label: `Executing ${llmPlanned.map((s) => s.toolName.replace(/_/g, ' ')).join(', ')}`,
@@ -1520,6 +1675,27 @@ class ChatOrchestrator {
                 conv.memoryContext,
                 data
               );
+
+              if (pendingAction) {
+                const plannedCount = Array.isArray(pendingAction.steps) ? pendingAction.steps.length : 1;
+                const missingList = completeness.complete ? [] : completeness.missingHints;
+                pendingAction.executionCompleteness = {
+                  requestedActions: plannedCount + missingList.length,
+                  plannedActions: plannedCount,
+                  approvedActions: 0,
+                  executedActions: 0,
+                  verifiedActions: 0,
+                  failedOrOmittedActions: missingList,
+                  isComplete: completeness.complete
+                };
+                if (!completeness.complete) {
+                  pendingAction.warnings = [
+                    ...(pendingAction.warnings || []),
+                    `Plan completeness check: ${completeness.missingHints.join(' ')}`
+                  ];
+                  pendingAction.incompletePlanHints = completeness.missingHints;
+                }
+              }
 
               const stepOutputs = [];
               for (const step of immediateSteps) {
@@ -1600,7 +1776,7 @@ class ChatOrchestrator {
               llmMessages.push({
                 role: 'assistant',
                 content: llmRes.text || null,
-                tool_calls: normalizedCalls.map(({ id, type, function: fn }) => ({ id, type, function: fn }))
+                tool_calls: normalizedCalls.map(({ id, type, thoughtSignature, function: fn }) => ({ id, type, ...(thoughtSignature ? { thoughtSignature } : {}), function: fn }))
               });
               normalizedCalls.forEach((callItem, idx) => {
                 const matchedOutput = stepOutputs[idx] || { status: 'succeeded', message: 'Completed.' };
@@ -1679,7 +1855,7 @@ class ChatOrchestrator {
                 llmMessages.push({
                   role: 'assistant',
                   content: llmRes.text || null,
-                  tool_calls: normalizedCalls.map(({ id, type, function: fn }) => ({ id, type, function: fn }))
+                  tool_calls: normalizedCalls.map(({ id, type, thoughtSignature, function: fn }) => ({ id, type, ...(thoughtSignature ? { thoughtSignature } : {}), function: fn }))
                 });
                 normalizedCalls.forEach((callItem) => {
                   llmMessages.push({
@@ -1718,15 +1894,16 @@ class ChatOrchestrator {
           message: err?.message
         });
 
-        // Never silently fall back or pretend an operation succeeded on quota exhaustion, rate limit, or invalid API key
+        // Never silently fall back or pretend an operation succeeded on quota exhaustion, rate limit, schema error, or invalid API key
         if (
           cfg.requestedProvider !== 'auto' ||
+          process.env.AI_ALLOW_LOCAL_FALLBACK === 'false' ||
           err?.streamedPartial ||
-          ['QUOTA_EXHAUSTED', 'RATE_LIMITED', 'INVALID_API_KEY', 'MODEL_NOT_FOUND'].includes(err?.code)
+          ['QUOTA_EXHAUSTED', 'RATE_LIMITED', 'INVALID_API_KEY', 'MODEL_NOT_FOUND', 'SCHEMA_VALIDATION_ERROR', 'BAD_REQUEST'].includes(err?.code)
         ) {
           throw err;
         }
-        providerWarning = `External AI provider unavailable (${err?.message || 'fallback active'}); answered using grounded local engine.`;
+        providerWarning = `External AI provider failed (${err?.code || 'ERROR'}: ${err?.message || 'unavailable'}); deterministic local-engine fallback active.`;
       }
     }
 
@@ -1766,6 +1943,8 @@ class ChatOrchestrator {
         (llmOutputs.length > 0 ? 'operator_query_executed' : 'ai_assistant_response'),
       provider: activeProvider,
       model: activeModel,
+      isDeterministicFallback: activeProvider === 'local-engine' && cfg.externalLLMConfigured,
+      providerDiagnostics: aiProvider.getDiagnostics(),
       ...(providerWarning ? { providerWarning } : {}),
       createdAt: new Date().toISOString()
     };
@@ -1878,18 +2057,41 @@ class ChatOrchestrator {
             ? [{ label: labelByRoute[executionResult.route] || 'Open Module', path: executionResult.route }]
             : [];
 
-      const heading = executionResult.partialFailure
-        ? '### Workflow Partially Completed'
-        : '### Action Executed';
+      const plannedStepsList = Array.isArray(pending.steps) ? pending.steps : [pending];
+      const allStepResults = Array.isArray(executionResult.stepResults)
+        ? executionResult.stepResults
+        : [{ status: 'succeeded', recordId: executionResult.recordId, toolName: pending.toolName }];
+      const succeededSteps = allStepResults.filter((s) => s.status === 'succeeded');
+      const failedSteps = allStepResults.filter((s) => s.status !== 'succeeded');
+      const omittedHints = Array.isArray(pending.incompletePlanHints) ? pending.incompletePlanHints : [];
+      const executionCompleteness = {
+        requestedActions: pending.executionCompleteness?.requestedActions ?? (plannedStepsList.length + omittedHints.length),
+        plannedActions: plannedStepsList.length,
+        approvedActions: plannedStepsList.length,
+        executedActions: succeededSteps.length,
+        verifiedActions: succeededSteps.filter((s) => s.verified === true).length,
+        failedOrOmittedActions: [
+          ...failedSteps.map((s) => `${s.toolName}: ${s.error || 'failed'}`),
+          ...omittedHints
+        ],
+        isComplete: failedSteps.length === 0 && omittedHints.length === 0 && !executionResult.partialFailure
+      };
+
+      const heading =
+        executionResult.partialFailure || omittedHints.length > 0
+          ? '### Workflow Partially Completed'
+          : '### Action Executed';
 
       const assistantMsg = {
         id: uuidv4(),
         role: 'assistant',
         content:
           `${heading}\n${executionResult.message}` +
+          (omittedHints.length ? `\n\n**Omitted/Incomplete Actions:** ${omittedHints.join(' ')}` : '') +
           (executionResult.warnings?.length ? `\n\n**Notes:** ${executionResult.warnings.join(' ')}` : ''),
         links: resultLinks,
         actionResult: executionResult,
+        executionCompleteness,
         createdAt: new Date().toISOString()
       };
 

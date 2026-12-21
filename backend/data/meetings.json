@@ -19,7 +19,30 @@
       60,
       15
     ],
-    "sentReminders": [],
+    "sentReminders": [
+      {
+        "minutesBefore": 60,
+        "sentAt": "2026-12-20T05:30:27.329Z",
+        "deliveryCount": 3,
+        "deliveryResults": [
+          {
+            "userId": "1",
+            "status": "delivered",
+            "notificationId": "7c351bc6-5393-4dfb-a4cb-d0b7ffa83ae4"
+          },
+          {
+            "userId": "2",
+            "status": "delivered",
+            "notificationId": "abbf20ff-107c-4a00-b177-0c490c09c3a6"
+          },
+          {
+            "userId": "3",
+            "status": "delivered",
+            "notificationId": "e7ab275d-daf4-4d96-bc64-3aa2b7b56b24"
+          }
+        ]
+      }
+    ],
     "agenda": [],
     "notes": "",
     "status": "scheduled",
@@ -38,7 +61,7 @@
     "lastSyncedAt": "2026-12-19T13:01:02.583Z",
     "id": "8",
     "createdAt": "2026-12-19T12:18:31.152Z",
-    "updatedAt": "2026-12-19T13:01:02.584Z"
+    "updatedAt": "2026-12-20T05:30:27.486Z"
   },
   {
     "title": "Team Alignment Session",
@@ -60,7 +83,30 @@
       60,
       15
     ],
-    "sentReminders": [],
+    "sentReminders": [
+      {
+        "minutesBefore": 0,
+        "sentAt": "2026-12-20T03:59:15.913Z",
+        "deliveryCount": 3,
+        "deliveryResults": [
+          {
+            "userId": "1",
+            "status": "delivered",
+            "notificationId": "d5617f6e-7f11-4749-bdbe-60af4d5c8de2"
+          },
+          {
+            "userId": "2",
+            "status": "delivered",
+            "notificationId": "b0fde2d1-83a1-4aec-acc3-6012ca564a99"
+          },
+          {
+            "userId": "3",
+            "status": "delivered",
+            "notificationId": "ec20905b-5dc2-4230-bd87-daaa265f5afc"
+          }
+        ]
+      }
+    ],
     "agenda": [],
     "notes": "",
     "status": "scheduled",
@@ -79,7 +125,7 @@
     "lastSyncedAt": "2026-12-19T14:11:14.369Z",
     "id": "9",
     "createdAt": "2026-12-19T14:11:12.852Z",
-    "updatedAt": "2026-12-19T14:11:14.370Z"
+    "updatedAt": "2026-12-20T03:59:16.063Z"
   },
   {
     "title": "Schedule a meeting I want everyone in the conference room in 30 minutes Review",
@@ -101,7 +147,74 @@
       60,
       15
     ],
-    "sentReminders": [],
+    "sentReminders": [
+      {
+        "minutesBefore": 60,
+        "sentAt": "2026-12-20T04:30:15.510Z",
+        "deliveryCount": 3,
+        "deliveryResults": [
+          {
+            "userId": "1",
+            "status": "delivered",
+            "notificationId": "7ef1b976-9b54-4b3c-8936-21e3196c948a"
+          },
+          {
+            "userId": "2",
+            "status": "delivered",
+            "notificationId": "34231779-7343-42be-9a4c-95a960b9f828"
+          },
+          {
+            "userId": "3",
+            "status": "delivered",
+            "notificationId": "08648503-9fb2-4aa1-afb0-42ee94a99710"
+          }
+        ]
+      },
+      {
+        "minutesBefore": 15,
+        "sentAt": "2026-12-20T05:15:27.084Z",
+        "deliveryCount": 3,
+        "deliveryResults": [
+          {
+            "userId": "1",
+            "status": "delivered",
+            "notificationId": "eb1dbc94-413f-4b86-a97a-fcd68ebd280f"
+          },
+          {
+            "userId": "2",
+            "status": "delivered",
+            "notificationId": "a7612816-9b03-4458-a0e8-a35d28b16738"
+          },
+          {
+            "userId": "3",
+            "status": "delivered",
+            "notificationId": "72b357b2-dda6-4d1d-8e9d-7db5464727c9"
+          }
+        ]
+      },
+      {
+        "minutesBefore": 0,
+        "sentAt": "2026-12-20T05:29:27.323Z",
+        "deliveryCount": 3,
+        "deliveryResults": [
+          {
+            "userId": "1",
+            "status": "delivered",
+            "notificationId": "3f5c6708-39f9-498c-ab51-19849a47f88b"
+          },
+          {
+            "userId": "2",
+            "status": "delivered",
+            "notificationId": "36330408-a12b-4e80-8db4-3d4ede7456e3"
+          },
+          {
+            "userId": "3",
+            "status": "delivered",
+            "notificationId": "b9e286dc-94d6-44b7-8be1-13271e794801"
+          }
+        ]
+      }
+    ],
     "agenda": [],
     "notes": "",
     "status": "scheduled",
@@ -120,6 +233,6 @@
     "lastSyncedAt": "2026-12-19T17:14:15.216Z",
     "id": "10",
     "createdAt": "2026-12-19T17:14:13.634Z",
-    "updatedAt": "2026-12-19T17:14:15.226Z"
+    "updatedAt": "2026-12-20T05:29:27.443Z"
   }
 ]

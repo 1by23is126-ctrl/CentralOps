@@ -137,7 +137,7 @@ export const GlassSegmentedControl = ({
   <div
     role="radiogroup"
     aria-label={ariaLabel}
-    className={`relative inline-grid p-1 liquid-glass-lens-track ${className}`}
+    className={`relative inline-grid max-w-full overflow-x-auto p-1 liquid-glass-lens-track ${className}`}
     style={{ gridTemplateColumns: `repeat(${Math.max(1, options.length)}, minmax(0, 1fr))` }}
   >
     {options.map((opt) => {

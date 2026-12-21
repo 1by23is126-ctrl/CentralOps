@@ -1176,6 +1176,13 @@ function registerWorkforceAndTaskTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        department: { type: 'string', description: 'Optional department name to focus delay-risk analysis' },
+        includeCompleted: { type: 'boolean', description: 'Whether to include completed tasks in the summary' }
+      }
+    },
     async prepare() {
       return {
         actionLabel: 'Run Task Delay Risk Analysis',
@@ -1353,6 +1360,15 @@ function registerWorkforceAndTaskTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'sensitive',
+    parameters: {
+      type: 'object',
+      properties: {
+        teamId: { type: 'string', description: 'ID of the team' },
+        teamName: { type: 'string', description: 'Name of the team' },
+        userId: { type: 'string', description: 'User ID of the employee to remove' },
+        employeeName: { type: 'string', description: 'Name of the employee to remove' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
       const team =
         (args.teamId && data.teams.find((t) => String(t.id) === String(args.teamId))) ||
@@ -1404,6 +1420,13 @@ function registerWorkforceAndTaskTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'destructive',
+    parameters: {
+      type: 'object',
+      properties: {
+        teamId: { type: 'string', description: 'ID of the team to delete' },
+        teamName: { type: 'string', description: 'Name of the team to delete' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
       const team =
         (args.teamId && data.teams.find((t) => String(t.id) === String(args.teamId))) ||

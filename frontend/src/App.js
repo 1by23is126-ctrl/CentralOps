@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -6,27 +6,31 @@ import { ThemeProvider } from './context/ThemeContext';
 import { NotificationProvider } from './context/NotificationContext';
 import { AIAssistantProvider } from './context/AIAssistantContext';
 import { ADMIN_ONLY, ADMIN_MANAGER } from './config/constants';
-
-// Pages
-import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import Employees from './pages/Employees';
-import Tasks from './pages/Tasks';
-import Meetings from './pages/Meetings';
-import Interviews from './pages/Interviews';
-import Compliance from './pages/Compliance';
-import Alerts from './pages/Alerts';
-import AuditLogs from './pages/AuditLogs';
-import Teams from './pages/Teams';
-import Profile from './pages/Profile';
-import Settings from './pages/Settings';
-import AIHub from './pages/AIHub';
-import PriorityQueue from './pages/PriorityQueue';
-import Analytics from './pages/Analytics';
-
-// Layout
 import Layout from './components/Layout';
 import BrandLogo from './components/BrandLogo';
+
+// Pages (Login eager for instant first paint; authenticated routes code-split)
+import Login from './pages/Login';
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Employees = lazy(() => import('./pages/Employees'));
+const Tasks = lazy(() => import('./pages/Tasks'));
+const Meetings = lazy(() => import('./pages/Meetings'));
+const Interviews = lazy(() => import('./pages/Interviews'));
+const Compliance = lazy(() => import('./pages/Compliance'));
+const Alerts = lazy(() => import('./pages/Alerts'));
+const AuditLogs = lazy(() => import('./pages/AuditLogs'));
+const Teams = lazy(() => import('./pages/Teams'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Settings = lazy(() => import('./pages/Settings'));
+const AIHub = lazy(() => import('./pages/AIHub'));
+const PriorityQueue = lazy(() => import('./pages/PriorityQueue'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+
+const RouteSuspenseFallback = () => (
+  <div className="flex items-center justify-center min-h-[40vh]">
+    <div className="loading-spinner w-7 h-7" />
+  </div>
+);
 
 // Protected Route Component
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -59,7 +63,8 @@ function AppRoutes() {
   const { isAuthenticated } = useAuth();
 
   return (
-    <Routes>
+    <Suspense fallback={<RouteSuspenseFallback />}>
+      <Routes>
       <Route 
         path="/login" 
         element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <Login />} 
@@ -98,7 +103,8 @@ function AppRoutes() {
       </Route>
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 

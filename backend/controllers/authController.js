@@ -1,6 +1,46 @@
 const { validationResult } = require('express-validator');
 const authService = require('../services/authService');
 
+function getCookieValue(req, name) {
+  const raw = req.headers?.cookie;
+  if (!raw) return null;
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    if (k === name) return decodeURIComponent(part.slice(idx + 1).trim());
+  }
+  return null;
+}
+
+function setAuthCookies(res, { accessToken, refreshToken }) {
+  const isProd = process.env.NODE_ENV === 'production';
+  const baseOpts = {
+    httpOnly: true,
+    sameSite: isProd ? 'none' : 'lax',
+    secure: isProd,
+    path: '/'
+  };
+  if (accessToken) {
+    res.cookie('co_access_token', accessToken, { ...baseOpts, maxAge: 60 * 60 * 1000 });
+  }
+  if (refreshToken) {
+    res.cookie('co_refresh_token', refreshToken, { ...baseOpts, maxAge: 7 * 24 * 60 * 60 * 1000 });
+  }
+}
+
+function clearAuthCookies(res) {
+  const isProd = process.env.NODE_ENV === 'production';
+  const baseOpts = {
+    httpOnly: true,
+    sameSite: isProd ? 'none' : 'lax',
+    secure: isProd,
+    path: '/'
+  };
+  res.clearCookie('co_access_token', baseOpts);
+  res.clearCookie('co_refresh_token', baseOpts);
+}
+
 class AuthController {
   async register(req, res, next) {
     try {
@@ -59,6 +99,7 @@ class AuthController {
 
       const { email, password } = req.body;
       const result = await authService.login(email, password);
+      setAuthCookies(res, result);
 
       res.status(200).json({
         status: 'success',
@@ -72,7 +113,7 @@ class AuthController {
 
   async refreshToken(req, res, next) {
     try {
-      const { refreshToken } = req.body;
+      const refreshToken = req.body?.refreshToken || getCookieValue(req, 'co_refresh_token');
 
       if (!refreshToken) {
         return res.status(400).json({
@@ -82,6 +123,7 @@ class AuthController {
       }
 
       const result = await authService.refreshAccessToken(refreshToken);
+      setAuthCookies(res, result);
 
       res.status(200).json({
         status: 'success',
@@ -97,8 +139,9 @@ class AuthController {
       const result = await authService.logout(req.user.id, {
         accessJti: req.auth?.jti || null,
         accessExpSeconds: req.auth?.exp || null,
-        refreshToken: req.body?.refreshToken || null
+        refreshToken: req.body?.refreshToken || getCookieValue(req, 'co_refresh_token') || null
       });
+      clearAuthCookies(res);
 
       res.status(200).json({
         status: 'success',
@@ -112,6 +155,7 @@ class AuthController {
   async logoutAll(req, res, next) {
     try {
       await authService.invalidateAllSessions(req.user.id, 'user_logout_all');
+      clearAuthCookies(res);
       res.status(200).json({
         status: 'success',
         message: 'All sessions revoked across devices'

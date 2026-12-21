@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   MicrophoneIcon,
   StopIcon,
@@ -10,6 +10,7 @@ const STATE_CONFIG = {
   idle: { label: 'Ready', badgeClass: 'text-muted border-[color:var(--border-color)] subtle-bg' },
   listening: { label: 'Listening', badgeClass: 'text-rose-300 border-rose-500/40 bg-rose-500/12' },
   transcribing: { label: 'Live Transcription', badgeClass: 'text-[#e8cf88] border-[#d4af37]/40 bg-[#d4af37]/12' },
+  transcript_ready: { label: 'Transcript Ready', badgeClass: 'text-[#e8cf88] border-[#d4af37]/40 bg-[#d4af37]/12' },
   processing: { label: 'Processing', badgeClass: 'text-sky-300 border-sky-500/35 bg-sky-500/12' },
   executing: { label: 'Executing', badgeClass: 'text-[#e8cf88] border-[#d4af37]/40 bg-[#d4af37]/12' },
   awaiting_confirmation: { label: 'Awaiting Confirmation', badgeClass: 'text-amber-300 border-amber-500/35 bg-amber-500/12' },
@@ -21,6 +22,7 @@ export function resolveUnifiedCommandState({
   isListening,
   isTranscribing,
   isVoiceProcessing,
+  transcriptReady,
   sending,
   executionPhase,
   chatError
@@ -32,6 +34,7 @@ export function resolveUnifiedCommandState({
     return executionPhase === 'executing' ? 'executing' : 'processing';
   }
   if (chatError || executionPhase === 'failed') return 'failed';
+  if (transcriptReady) return 'transcript_ready';
   if (executionPhase === 'awaiting_confirmation') return 'awaiting_confirmation';
   if (executionPhase === 'completed') return 'completed';
   return 'idle';
@@ -50,6 +53,8 @@ const AcousticCommandBar = ({
   isListening,
   isTranscribing,
   isVoiceProcessing = false,
+  transcriptReady = false,
+  onClearTranscriptReady,
   interimTranscript,
   voiceSupported,
   voiceError,
@@ -64,16 +69,54 @@ const AcousticCommandBar = ({
   canRetry,
   onRetry
 }) => {
+  const submitLockRef = useRef(false);
+
   const commandState = resolveUnifiedCommandState({
     isListening,
     isTranscribing,
     isVoiceProcessing,
+    transcriptReady: transcriptReady && Boolean(value?.trim()),
     sending,
     executionPhase,
     chatError
   });
   const meta = STATE_CONFIG[commandState] || STATE_CONFIG.idle;
   const isAcousticActive = commandState === 'listening' || commandState === 'transcribing';
+  const isBusy = Boolean(sending || isVoiceProcessing);
+
+  useEffect(() => {
+    if (!isBusy) {
+      submitLockRef.current = false;
+    }
+  }, [isBusy]);
+
+  // Global Enter key while mic is actively listening -> Step 1: stop listening & focus composer for review
+  useEffect(() => {
+    if (!isListening) return undefined;
+    const onWindowKeyDown = (e) => {
+      if (e.key !== 'Enter' || e.shiftKey) return;
+      const target = e.target;
+      const isComposer = textareaRef?.current && target === textareaRef.current;
+      if (isComposer) return;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      onStopListening?.();
+      textareaRef?.current?.focus?.();
+    };
+    window.addEventListener('keydown', onWindowKeyDown, true);
+    return () => window.removeEventListener('keydown', onWindowKeyDown, true);
+  }, [isListening, onStopListening, textareaRef]);
+
+  const safeSubmit = () => {
+    if (isListening || isBusy || submitLockRef.current) return;
+    if (!String(value || '').trim()) return;
+    submitLockRef.current = true;
+    onClearTranscriptReady?.();
+    onSubmit(value);
+  };
 
   return (
     <div className="space-y-2">
@@ -137,6 +180,12 @@ const AcousticCommandBar = ({
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          if (isListening) {
+            onStopListening?.();
+          }
+          if (isBusy || submitLockRef.current || !String(value || '').trim()) return;
+          submitLockRef.current = true;
+          onClearTranscriptReady?.();
           onSubmit(value);
         }}
         className={`rounded-2xl border bg-[color:var(--input-bg)] transition-colors ${
@@ -182,8 +231,14 @@ const AcousticCommandBar = ({
             )}
           </div>
 
-          <span className="text-[11px] text-muted hidden sm:inline">
-            {isListening ? 'Esc to stop listening · Enter to send' : 'Enter to send · Shift+Enter newline · Mic for voice'}
+          <span data-testid="ai-voice-hint" className="text-[11px] text-muted hidden sm:inline">
+            {isListening
+              ? 'Listening · Press Enter to finish'
+              : isBusy
+                ? 'Processing command...'
+                : transcriptReady && value?.trim()
+                  ? 'Transcript ready · Press Enter to send'
+                  : 'Enter to send · Shift+Enter newline · Mic for voice'}
           </span>
         </div>
 
@@ -233,12 +288,18 @@ const AcousticCommandBar = ({
             onKeyDown={(e) => {
               if (e.key === 'Escape' && isListening) {
                 e.preventDefault();
-                onStopListening();
+                onStopListening?.();
                 return;
               }
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                onSubmit(value);
+                e.stopPropagation();
+                if (isListening) {
+                  onStopListening?.();
+                  return;
+                }
+                if (isBusy) return;
+                safeSubmit();
               }
             }}
             placeholder={

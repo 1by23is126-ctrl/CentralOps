@@ -40,10 +40,14 @@ class RealtimeService {
     // Authenticated WebSocket middleware
     io.use(async (socket, next) => {
       try {
+        const rawCookieHeader = String(socket.handshake.headers?.cookie || '');
+        const cookieMatch = rawCookieHeader.match(/(?:^|;\s*)co_access_token=([^;]+)/);
+        const cookieToken = cookieMatch ? decodeURIComponent(cookieMatch[1]) : '';
         const rawAuth =
           socket.handshake.auth?.token ||
           socket.handshake.headers?.authorization ||
           socket.handshake.query?.token ||
+          cookieToken ||
           '';
         const token = String(rawAuth).replace(/^Bearer\s+/i, '').trim();
         if (!token) {

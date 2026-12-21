@@ -40,6 +40,21 @@ class AIController {
     }
   }
 
+  async getDiagnostics(req, res, next) {
+    try {
+      const liveCheck = req.query?.live === 'true' ? await aiProvider.checkHealth() : null;
+      res.status(200).json({
+        status: 'success',
+        data: {
+          diagnostics: aiProvider.getDiagnostics(),
+          ...(liveCheck ? { liveCheck } : {})
+        }
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async getKillSwitch(_req, res, next) {
     try {
       const config = await systemConfigService.getConfig();

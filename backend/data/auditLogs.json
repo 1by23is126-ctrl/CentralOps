@@ -2199,5 +2199,158 @@
     "id": "180",
     "createdAt": "2026-12-19T17:14:15.402Z",
     "updatedAt": "2026-12-19T17:14:15.402Z"
+  },
+  {
+    "action": "SUMMON_CREATED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "summon",
+    "targetId": "75ff2cf2-e44a-4af7-a030-ae24636381a6",
+    "details": {
+      "recipientId": "2",
+      "recipientName": "Rohan Iyer",
+      "priority": "high",
+      "message": "Please report to cabin immediately.",
+      "initialStatus": "sending"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-20T04:14:09.867Z",
+    "id": "181",
+    "createdAt": "2026-12-20T04:14:09.890Z",
+    "updatedAt": "2026-12-20T04:14:09.890Z"
+  },
+  {
+    "action": "AI_OPERATOR_ACTION_EXECUTED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "summon",
+    "targetId": "75ff2cf2-e44a-4af7-a030-ae24636381a6",
+    "details": {
+      "toolName": "summon_employee",
+      "module": "notifications",
+      "recovered": false,
+      "verified": true,
+      "summary": "Summon verified and dispatched to Rohan Iyer (status: sending, location: cabin)."
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-20T04:14:09.939Z",
+    "id": "182",
+    "createdAt": "2026-12-20T04:14:09.947Z",
+    "updatedAt": "2026-12-20T04:14:09.947Z"
+  },
+  {
+    "action": "SUMMON_CREATED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "summon",
+    "targetId": "241a194c-aec4-4811-be3c-a7086c18f03a",
+    "details": {
+      "recipientId": "2",
+      "recipientName": "Rohan Iyer",
+      "priority": "high",
+      "message": "Please report to cabin immediately.",
+      "initialStatus": "sending"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-20T04:14:26.596Z",
+    "id": "183",
+    "createdAt": "2026-12-20T04:14:26.605Z",
+    "updatedAt": "2026-12-20T04:14:26.605Z"
+  },
+  {
+    "action": "AI_OPERATOR_ACTION_EXECUTED",
+    "performedBy": "1",
+    "performedByName": "Arjun Rao",
+    "targetResource": "summon",
+    "targetId": "241a194c-aec4-4811-be3c-a7086c18f03a",
+    "details": {
+      "toolName": "summon_employee",
+      "module": "notifications",
+      "recovered": false,
+      "verified": true,
+      "summary": "Summon verified and dispatched to Rohan Iyer (status: sending, location: cabin)."
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-20T04:14:26.684Z",
+    "id": "184",
+    "createdAt": "2026-12-20T04:14:26.716Z",
+    "updatedAt": "2026-12-20T04:14:26.716Z"
+  },
+  {
+    "action": "SUMMON_ESCALATED",
+    "performedBy": "system",
+    "performedByName": "CentralOps Escalation Engine",
+    "targetResource": "summon",
+    "targetId": "75ff2cf2-e44a-4af7-a030-ae24636381a6",
+    "details": {
+      "recipientId": "2",
+      "requesterId": "1"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-20T04:19:15.455Z",
+    "id": "185",
+    "createdAt": "2026-12-20T04:19:15.462Z",
+    "updatedAt": "2026-12-20T04:19:15.462Z"
+  },
+  {
+    "action": "SUMMON_ESCALATED",
+    "performedBy": "system",
+    "performedByName": "CentralOps Escalation Engine",
+    "targetResource": "summon",
+    "targetId": "241a194c-aec4-4811-be3c-a7086c18f03a",
+    "details": {
+      "recipientId": "2",
+      "requesterId": "1"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-20T04:19:45.454Z",
+    "id": "186",
+    "createdAt": "2026-12-20T04:19:45.458Z",
+    "updatedAt": "2026-12-20T04:19:45.458Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-20T04:21:12.325Z",
+    "id": "187",
+    "createdAt": "2026-12-20T04:21:12.326Z",
+    "updatedAt": "2026-12-20T04:21:12.326Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-20T04:59:37.631Z",
+    "id": "188",
+    "createdAt": "2026-12-20T04:59:37.632Z",
+    "updatedAt": "2026-12-20T04:59:37.632Z"
+  },
+  {
+    "action": "USER_LOGIN",
+    "performedBy": "1",
+    "performedByName": null,
+    "targetResource": "auth",
+    "targetId": "1",
+    "details": {
+      "email": "arjun.rao@nexoratech.in"
+    },
+    "ipAddress": null,
+    "timestamp": "2026-12-20T18:20:38.008Z",
+    "id": "189",
+    "createdAt": "2026-12-20T18:20:38.008Z",
+    "updatedAt": "2026-12-20T18:20:38.008Z"
   }
 ]

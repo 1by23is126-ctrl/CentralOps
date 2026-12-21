@@ -533,6 +533,13 @@ function registerMeetingAndAlertTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'destructive',
+    parameters: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string', description: 'ID of the meeting to delete' },
+        meetingTitle: { type: 'string', description: 'Title of the meeting to resolve if ID is omitted' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
       const meeting =
         (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
@@ -662,6 +669,12 @@ function registerMeetingAndAlertTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string', description: 'ID of the meeting to re-sync with Google Calendar' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
       const meeting =
         (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
@@ -702,6 +715,12 @@ function registerMeetingAndAlertTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        verify: { type: 'boolean', description: 'Whether to perform a live token verification check' }
+      }
+    },
     async execute({ user }) {
       const status = await googleCalendarService.getConnectionStatus(user.id, { verify: false });
       return {
@@ -727,6 +746,12 @@ function registerMeetingAndAlertTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string', description: 'ID of the meeting to prepare for' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
       const meeting =
         (args.meetingId && data.meetings.find((m) => String(m.id) === String(args.meetingId))) ||
@@ -1083,6 +1108,12 @@ function registerMeetingAndAlertTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        alertId: { type: 'string', description: 'ID of the alert or incident to acknowledge' }
+      }
+    },
     async prepare({ promptText, args, data, ClarificationError }) {
       const target =
         (args.alertId && data.alerts.find((a) => String(a.id) === String(args.alertId))) ||
@@ -1133,6 +1164,12 @@ function registerMeetingAndAlertTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        alertId: { type: 'string', description: 'ID of the alert or incident to resolve' }
+      }
+    },
     async prepare({ promptText, args, data, ClarificationError }) {
       const target =
         (args.alertId && data.alerts.find((a) => String(a.id) === String(args.alertId))) ||
@@ -1173,6 +1210,12 @@ function registerMeetingAndAlertTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'destructive',
+    parameters: {
+      type: 'object',
+      properties: {
+        alertId: { type: 'string', description: 'ID of the alert record to delete' }
+      }
+    },
     async prepare({ promptText, args, data, ClarificationError }) {
       const target =
         (args.alertId && data.alerts.find((a) => String(a.id) === String(args.alertId))) ||
@@ -1213,6 +1256,12 @@ function registerMeetingAndAlertTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        department: { type: 'string', description: 'Optional department scope for predictive alert scanning' }
+      }
+    },
     async prepare() {
       return {
         actionLabel: 'Sync Predictive Alerts',

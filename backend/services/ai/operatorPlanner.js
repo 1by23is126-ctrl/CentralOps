@@ -159,7 +159,8 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   }
   if (
     (/\b(compare|analyze|check)\b.*\b(employee|team|member|staff)\s+workloads?\b/.test(lower) && !/\bacross\s+departments\b/.test(lower)) ||
-    /\b(who\s+has\s+(?:available\s+|free\s+|the\s+most\s+)?(?:capacity|bandwidth)|identify\s+who\s+has\s+capacity|least\s+(?:busy|loaded)|lowest\s+workload|available\s+capacity\s+to\s+take)\b/.test(lower)
+    /\bcompare\s+(?!the\b)[a-z]+\s+workload\b/.test(lower) ||
+    /\b(who\s+is\s+overloaded|employees?\s+who\s+are\s+overloaded|overloaded\s+employees?|who\s+has\s+(?:available\s+|free\s+|the\s+most\s+)?(?:capacity|bandwidth)|identify\s+who\s+has\s+capacity|least\s+(?:busy|loaded)|lowest\s+workload|available\s+capacity\s+to\s+take|suggest\s+who\s+can\s+take)\b/.test(lower)
   ) {
     return 'compare_workloads_and_capacity';
   }
@@ -363,7 +364,7 @@ function detectClauseTool(clause, { registry = null, data = {}, memoryContext = 
   if (/\b(?:recommend|suggest)\s+(?:an?\s+|the\s+best\s+)?assignee\b|\bwho\s+should\s+(?:i|we)\s+assign\b/.test(lower)) {
     return 'recommend_task_assignee';
   }
-  if (/\b(?:escalate)\s+(?:all\s+)?(?:delayed|overdue)\s+tasks?\b/.test(lower)) {
+  if (/\b(?:escalate)\s+(?:all\s+|the\s+)?(?:delayed|overdue)\s+tasks?\b/.test(lower)) {
     return 'escalate_delayed_tasks';
   }
   if (/\b(?:redistribute|rebalance)\s+(?:the\s+)?(?:team\s+|employee\s+)?(?:workloads?|tasks?)\b/.test(lower)) {
@@ -782,6 +783,10 @@ function resolveClarificationTurn(pendingClarification, message, data = {}, cont
     return { aborted: true };
   }
 
+  if (/^(?:confirm|yes(?:,?\s+(?:please|go\s+ahead|confirm|execute|do\s+it))?|approve|execute(?:\s+it)?|go\s+ahead|proceed)[.!]?$/i.test(lower)) {
+    return { awaitingSlotClarification: true };
+  }
+
   const newTool = detectClauseTool(trimmed, { data, ...context });
   if (newTool && newTool !== pendingClarification.toolName) {
     return null;
@@ -857,7 +862,7 @@ function resolveClarificationTurn(pendingClarification, message, data = {}, cont
 
   if (pendingClarification.toolName === 'schedule_meeting') {
     const missing = pendingClarification.missingFields || [];
-    if (missing.includes('title') && !mergedArgs.title) {
+    if (missing.includes('title') && !mergedArgs.title && !/^(confirm|yes|ok|okay|proceed)[.!]?$/i.test(trimmed)) {
       mergedArgs.title = trimmed.replace(/^(?:it(?:'s|\s+is)\s+(?:about\s+)?|about\s+)/i, '').replace(/[.!?]+$/, '').trim();
     }
     const tw = resolveTimeWindow(trimmed);
@@ -906,6 +911,14 @@ function planOperatorActions(
     const resolved = resolveClarificationTurn(pendingClarification, message, data, { memoryContext, user, registry });
     if (resolved?.aborted) {
       return { abortedClarification: true, modifyingPendingAction: false, steps: [] };
+    }
+    if (resolved?.awaitingSlotClarification) {
+      return {
+        abortedClarification: false,
+        awaitingSlotClarification: true,
+        modifyingPendingAction: false,
+        steps: []
+      };
     }
     if (resolved) {
       return {
@@ -1012,14 +1025,23 @@ function planOperatorActions(
       .trim();
     const parts = body.split(/\s*,\s*|\s+\band\b\s+/i).map((p) => p.trim()).filter(Boolean);
     const multiSteps = [];
-    for (const part of parts) {
+    for (const rawPart of parts) {
+      let partDeadline = '';
+      const part = rawPart
+        .replace(/[.!]+$/, '')
+        .replace(/\s+((?:by|before|on)\s+(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next\s+\w+|\d{4}-\d{2}-\d{2}))$/i, (_, dl) => {
+          partDeadline = dl.trim();
+          return '';
+        })
+        .trim();
       const m = part.match(/^(?:the\s+)?(.+?)\s+to\s+([a-z][a-z.'-]+(?:\s+[a-z][a-z.'-]+)?)$/i);
       if (m) {
         const work = m[1].trim();
         const assignee = m[2].trim();
+        const effectiveDeadline = partDeadline || sharedDeadline;
         multiSteps.push({
           toolName: 'create_task',
-          promptText: `Create a task for ${assignee} to ${work}${sharedDeadline ? ` ${sharedDeadline}` : ''}`,
+          promptText: `Create a task for ${assignee} to ${work}${effectiveDeadline ? ` ${effectiveDeadline}` : ''}`,
           args: { title: work, assigneeName: assignee }
         });
       }

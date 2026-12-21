@@ -105,9 +105,31 @@ function registerAutomationTools(registry) {
         name: { type: 'string' },
         description: { type: 'string' },
         triggerType: { type: 'string', enum: ['scheduled', 'event', 'threshold'] },
-        triggerConfig: { type: 'object' },
-        conditions: { type: 'object' },
-        actions: { type: 'array' },
+        triggerConfig: {
+          type: 'object',
+          properties: {
+            cron: { type: 'string' },
+            eventType: { type: 'string' },
+            metric: { type: 'string' }
+          }
+        },
+        conditions: {
+          type: 'object',
+          properties: {
+            department: { type: 'string' },
+            severity: { type: 'string' }
+          }
+        },
+        actions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              type: { type: 'string' },
+              target: { type: 'string' }
+            }
+          }
+        },
         timezone: { type: 'string' },
         scope: { type: 'string', enum: ['organization', 'department', 'team'] },
         department: { type: 'string' },
@@ -167,6 +189,13 @@ function registerAutomationTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        enabledOnly: { type: 'boolean', description: 'Optional filter to return only enabled automation rules' },
+        scope: { type: 'string', enum: ['organization', 'department'], description: 'Optional automation scope filter' }
+      }
+    },
     async prepare() {
       return { actionLabel: 'List Automation Rules', summary: 'Retrieve configured automation rules in scope.', args: {} };
     },
@@ -276,6 +305,14 @@ function registerAutomationTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        limit: { type: 'number', description: 'Maximum number of recent automation runs to return (1-50)' },
+        failureOnly: { type: 'boolean', description: 'If true, inspect only failed, timed_out, or rejected runs' },
+        ruleId: { type: 'string', description: 'Optional automation rule ID filter' }
+      }
+    },
     async prepare({ promptText, args }) {
       const lower = String(promptText || '').toLowerCase();
       const wordNums = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };

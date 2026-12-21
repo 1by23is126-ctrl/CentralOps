@@ -135,7 +135,7 @@ test('OpenAI multi-step tool loop executes read tools, passes structured results
     turn += 1;
     assert.equal(req.authorization, 'Bearer sk-test-centralops-secret-999');
     assert.equal(req.body.model, 'gpt-4o');
-    assert.ok(Array.isArray(req.body.tools) && req.body.tools.length >= 75, 'Official function schemas sent to OpenAI');
+    assert.ok(Array.isArray(req.body.tools) && req.body.tools.length >= 15 && req.body.tools.length <= 24, 'Domain-retrieved function schemas sent to OpenAI');
 
     res.writeHead(200, { 'Content-Type': 'application/json' });
     if (turn === 1) {

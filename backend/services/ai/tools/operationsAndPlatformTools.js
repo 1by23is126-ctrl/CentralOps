@@ -84,6 +84,12 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        module: { type: 'string', description: 'Optional module name to filter available operations' }
+      }
+    },
     async execute({ user }) {
       const catalog = registry.getPublicCatalog(user);
       const byModule = {};
@@ -117,6 +123,13 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        policyId: { type: 'string', description: 'ID of the compliance policy to acknowledge' },
+        title: { type: 'string', description: 'Optional policy title to resolve if ID is unknown' }
+      }
+    },
     async prepare({ promptText, args, user, data, ClarificationError }) {
       const policies = data.compliance || (await complianceService.getAllPolicies({ status: 'active' }));
       let policy =
@@ -241,6 +254,12 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'destructive',
+    parameters: {
+      type: 'object',
+      properties: {
+        policyId: { type: 'string', description: 'ID of the compliance policy to delete' }
+      }
+    },
     async prepare({ promptText, args, data, ClarificationError }) {
       const policies = await complianceService.getAllPolicies();
       const policy =
@@ -282,6 +301,12 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        category: { type: 'string', description: 'Optional compliance policy category filter' }
+      }
+    },
     async execute() {
       const report = await complianceService.getComplianceReport();
       const s = report.summary || {};
@@ -417,6 +442,14 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        interviewId: { type: 'string', description: 'ID of the interview record' },
+        status: { type: 'string', enum: ['scheduled', 'completed', 'cancelled'], description: 'New interview status' },
+        decision: { type: 'string', enum: ['pending', 'selected', 'rejected', 'on-hold'], description: 'Hiring decision' }
+      }
+    },
     async prepare({ promptText, args, data, ClarificationError }) {
       const interview =
         (args.interviewId && data.interviews.find((i) => String(i.id) === String(args.interviewId))) ||
@@ -484,6 +517,14 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        interviewId: { type: 'string', description: 'ID of the interview' },
+        rating: { type: 'number', description: 'Candidate rating score (1-5)' },
+        comments: { type: 'string', description: 'Structured interview feedback comments' }
+      }
+    },
     async prepare({ promptText, args, data, ClarificationError }) {
       const interview =
         (args.interviewId && data.interviews.find((i) => String(i.id) === String(args.interviewId))) ||
@@ -543,6 +584,13 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'destructive',
+    parameters: {
+      type: 'object',
+      properties: {
+        interviewId: { type: 'string', description: 'ID of the interview to delete' },
+        candidateName: { type: 'string', description: 'Candidate name to resolve if ID is omitted' }
+      }
+    },
     async prepare({ promptText, args, data, ClarificationError }) {
       const interview =
         (args.interviewId && data.interviews.find((i) => String(i.id) === String(args.interviewId))) ||
@@ -658,6 +706,12 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        limit: { type: 'number', description: 'Optional maximum number of priority queue items to return' }
+      }
+    },
     async execute({ user, data }) {
       const pq = await intelligenceService.getPriorityQueue(user, data);
       const top = (pq.queue || []).slice(0, 8);
@@ -695,6 +749,12 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        department: { type: 'string', description: 'Optional department name to filter analytics' }
+      }
+    },
     async prepare({ promptText, args, data }) {
       const department = args.department || resolveDepartment(promptText, data);
       return {
@@ -741,6 +801,16 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        reportType: {
+          type: 'string',
+          enum: ['executive_summary', 'project_status', 'department_performance', 'risk_compliance'],
+          description: 'Type of operational report to generate'
+        }
+      }
+    },
     async prepare({ promptText, args }) {
       const lower = String(promptText || '').toLowerCase();
       const reportType =
@@ -778,6 +848,16 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        briefType: {
+          type: 'string',
+          enum: ['standup_brief', 'risk_escalation_brief', 'compliance_reminder', 'meeting_agenda'],
+          description: 'Category of operational brief to draft'
+        }
+      }
+    },
     async prepare({ promptText, args }) {
       const lower = String(promptText || '').toLowerCase();
       const briefType =
@@ -816,6 +896,12 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        unreadOnly: { type: 'boolean', description: 'If true, return only unread notifications' }
+      }
+    },
     async execute({ user }) {
       const list = await notificationService.getNotifications(user.id);
       const unread = list.filter((n) => !n.read);
@@ -851,6 +937,12 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'mutation',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        markAll: { type: 'boolean', description: 'Mark all unread notifications as read (default true)' }
+      }
+    },
     async execute({ user }) {
       const before = await notificationService.getUnreadCount(user.id);
       await notificationService.markAllAsRead(user.id);
@@ -873,6 +965,14 @@ function registerOperationsAndPlatformTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Updated display name' },
+        phone: { type: 'string', description: 'Updated phone number' },
+        bio: { type: 'string', description: 'Updated profile bio' }
+      }
+    },
     async prepare({ promptText, args, ClarificationError }) {
       const text = String(promptText || '');
       const updates = {};

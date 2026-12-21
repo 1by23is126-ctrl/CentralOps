@@ -55,11 +55,13 @@ const AIAssistantWidget = () => {
   const {
     isListening,
     isProcessing: isVoiceProcessing,
+    transcriptReady,
     interimTranscript,
     isTranscribing,
     voiceError,
     canRetryTranscription,
     clearVoiceError,
+    clearTranscriptReady,
     stopListening,
     cancelListening,
     retryTranscription,
@@ -102,9 +104,10 @@ const AIAssistantWidget = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!input.trim() || sending) return;
     if (isListening) stopListening();
+    if (!input.trim() || sending || isVoiceProcessing) return;
     clearVoiceError();
+    clearTranscriptReady();
     const text = input;
     setInput('');
     inputRef.current = '';
@@ -307,16 +310,18 @@ const AIAssistantWidget = () => {
             </div>
           )}
 
-          {(isListening || isVoiceProcessing) && (
+          {(isListening || isVoiceProcessing || (transcriptReady && input.trim()) || sending) && (
             <div className="mx-3 mb-1 px-2.5 py-1.5 rounded-lg bg-[#d4af37]/10 border border-[#d4af37]/30 text-[11px] text-[#e8cf88] flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping flex-shrink-0" />
+                {isListening && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping flex-shrink-0" />}
                 <span className="truncate">
-                  {isVoiceProcessing
-                    ? 'Refining transcript...'
-                    : interimTranscript
-                      ? `Transcript: "${interimTranscript}"`
-                      : 'Listening — speak command, review below, then send'}
+                  {isListening
+                    ? interimTranscript
+                      ? `Listening · Press Enter to finish ("${interimTranscript}")`
+                      : 'Listening · Press Enter to finish'
+                    : isVoiceProcessing || sending
+                      ? 'Processing command...'
+                      : 'Transcript ready · Press Enter to send'}
                 </span>
               </div>
               {isListening && (
@@ -333,6 +338,15 @@ const AIAssistantWidget = () => {
               value={input}
               maxLength={8000}
               onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && isListening) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  stopListening();
+                } else if (e.key === 'Enter' && (isVoiceProcessing || sending)) {
+                  e.preventDefault();
+                }
+              }}
               placeholder={isListening ? 'Listening... speak command' : 'Ask a question or speak a command...'}
               className="flex-1 ops-input px-3 py-2 text-sm"
             />

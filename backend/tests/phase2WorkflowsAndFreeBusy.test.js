@@ -179,7 +179,7 @@ test('Google Calendar FreeBusy enforces least-privilege scope, detects conflicts
     'https://www.googleapis.com/auth/calendar.events.freebusy'
   ]);
 
-  const testDate = '2026-12-22';
+  const testDate = '2027-01-15';
 
   // A. Legacy token with ONLY calendar.events must NOT report participant as available
   mockConnected = true;
@@ -254,8 +254,8 @@ test('Google Calendar FreeBusy enforces least-privilege scope, detects conflicts
       'ananya.menon@nexoratech.in': {
         busy: [
           {
-            start: '2026-12-22T05:30:00.000Z',
-            end: '2026-12-22T06:30:00.000Z'
+            start: '2027-01-15T05:30:00.000Z',
+            end: '2027-01-15T06:30:00.000Z'
           }
         ]
       }
@@ -351,15 +351,15 @@ test('Google Calendar FreeBusy enforces least-privilege scope, detects conflicts
 });
 
 test('Multi-step business workflow checks FreeBusy availability, adapts to open slot, proposes multi-step confirmation, and verifies persisted records', async () => {
-  const testDate = '2026-12-23';
+  const testDate = '2027-01-16';
   freeBusyMockResponse = {
     calendars: {
       primary: { busy: [] },
       'rohan.iyer@nexoratech.in': {
         busy: [
           {
-            start: '2026-12-23T04:00:00.000Z', // 09:30 Asia/Kolkata
-            end: '2026-12-23T05:00:00.000Z' // 10:30 Asia/Kolkata
+            start: '2027-01-16T04:00:00.000Z', // 09:30 Asia/Kolkata
+            end: '2027-01-16T05:00:00.000Z' // 10:30 Asia/Kolkata
           }
         ]
       }

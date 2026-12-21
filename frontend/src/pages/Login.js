@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Mail, Eye, EyeOff, Shield, Briefcase, User } from 'lucide-react';
-import { DEMO_CREDENTIALS } from '../config/constants';
+import { DEMO_CREDENTIALS, IS_DEMO_QUICK_ACCESS_ENABLED } from '../config/constants';
 import { useTheme } from '../context/ThemeContext';
 import { isReducedMotionActive, MOTION_SPRING } from '../lib/motion';
 import BrandLogo from '../components/BrandLogo';
@@ -321,6 +321,7 @@ const QUICK_ACCESS_ROLES = [
 
 const QuickLoginButtons = ({ onQuickLogin }) => {
   const [activeButton, setActiveButton] = React.useState(null);
+  if (!IS_DEMO_QUICK_ACCESS_ENABLED || !DEMO_CREDENTIALS) return null;
 
   const handleQuickLogin = (role) => {
     setActiveButton(role);

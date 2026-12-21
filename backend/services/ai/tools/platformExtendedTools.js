@@ -27,6 +27,14 @@ function registerPlatformExtendedTools(registry) {
     kind: 'navigation',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        entityType: { type: 'string', enum: ['employee', 'task', 'meeting', 'incident', 'alert', 'team', 'policy', 'interview'], description: 'Entity type to open' },
+        entityId: { type: 'string', description: 'Optional entity ID' },
+        query: { type: 'string', description: 'Entity name or keyword to navigate to' }
+      }
+    },
     async prepare({ promptText, user, data, memoryContext, ClarificationError }) {
       const lower = String(promptText || '').toLowerCase();
 
@@ -207,6 +215,12 @@ function registerPlatformExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        includeCompleted: { type: 'boolean', description: 'Whether to include recently completed items in the digest' }
+      }
+    },
     async execute({ user, data }) {
       const scoped = data || (await scopedContextService.loadScopedWorkspaceData(user));
       const pq = await intelligenceService.getPriorityQueue(user, scoped);
@@ -259,6 +273,12 @@ function registerPlatformExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        pendingOnly: { type: 'boolean', description: 'If true, focus on unacknowledged policies' }
+      }
+    },
     async execute({ user }) {
       const status = await complianceService.getUserComplianceStatus(user.id);
       const pendingList = (status.pendingPolicies || [])
@@ -286,6 +306,12 @@ function registerPlatformExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        thresholdPercent: { type: 'number', description: 'Minimum acknowledgment percentage threshold (default 80)' }
+      }
+    },
     async prepare() {
       return {
         actionLabel: 'Run Compliance Gap Check',
@@ -315,6 +341,16 @@ function registerPlatformExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'sensitive',
+    parameters: {
+      type: 'object',
+      properties: {
+        policyId: { type: 'string', description: 'ID of the compliance policy to update' },
+        title: { type: 'string', description: 'Updated policy title' },
+        description: { type: 'string', description: 'Updated policy description' },
+        category: { type: 'string', description: 'Updated policy category' },
+        status: { type: 'string', enum: ['active', 'draft', 'archived'], description: 'Updated policy lifecycle status' }
+      }
+    },
     async prepare({ promptText, args, data, memoryContext, ClarificationError }) {
       const policies = await complianceService.getAllPolicies();
       const policy =
@@ -370,6 +406,12 @@ function registerPlatformExtendedTools(registry) {
     requiresConfirmation: true,
     riskLevel: 'standard',
     timeoutMs: 25000,
+    parameters: {
+      type: 'object',
+      properties: {
+        scope: { type: 'string', enum: ['full', 'tasks', 'workloads', 'compliance'], description: 'Scan scope (default full)' }
+      }
+    },
     async prepare() {
       return {
         actionLabel: 'Run Operations Intelligence Scan',
@@ -404,6 +446,12 @@ function registerPlatformExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        includeCounts: { type: 'boolean', description: 'Include per-collection record counts (default true)' }
+      }
+    },
     async execute() {
       const health = await analyticsService.getSystemHealth();
       const rows = Object.entries(health.collections || {})
@@ -429,6 +477,13 @@ function registerPlatformExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Search keyword or phrase across workspace entities' }
+      },
+      required: ['query']
+    },
     async prepare({ promptText, args }) {
       const cleaned = String(args.query || promptText || '')
         .replace(/^search\s+(?:the\s+)?(?:workspace|centralops|everything|across\s+modules)\s+for\s+/i, '')
@@ -467,6 +522,13 @@ function registerPlatformExtendedTools(registry) {
     kind: 'mutation',
     requiresConfirmation: true,
     riskLevel: 'standard',
+    parameters: {
+      type: 'object',
+      properties: {
+        notificationId: { type: 'string', description: 'ID of the notification to delete' }
+      },
+      required: ['notificationId']
+    },
     async prepare({ promptText, args, user, ClarificationError }) {
       const list = await notificationService.getNotifications(user.id);
       const idMatch = String(promptText || '').match(/notification\s*#?\s*([A-Za-z0-9-]+)/i);
@@ -517,6 +579,12 @@ function registerPlatformExtendedTools(registry) {
     kind: 'query',
     requiresConfirmation: false,
     riskLevel: 'low',
+    parameters: {
+      type: 'object',
+      properties: {
+        includeActivity: { type: 'boolean', description: 'Include recent audit activity entries (default true)' }
+      }
+    },
     async execute({ user }) {
       const [profile, activity] = await Promise.all([
         profileService.getProfile(user.id),

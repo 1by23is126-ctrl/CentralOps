@@ -53,7 +53,7 @@ const Layout = () => {
           className={`flex-1 ${
             isAIHub
               ? 'overflow-hidden flex flex-col px-3 py-3 sm:px-5 sm:py-3.5 lg:px-6'
-              : 'overflow-y-auto px-4 py-4 sm:px-5 sm:py-5 lg:px-6'
+              : 'overflow-y-auto px-4 pt-4 pb-24 sm:px-5 sm:pt-5 lg:px-6'
           }`}
         >
           <div
