@@ -133,6 +133,11 @@ describe('CentralOps Brand Identity Integration', () => {
     authService.getQuickAccessConfig.mockResolvedValue({
       enabled: true,
       roles: ['admin', 'manager', 'employee'],
+      accounts: [
+        { role: 'admin', label: 'Administrator', email: 'demo.admin@centralops.demo', password: 'CentralOpsDemo@2026' },
+        { role: 'manager', label: 'Manager', email: 'demo.manager@centralops.demo', password: 'CentralOpsDemo@2026' },
+        { role: 'employee', label: 'Employee', email: 'demo.employee@centralops.demo', password: 'CentralOpsDemo@2026' },
+      ],
     });
     mockDemoLogin.mockResolvedValue({});
     await act(async () => {
@@ -159,7 +164,12 @@ describe('CentralOps Brand Identity Integration', () => {
     const emailInput = container.querySelector('#login-email');
     const passwordInput = container.querySelector('#login-password');
     const toggleBtn = container.querySelector('button[aria-label="Show password"]');
-    const adminQuickBtn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Admin');
+    const adminQuickBtn = container.querySelector('[data-testid="quick-access-admin"]');
+    expect(container.textContent).toContain('Administrator');
+    expect(container.textContent).toContain('Manager');
+    expect(container.textContent).toContain('Employee');
+    expect(container.textContent).toContain('demo.admin@centralops.demo');
+    expect(container.textContent).toContain('Copy Credentials');
 
     await act(async () => {
       adminQuickBtn.click();

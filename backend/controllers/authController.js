@@ -99,6 +99,30 @@ class AuthController {
 
       const { email, password } = req.body;
       const result = await authService.login(email, password);
+      if (result.user?.isDemo) {
+        const isProd = process.env.NODE_ENV === 'production';
+        const cookieOpts = {
+          httpOnly: true,
+          sameSite: isProd ? 'none' : 'lax',
+          secure: isProd,
+          path: '/'
+        };
+        res.clearCookie('co_refresh_token', cookieOpts);
+        res.cookie('co_access_token', result.accessToken, {
+          ...cookieOpts,
+          maxAge: (result.expiresInSeconds || 1800) * 1000
+        });
+        return res.status(200).json({
+          status: 'success',
+          message: 'Demo login successful',
+          data: {
+            user: result.user,
+            isDemo: true,
+            expiresInSeconds: result.expiresInSeconds
+          }
+        });
+      }
+
       setAuthCookies(res, result);
 
       res.status(200).json({
@@ -113,11 +137,20 @@ class AuthController {
 
   getQuickAccessConfig(req, res) {
     const enabled = authService.isDemoQuickAccessEnabled();
+    const accounts = enabled
+      ? authService.getDemoAccountsConfig().map(({ role, label, email, password }) => ({
+          role,
+          label,
+          email,
+          password
+        }))
+      : [];
     res.status(200).json({
       status: 'success',
       data: {
         enabled,
-        roles: enabled ? ['admin', 'manager', 'employee'] : []
+        roles: enabled ? ['admin', 'manager', 'employee'] : [],
+        accounts
       }
     });
   }

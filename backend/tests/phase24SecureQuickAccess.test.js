@@ -73,37 +73,51 @@ test('2. Enabled Quick Access serves safe config and short-lived isolated sessio
   assert.equal(cfg.status, 200);
   assert.equal(cfg.json.data.enabled, true);
   assert.deepEqual(cfg.json.data.roles, ['admin', 'manager', 'employee']);
+  assert.equal(cfg.json.data.accounts.length, 3);
 
-  for (const role of ['admin', 'manager', 'employee']) {
+  for (const acc of cfg.json.data.accounts) {
+    assert.ok(acc.email && acc.password && acc.label);
+
+    // 2a. One-click demo-login
     const loginRes = await req('/api/auth/demo-login', {
       method: 'POST',
-      body: { role }
+      body: { role: acc.role }
     });
     assert.equal(loginRes.status, 200);
-    assert.equal(loginRes.json.data.user.role, role);
+    assert.equal(loginRes.json.data.user.role, acc.role);
     assert.equal(loginRes.json.data.isDemo, true);
-    assert.equal(loginRes.json.data.expiresInSeconds, 900);
+    assert.equal(loginRes.json.data.expiresInSeconds, 1800);
     assert.equal(loginRes.json.data.accessToken, undefined);
     assert.equal(loginRes.json.data.user.password, undefined);
     assert.ok(loginRes.setCookie.includes('co_access_token='));
 
+    // 2b. Manual credential login using displayed demo email & password
+    const manualDemoLogin = await req('/api/auth/login', {
+      method: 'POST',
+      body: { email: acc.email, password: acc.password }
+    });
+    assert.equal(manualDemoLogin.status, 200);
+    assert.equal(manualDemoLogin.json.data.user.role, acc.role);
+    assert.equal(manualDemoLogin.json.data.isDemo, true);
+    assert.ok(manualDemoLogin.setCookie.includes('co_access_token='));
+
     // Demo isolation: read works, mutations & internal observability/audits blocked
-    const tasksGet = await req('/api/tasks', { cookie: loginRes.setCookie });
+    const tasksGet = await req('/api/tasks', { cookie: manualDemoLogin.setCookie });
     assert.equal(tasksGet.status, 200);
 
     const mutateAttempt = await req('/api/tasks', {
       method: 'POST',
-      cookie: loginRes.setCookie,
+      cookie: manualDemoLogin.setCookie,
       body: { title: 'Demo blocked', deadline: '2027-01-20' }
     });
     assert.equal(mutateAttempt.status, 403);
     assert.equal(mutateAttempt.json.code, 'DEMO_READ_ONLY');
 
-    const obsAttempt = await req('/api/observability/health', { cookie: loginRes.setCookie });
+    const obsAttempt = await req('/api/observability/health', { cookie: manualDemoLogin.setCookie });
     assert.equal(obsAttempt.status, 403);
     assert.equal(obsAttempt.json.code, 'DEMO_RESTRICTED');
 
-    const logoutRes = await req('/api/auth/logout', { method: 'POST', cookie: loginRes.setCookie });
+    const logoutRes = await req('/api/auth/logout', { method: 'POST', cookie: manualDemoLogin.setCookie });
     assert.equal(logoutRes.status, 200);
   }
 });

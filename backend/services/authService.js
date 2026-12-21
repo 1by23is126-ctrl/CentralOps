@@ -15,6 +15,68 @@ class AuthService {
     return process.env.ENABLE_DEMO_QUICK_ACCESS === 'true';
   }
 
+  getDemoAccountsConfig() {
+    if (!this.isDemoQuickAccessEnabled()) return [];
+    return [
+      {
+        role: 'admin',
+        label: 'Administrator',
+        name: 'Demo Administrator',
+        email: (process.env.DEMO_ADMIN_EMAIL || 'demo.admin@centralops.demo').trim().toLowerCase(),
+        password: process.env.DEMO_ADMIN_PASSWORD || 'CentralOpsDemo@2026'
+      },
+      {
+        role: 'manager',
+        label: 'Manager',
+        name: 'Demo Manager',
+        email: (process.env.DEMO_MANAGER_EMAIL || 'demo.manager@centralops.demo').trim().toLowerCase(),
+        password: process.env.DEMO_MANAGER_PASSWORD || 'CentralOpsDemo@2026'
+      },
+      {
+        role: 'employee',
+        label: 'Employee',
+        name: 'Demo Employee',
+        email: (process.env.DEMO_EMPLOYEE_EMAIL || 'demo.employee@centralops.demo').trim().toLowerCase(),
+        password: process.env.DEMO_EMPLOYEE_PASSWORD || 'CentralOpsDemo@2026'
+      }
+    ];
+  }
+
+  async ensureDemoUser(role) {
+    const cfg = this.getDemoAccountsConfig().find((a) => a.role === role);
+    if (!cfg) return null;
+    const demoId = `demo-${cfg.role}`;
+    const hashedPassword = await bcrypt.hash(cfg.password, 10);
+    let demoUser = await dbService.findById(COLLECTION, demoId);
+    if (!demoUser) {
+      demoUser = await dbService.create(COLLECTION, {
+        id: demoId,
+        name: cfg.name,
+        email: cfg.email,
+        password: hashedPassword,
+        role: cfg.role,
+        isDemo: true,
+        isActive: true,
+        tokenVersion: 0,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastLogin: null
+      });
+    } else {
+      demoUser = await dbService.update(COLLECTION, demoId, {
+        name: cfg.name,
+        email: cfg.email,
+        password: hashedPassword,
+        role: cfg.role,
+        isDemo: true,
+        isActive: true,
+        failedLoginAttempts: 0,
+        lockedUntil: null
+      });
+    }
+    return demoUser;
+  }
+
   getUserTokenVersion(user) {
     return Number(user?.tokenVersion || 0);
   }
@@ -102,6 +164,21 @@ class AuthService {
   }
 
   async login(email, password) {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    if (this.isDemoQuickAccessEnabled()) {
+      const demoMatch = this.getDemoAccountsConfig().find((a) => a.email === normalizedEmail);
+      if (demoMatch) {
+        const demoUser = await this.ensureDemoUser(demoMatch.role);
+        const isMatch = await bcrypt.compare(String(password || ''), demoUser.password);
+        if (!isMatch) {
+          const error = new Error('Invalid credentials');
+          error.statusCode = 401;
+          throw error;
+        }
+        return this._issueDemoSession(demoUser, 'DEMO_CREDENTIAL_LOGIN');
+      }
+    }
+
     const user = await dbService.findOne(COLLECTION, { email });
 
     if (!user) {
@@ -180,6 +257,42 @@ class AuthService {
     };
   }
 
+  async _issueDemoSession(demoUser, auditAction = 'DEMO_QUICK_ACCESS_LOGIN') {
+    await dbService.update(COLLECTION, demoUser.id, {
+      lastLogin: new Date().toISOString(),
+      isDemo: true,
+      isActive: true
+    });
+
+    const tokenVersion = this.getUserTokenVersion(demoUser);
+    const jti = uuidv4();
+    const accessToken = jwt.sign(
+      { userId: demoUser.id, role: demoUser.role, tv: tokenVersion, jti, isDemo: true },
+      getAccessTokenSecret(),
+      { expiresIn: '30m' }
+    );
+
+    await auditService.log({
+      action: auditAction,
+      performedBy: demoUser.id,
+      targetResource: 'users',
+      targetId: demoUser.id,
+      details: { role: demoUser.role, isDemo: true, expiresInSeconds: 1800 }
+    });
+
+    return {
+      user: {
+        id: demoUser.id,
+        name: demoUser.name,
+        email: demoUser.email,
+        role: demoUser.role,
+        isDemo: true
+      },
+      accessToken,
+      expiresInSeconds: 1800
+    };
+  }
+
   async demoLogin(requestedRole) {
     if (!this.isDemoQuickAccessEnabled()) {
       const error = new Error('Demo Quick Access is disabled.');
@@ -195,61 +308,8 @@ class AuthService {
       throw error;
     }
 
-    const demoId = `demo-${role}`;
-    const demoEmail = `demo.${role}@centralops.demo`;
-    const demoName = `Demo ${role.charAt(0).toUpperCase() + role.slice(1)}`;
-
-    let demoUser = await dbService.findById(COLLECTION, demoId);
-    if (!demoUser) {
-      const randomSecret = await bcrypt.hash(uuidv4(), 10);
-      demoUser = await dbService.create(COLLECTION, {
-        id: demoId,
-        name: demoName,
-        email: demoEmail,
-        password: randomSecret,
-        role,
-        isDemo: true,
-        isActive: true,
-        tokenVersion: 0,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-        lastLogin: new Date().toISOString()
-      });
-    } else {
-      await dbService.update(COLLECTION, demoId, {
-        lastLogin: new Date().toISOString(),
-        isDemo: true,
-        isActive: true
-      });
-    }
-
-    const tokenVersion = this.getUserTokenVersion(demoUser);
-    const jti = uuidv4();
-    const accessToken = jwt.sign(
-      { userId: demoUser.id, role: demoUser.role, tv: tokenVersion, jti, isDemo: true },
-      getAccessTokenSecret(),
-      { expiresIn: '15m' }
-    );
-
-    await auditService.log({
-      action: 'DEMO_QUICK_ACCESS_LOGIN',
-      performedBy: demoUser.id,
-      targetResource: 'users',
-      targetId: demoUser.id,
-      details: { role: demoUser.role, isDemo: true, expiresInSeconds: 900 }
-    });
-
-    return {
-      user: {
-        id: demoUser.id,
-        name: demoUser.name,
-        email: demoUser.email,
-        role: demoUser.role,
-        isDemo: true
-      },
-      accessToken,
-      expiresInSeconds: 900
-    };
+    const demoUser = await this.ensureDemoUser(role);
+    return this._issueDemoSession(demoUser, 'DEMO_QUICK_ACCESS_LOGIN');
   }
 
   async refreshAccessToken(refreshToken) {
