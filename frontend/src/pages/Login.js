@@ -342,9 +342,9 @@ const SubmitButton = ({ loading }) => (
 );
 
 const QUICK_ACCESS_ROLES = [
-  { id: 'admin', label: 'Admin', icon: Shield },
-  { id: 'manager', label: 'Manager', icon: Briefcase },
-  { id: 'employee', label: 'Employee', icon: User }
+  { id: 'admin', label: 'Admin', defaultName: 'Arjun Rao', icon: Shield },
+  { id: 'manager', label: 'Manager', defaultName: 'Rohan Iyer', icon: Briefcase },
+  { id: 'employee', label: 'Employee', defaultName: 'Ananya Menon', icon: User }
 ];
 
 const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount }) => {
@@ -385,6 +385,8 @@ const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount }) => {
         {QUICK_ACCESS_ROLES.map((role, idx) => {
           const isActive = activeButton === role.id;
           const Icon = role.icon;
+          const account = accounts.find((a) => a.role === role.id);
+          const personName = account?.name || role.defaultName;
           return (
             <button
               key={role.id}
@@ -394,7 +396,7 @@ const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount }) => {
               data-testid={`quick-access-${role.id}`}
               onClick={() => handleSelectRole(role.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`relative z-10 flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] ${
+              className={`relative z-10 flex flex-col items-center justify-center gap-0.5 py-2 px-1.5 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] ${
                 isActive ? 'text-primary' : 'text-secondary hover:text-primary'
               }`}
             >
@@ -409,13 +411,20 @@ const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount }) => {
                   <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,rgba(212,175,55,0.22),transparent_70%)]" />
                 </motion.div>
               )}
-              <Icon
-                strokeWidth={isActive ? 2 : 1.65}
-                className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${
-                  isActive ? 'scale-105 text-[color:var(--gold-champagne)]' : 'text-muted'
-                }`}
-              />
-              <span>{role.label}</span>
+              <div className="flex items-center justify-center gap-1">
+                <Icon
+                  strokeWidth={isActive ? 2 : 1.65}
+                  className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${
+                    isActive ? 'scale-105 text-[color:var(--gold-champagne)]' : 'text-muted'
+                  }`}
+                />
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] leading-tight">
+                  {role.label}
+                </span>
+              </div>
+              <span className="text-[10px] text-muted truncate max-w-full leading-tight">
+                {personName}
+              </span>
             </button>
           );
         })}

@@ -77,40 +77,27 @@ test('2. Enabled Quick Access serves safe config and short-lived isolated sessio
   assert.equal(cfg.json.data.accounts.length, 3);
 
   for (const acc of cfg.json.data.accounts) {
-    assert.ok(acc.email && acc.password && acc.label);
+    assert.ok(acc.email && acc.password && acc.label && acc.name);
+    assert.ok(acc.email.endsWith('@nexoratech.in'));
 
-    // 2a. One-click demo-login
-    const loginRes = await req('/api/auth/demo-login', {
-      method: 'POST',
-      body: { role: acc.role }
-    });
-    assert.equal(loginRes.status, 200);
-    assert.equal(loginRes.json.data.user.role, acc.role);
-    assert.equal(loginRes.json.data.isDemo, true);
-    assert.equal(loginRes.json.data.expiresInSeconds, 1800);
-    assert.equal(loginRes.json.data.accessToken, undefined);
-    assert.equal(loginRes.json.data.user.password, undefined);
-    assert.ok(loginRes.setCookie.includes('co_access_token='));
-
-    // 2b. Manual credential login using displayed demo email & password
-    const manualDemoLogin = await req('/api/auth/login', {
+    // 2a. Manual credential login using displayed Nexora account email & password
+    const manualLogin = await req('/api/auth/login', {
       method: 'POST',
       body: { email: acc.email, password: acc.password }
     });
-    assert.equal(manualDemoLogin.status, 200);
-    assert.equal(manualDemoLogin.json.data.user.role, acc.role);
-    assert.equal(manualDemoLogin.json.data.isDemo, true);
-    assert.ok(manualDemoLogin.setCookie.includes('co_access_token='));
+    assert.equal(manualLogin.status, 200);
+    assert.equal(manualLogin.json.data.user.role, acc.role);
+    assert.equal(manualLogin.json.data.user.name, acc.name);
+    assert.equal(manualLogin.json.data.user.email, acc.email);
+    assert.ok(manualLogin.setCookie.includes('co_access_token='));
 
-    // Demo isolation: normal app routes work for evaluation, internal observability/audits blocked
-    const tasksGet = await req('/api/tasks', { cookie: manualDemoLogin.setCookie });
+    // Verify role-based access for each real Nexora account
+    const tasksGet = await req('/api/tasks', { cookie: manualLogin.setCookie });
     assert.equal(tasksGet.status, 200);
+    const obsAttempt = await req('/api/observability/health', { cookie: manualLogin.setCookie });
+    assert.equal(obsAttempt.status, acc.role === 'admin' ? 200 : 403);
 
-    const obsAttempt = await req('/api/observability/health', { cookie: manualDemoLogin.setCookie });
-    assert.equal(obsAttempt.status, 403);
-    assert.equal(obsAttempt.json.code, 'DEMO_RESTRICTED');
-
-    const logoutRes = await req('/api/auth/logout', { method: 'POST', cookie: manualDemoLogin.setCookie });
+    const logoutRes = await req('/api/auth/logout', { method: 'POST', cookie: manualLogin.setCookie });
     assert.equal(logoutRes.status, 200);
   }
 });

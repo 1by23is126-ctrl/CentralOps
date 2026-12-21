@@ -21,23 +21,23 @@ class AuthService {
       {
         role: 'admin',
         label: 'Administrator',
-        name: 'Demo Administrator',
-        email: (process.env.DEMO_ADMIN_EMAIL || 'demo.admin@centralops.demo').trim().toLowerCase(),
-        password: process.env.DEMO_ADMIN_PASSWORD || 'CentralOpsDemo@2026'
+        name: 'Arjun Rao',
+        email: (process.env.DEMO_ADMIN_EMAIL || 'arjun.rao@nexoratech.in').trim().toLowerCase(),
+        password: process.env.DEMO_ADMIN_PASSWORD || 'Nexora@123'
       },
       {
         role: 'manager',
         label: 'Manager',
-        name: 'Demo Manager',
-        email: (process.env.DEMO_MANAGER_EMAIL || 'demo.manager@centralops.demo').trim().toLowerCase(),
-        password: process.env.DEMO_MANAGER_PASSWORD || 'CentralOpsDemo@2026'
+        name: 'Rohan Iyer',
+        email: (process.env.DEMO_MANAGER_EMAIL || 'rohan.iyer@nexoratech.in').trim().toLowerCase(),
+        password: process.env.DEMO_MANAGER_PASSWORD || 'Nexora@123'
       },
       {
         role: 'employee',
         label: 'Employee',
-        name: 'Demo Employee',
-        email: (process.env.DEMO_EMPLOYEE_EMAIL || 'demo.employee@centralops.demo').trim().toLowerCase(),
-        password: process.env.DEMO_EMPLOYEE_PASSWORD || 'CentralOpsDemo@2026'
+        name: 'Ananya Menon',
+        email: (process.env.DEMO_EMPLOYEE_EMAIL || 'ananya.menon@nexoratech.in').trim().toLowerCase(),
+        password: process.env.DEMO_EMPLOYEE_PASSWORD || 'Nexora@123'
       }
     ];
   }
@@ -164,21 +164,6 @@ class AuthService {
   }
 
   async login(email, password) {
-    const normalizedEmail = String(email || '').trim().toLowerCase();
-    if (this.isDemoQuickAccessEnabled()) {
-      const demoMatch = this.getDemoAccountsConfig().find((a) => a.email === normalizedEmail);
-      if (demoMatch) {
-        const demoUser = await this.ensureDemoUser(demoMatch.role);
-        const isMatch = await bcrypt.compare(String(password || ''), demoUser.password);
-        if (!isMatch) {
-          const error = new Error('Invalid credentials');
-          error.statusCode = 401;
-          throw error;
-        }
-        return this._issueDemoSession(demoUser, 'DEMO_CREDENTIAL_LOGIN');
-      }
-    }
-
     const user = await dbService.findOne(COLLECTION, { email });
 
     if (!user) {

@@ -138,9 +138,10 @@ class AuthController {
   getQuickAccessConfig(req, res) {
     const enabled = authService.isDemoQuickAccessEnabled();
     const accounts = enabled
-      ? authService.getDemoAccountsConfig().map(({ role, label, email, password }) => ({
+      ? authService.getDemoAccountsConfig().map(({ role, label, name, email, password }) => ({
           role,
           label,
+          name,
           email,
           password
         }))

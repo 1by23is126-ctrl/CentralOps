@@ -134,9 +134,9 @@ describe('CentralOps Brand Identity Integration', () => {
       enabled: true,
       roles: ['admin', 'manager', 'employee'],
       accounts: [
-        { role: 'admin', label: 'Administrator', email: 'demo.admin@centralops.demo', password: 'CentralOpsDemo@2026' },
-        { role: 'manager', label: 'Manager', email: 'demo.manager@centralops.demo', password: 'CentralOpsDemo@2026' },
-        { role: 'employee', label: 'Employee', email: 'demo.employee@centralops.demo', password: 'CentralOpsDemo@2026' },
+        { role: 'admin', label: 'Administrator', name: 'Arjun Rao', email: 'arjun.rao@nexoratech.in', password: 'Nexora@123' },
+        { role: 'manager', label: 'Manager', name: 'Rohan Iyer', email: 'rohan.iyer@nexoratech.in', password: 'Nexora@123' },
+        { role: 'employee', label: 'Employee', name: 'Ananya Menon', email: 'ananya.menon@nexoratech.in', password: 'Nexora@123' },
       ],
     });
     mockDemoLogin.mockResolvedValue({});
@@ -171,14 +171,17 @@ describe('CentralOps Brand Identity Integration', () => {
 
     expect(container.textContent).not.toContain('Administrator Credentials');
     expect(container.textContent).not.toContain('Copy Credentials');
+    expect(adminQuickBtn.textContent).toContain('Arjun Rao');
+    expect(managerQuickBtn.textContent).toContain('Rohan Iyer');
+    expect(employeeQuickBtn.textContent).toContain('Ananya Menon');
 
     await act(async () => {
       adminQuickBtn.click();
     });
     expect(mockDemoLogin).not.toHaveBeenCalled();
     expect(mockLogin).not.toHaveBeenCalled();
-    expect(emailInput.value).toBe('demo.admin@centralops.demo');
-    expect(passwordInput.value).toBe('CentralOpsDemo@2026');
+    expect(emailInput.value).toBe('arjun.rao@nexoratech.in');
+    expect(passwordInput.value).toBe('Nexora@123');
     expect(adminQuickBtn.getAttribute('aria-checked')).toBe('true');
 
     await act(async () => {
@@ -186,8 +189,8 @@ describe('CentralOps Brand Identity Integration', () => {
     });
     expect(mockDemoLogin).not.toHaveBeenCalled();
     expect(mockLogin).not.toHaveBeenCalled();
-    expect(emailInput.value).toBe('demo.manager@centralops.demo');
-    expect(passwordInput.value).toBe('CentralOpsDemo@2026');
+    expect(emailInput.value).toBe('rohan.iyer@nexoratech.in');
+    expect(passwordInput.value).toBe('Nexora@123');
     expect(managerQuickBtn.getAttribute('aria-checked')).toBe('true');
     expect(adminQuickBtn.getAttribute('aria-checked')).toBe('false');
 
@@ -196,8 +199,8 @@ describe('CentralOps Brand Identity Integration', () => {
     });
     expect(mockDemoLogin).not.toHaveBeenCalled();
     expect(mockLogin).not.toHaveBeenCalled();
-    expect(emailInput.value).toBe('demo.employee@centralops.demo');
-    expect(passwordInput.value).toBe('CentralOpsDemo@2026');
+    expect(emailInput.value).toBe('ananya.menon@nexoratech.in');
+    expect(passwordInput.value).toBe('Nexora@123');
     expect(passwordInput.getAttribute('type')).toBe('password');
 
     await act(async () => {
@@ -209,6 +212,6 @@ describe('CentralOps Brand Identity Integration', () => {
     await act(async () => {
       submitBtn.click();
     });
-    expect(mockLogin).toHaveBeenCalledWith('demo.employee@centralops.demo', 'CentralOpsDemo@2026');
+    expect(mockLogin).toHaveBeenCalledWith('ananya.menon@nexoratech.in', 'Nexora@123');
   });
 });
