@@ -171,9 +171,12 @@ describe('CentralOps Brand Identity Integration', () => {
 
     expect(container.textContent).not.toContain('Administrator Credentials');
     expect(container.textContent).not.toContain('Copy Credentials');
-    expect(adminQuickBtn.textContent).toContain('Arjun Rao');
-    expect(managerQuickBtn.textContent).toContain('Rohan Iyer');
-    expect(employeeQuickBtn.textContent).toContain('Ananya Menon');
+    expect(container.textContent).not.toContain('Arjun Rao');
+    expect(container.textContent).not.toContain('Rohan Iyer');
+    expect(container.textContent).not.toContain('Ananya Menon');
+    expect(adminQuickBtn.textContent).toBe('ADMIN');
+    expect(managerQuickBtn.textContent).toBe('MANAGER');
+    expect(employeeQuickBtn.textContent).toBe('EMPLOYEE');
 
     await act(async () => {
       adminQuickBtn.click();

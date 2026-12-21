@@ -342,9 +342,9 @@ const SubmitButton = ({ loading }) => (
 );
 
 const QUICK_ACCESS_ROLES = [
-  { id: 'admin', label: 'Admin', defaultName: 'Arjun Rao', icon: Shield },
-  { id: 'manager', label: 'Manager', defaultName: 'Rohan Iyer', icon: Briefcase },
-  { id: 'employee', label: 'Employee', defaultName: 'Ananya Menon', icon: User }
+  { id: 'admin', label: 'ADMIN', icon: Shield },
+  { id: 'manager', label: 'MANAGER', icon: Briefcase },
+  { id: 'employee', label: 'EMPLOYEE', icon: User }
 ];
 
 const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount }) => {
@@ -380,13 +380,11 @@ const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount }) => {
         role="radiogroup"
         aria-label="Quick Access Role Selector"
         data-testid="quick-access-lens-switch"
-        className="relative grid grid-cols-3 p-1 liquid-glass-lens-track"
+        className="relative grid grid-cols-3 p-1 rounded-full liquid-glass-lens-track overflow-hidden w-full"
       >
         {QUICK_ACCESS_ROLES.map((role, idx) => {
           const isActive = activeButton === role.id;
           const Icon = role.icon;
-          const account = accounts.find((a) => a.role === role.id);
-          const personName = account?.name || role.defaultName;
           return (
             <button
               key={role.id}
@@ -396,7 +394,7 @@ const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount }) => {
               data-testid={`quick-access-${role.id}`}
               onClick={() => handleSelectRole(role.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`relative z-10 flex flex-col items-center justify-center gap-0.5 py-2 px-1.5 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] ${
+              className={`relative z-10 min-w-0 flex items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1.5 sm:px-2.5 rounded-full text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.06em] sm:tracking-[0.08em] transition-all duration-200 active:scale-[0.985] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] ${
                 isActive ? 'text-primary' : 'text-secondary hover:text-primary'
               }`}
             >
@@ -407,24 +405,17 @@ const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount }) => {
                   className="absolute inset-0 liquid-glass-lens-thumb -z-10 overflow-hidden"
                   aria-hidden="true"
                 >
-                  <span className="pointer-events-none absolute inset-x-2 top-[2px] h-[42%] rounded-full bg-gradient-to-b from-white/30 to-transparent opacity-80" />
-                  <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,rgba(212,175,55,0.22),transparent_70%)]" />
+                  <span className="pointer-events-none absolute inset-x-2 top-[2px] h-[42%] rounded-full bg-gradient-to-b from-white/25 to-transparent opacity-75" />
+                  <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,rgba(212,175,55,0.18),transparent_70%)]" />
                 </motion.div>
               )}
-              <div className="flex items-center justify-center gap-1">
-                <Icon
-                  strokeWidth={isActive ? 2 : 1.65}
-                  className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${
-                    isActive ? 'scale-105 text-[color:var(--gold-champagne)]' : 'text-muted'
-                  }`}
-                />
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] leading-tight">
-                  {role.label}
-                </span>
-              </div>
-              <span className="text-[10px] text-muted truncate max-w-full leading-tight">
-                {personName}
-              </span>
+              <Icon
+                strokeWidth={isActive ? 2 : 1.65}
+                className={`w-3 h-3 sm:w-3.5 sm:h-3.5 flex-shrink-0 transition-transform duration-200 ${
+                  isActive ? 'scale-105 text-[color:var(--gold-champagne)]' : 'text-muted'
+                }`}
+              />
+              <span className="truncate">{role.label}</span>
             </button>
           );
         })}
