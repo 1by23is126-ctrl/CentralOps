@@ -165,17 +165,38 @@ describe('CentralOps Brand Identity Integration', () => {
     const passwordInput = container.querySelector('#login-password');
     const toggleBtn = container.querySelector('button[aria-label="Show password"]');
     const adminQuickBtn = container.querySelector('[data-testid="quick-access-admin"]');
-    expect(container.textContent).toContain('Administrator');
-    expect(container.textContent).toContain('Manager');
-    expect(container.textContent).toContain('Employee');
-    expect(container.textContent).toContain('demo.admin@centralops.demo');
-    expect(container.textContent).toContain('Copy Credentials');
+    const managerQuickBtn = container.querySelector('[data-testid="quick-access-manager"]');
+    const employeeQuickBtn = container.querySelector('[data-testid="quick-access-employee"]');
+    const submitBtn = container.querySelector('button[type="submit"]');
+
+    expect(container.textContent).not.toContain('Administrator Credentials');
+    expect(container.textContent).not.toContain('Copy Credentials');
 
     await act(async () => {
       adminQuickBtn.click();
     });
-    expect(mockDemoLogin).toHaveBeenCalledWith('admin');
+    expect(mockDemoLogin).not.toHaveBeenCalled();
+    expect(mockLogin).not.toHaveBeenCalled();
     expect(emailInput.value).toBe('demo.admin@centralops.demo');
+    expect(passwordInput.value).toBe('CentralOpsDemo@2026');
+    expect(adminQuickBtn.getAttribute('aria-checked')).toBe('true');
+
+    await act(async () => {
+      managerQuickBtn.click();
+    });
+    expect(mockDemoLogin).not.toHaveBeenCalled();
+    expect(mockLogin).not.toHaveBeenCalled();
+    expect(emailInput.value).toBe('demo.manager@centralops.demo');
+    expect(passwordInput.value).toBe('CentralOpsDemo@2026');
+    expect(managerQuickBtn.getAttribute('aria-checked')).toBe('true');
+    expect(adminQuickBtn.getAttribute('aria-checked')).toBe('false');
+
+    await act(async () => {
+      employeeQuickBtn.click();
+    });
+    expect(mockDemoLogin).not.toHaveBeenCalled();
+    expect(mockLogin).not.toHaveBeenCalled();
+    expect(emailInput.value).toBe('demo.employee@centralops.demo');
     expect(passwordInput.value).toBe('CentralOpsDemo@2026');
     expect(passwordInput.getAttribute('type')).toBe('password');
 
@@ -183,5 +204,11 @@ describe('CentralOps Brand Identity Integration', () => {
       toggleBtn.click();
     });
     expect(passwordInput.getAttribute('type')).toBe('text');
+
+    mockLogin.mockResolvedValue({});
+    await act(async () => {
+      submitBtn.click();
+    });
+    expect(mockLogin).toHaveBeenCalledWith('demo.employee@centralops.demo', 'CentralOpsDemo@2026');
   });
 });

@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Mail, Eye, EyeOff, Shield, Briefcase, User, Copy, Check } from 'lucide-react';
+import { Lock, Mail, Eye, EyeOff, Shield, Briefcase, User } from 'lucide-react';
 import authService from '../services/authService';
 import { useTheme } from '../context/ThemeContext';
 import { isReducedMotionActive, MOTION_SPRING } from '../lib/motion';
@@ -33,7 +33,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [quickAccessEnabled, setQuickAccessEnabled] = useState(false);
   const [quickAccessAccounts, setQuickAccessAccounts] = useState([]);
-  const { login, demoLogin } = useAuth();
+  const { login } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -84,20 +84,8 @@ const Login = () => {
     }
   }, [email, password, login, navigate]);
 
-  const quickLogin = useCallback(async (role) => {
-    setError('');
-    setLoading(true);
-    try {
-      await demoLogin(role);
-      navigate('/dashboard');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Demo Quick Access is currently unavailable.');
-    } finally {
-      setLoading(false);
-    }
-  }, [demoLogin, navigate]);
-
   const fillCredentials = useCallback((acc) => {
+    setError('');
     if (acc?.email) setEmail(acc.email);
     if (acc?.password) setPassword(acc.password);
   }, []);
@@ -136,7 +124,6 @@ const Login = () => {
             enabled={quickAccessEnabled}
             accounts={quickAccessAccounts}
             onSelectAccount={fillCredentials}
-            onQuickLogin={quickLogin}
           />
           </div>
 
@@ -355,26 +342,20 @@ const SubmitButton = ({ loading }) => (
 );
 
 const QUICK_ACCESS_ROLES = [
-  { id: 'admin', label: 'Admin', fullLabel: 'Administrator', icon: Shield },
-  { id: 'manager', label: 'Manager', fullLabel: 'Manager', icon: Briefcase },
-  { id: 'employee', label: 'Employee', fullLabel: 'Employee', icon: User }
+  { id: 'admin', label: 'Admin', icon: Shield },
+  { id: 'manager', label: 'Manager', icon: Briefcase },
+  { id: 'employee', label: 'Employee', icon: User }
 ];
 
-const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount, onQuickLogin }) => {
-  const [activeButton, setActiveButton] = React.useState('admin');
-  const [copiedKey, setCopiedKey] = React.useState('');
+const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount }) => {
+  const [activeButton, setActiveButton] = React.useState(null);
   if (!enabled) return null;
-
-  const selectedAccount = accounts.find((a) => a.role === activeButton) || accounts[0] || null;
 
   const handleSelectRole = (roleId) => {
     setActiveButton(roleId);
     const acc = accounts.find((a) => a.role === roleId);
     if (acc && onSelectAccount) {
       onSelectAccount(acc);
-    }
-    if (onQuickLogin) {
-      onQuickLogin(roleId);
     }
   };
 
@@ -390,22 +371,9 @@ const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount, onQuickLog
     }
   };
 
-  const copyText = async (key, text) => {
-    if (!text) return;
-    try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      }
-      setCopiedKey(key);
-      setTimeout(() => setCopiedKey((prev) => (prev === key ? '' : prev)), 1500);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
-
   return (
-    <div className="mt-6 pt-5 border-t app-border space-y-3">
-      <p className="text-[10.5px] font-semibold text-muted tracking-[0.2em] uppercase text-center">
+    <div className="mt-6 pt-5 border-t app-border">
+      <p className="text-[10.5px] font-semibold text-muted mb-3 tracking-[0.2em] uppercase text-center">
         Quick Access
       </p>
       <div
@@ -452,71 +420,6 @@ const QuickLoginButtons = ({ enabled, accounts = [], onSelectAccount, onQuickLog
           );
         })}
       </div>
-
-      {selectedAccount && (selectedAccount.email || selectedAccount.password) && (
-        <div className="p-3 rounded-xl surface-bg border app-border space-y-1.5 text-[11px]">
-          <div className="flex items-center justify-between gap-2 pb-1 border-b app-border">
-            <span className="font-semibold text-primary">
-              {selectedAccount.label || selectedAccount.role} Credentials
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                copyText(
-                  `all-${selectedAccount.role}`,
-                  `Email: ${selectedAccount.email}\nPassword: ${selectedAccount.password}`
-                )
-              }
-              className="px-2 py-0.5 rounded border app-border text-[10px] text-secondary hover:text-primary flex items-center gap-1"
-            >
-              {copiedKey === `all-${selectedAccount.role}` ? (
-                <Check className="w-2.5 h-2.5 text-emerald-400" />
-              ) : (
-                <Copy className="w-2.5 h-2.5" />
-              )}
-              <span>Copy Credentials</span>
-            </button>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-secondary truncate">
-              <span className="text-muted">Email: </span>
-              <code className="text-primary font-mono">{selectedAccount.email}</code>
-            </span>
-            <button
-              type="button"
-              aria-label={`Copy ${selectedAccount.label || selectedAccount.role} email`}
-              onClick={() => copyText(`email-${selectedAccount.role}`, selectedAccount.email)}
-              className="px-1.5 py-0.5 rounded border app-border text-[10px] text-secondary hover:text-primary flex items-center gap-1 flex-shrink-0"
-            >
-              {copiedKey === `email-${selectedAccount.role}` ? (
-                <Check className="w-2.5 h-2.5 text-emerald-400" />
-              ) : (
-                <Copy className="w-2.5 h-2.5" />
-              )}
-              <span>Copy</span>
-            </button>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-secondary truncate">
-              <span className="text-muted">Password: </span>
-              <code className="text-primary font-mono">{selectedAccount.password}</code>
-            </span>
-            <button
-              type="button"
-              aria-label={`Copy ${selectedAccount.label || selectedAccount.role} password`}
-              onClick={() => copyText(`pwd-${selectedAccount.role}`, selectedAccount.password)}
-              className="px-1.5 py-0.5 rounded border app-border text-[10px] text-secondary hover:text-primary flex items-center gap-1 flex-shrink-0"
-            >
-              {copiedKey === `pwd-${selectedAccount.role}` ? (
-                <Check className="w-2.5 h-2.5 text-emerald-400" />
-              ) : (
-                <Copy className="w-2.5 h-2.5" />
-              )}
-              <span>Copy</span>
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
